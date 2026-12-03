@@ -1,0 +1,92 @@
+import { trace, type Pt, type PathSink } from '@/engine/core/geom';
+import type { FontStore } from '@/engine/core/fonts';
+import type { FontId } from '@/engine/config/settings';
+export interface GlyphStyle { fill?: string; stroke?: string; sw?: number; dx?: number; dy?: number; alpha?: number }
+export interface Backend {
+  fill(p: Pt[], col: string): void;
+  stroke(p: Pt[], col: string, w: number): void;
+  line(a: Pt, b: Pt, col: string, w: number): void;
+  rect(x: number, y: number, w: number, h: number, col: string): void;
+  circle(x: number, y: number, r: number, col: string): void;
+  glyph(font: FontId, ch: string, x: number, y: number, size: number, st: GlyphStyle): void;
+  alpha(a: number): void;
+  gradient(W: number, H: number, inner: string, outer: string): void;
+  vgradient(W: number, H: number, top: string, bottom: string): void;
+  grain(W: number, H: number, amount: number, dark: boolean): void;
+}
+export class CanvasBackend implements Backend {
+  private paths = new Map<string, Path2D>();
+  private tile: HTMLCanvasElement | null = null;
+  constructor(public g: CanvasRenderingContext2D, private fonts: FontStore) {}
+  private sink(): PathSink { return this.g; }
+  fill(p: Pt[], col: string) { const g = this.g; g.beginPath(); trace(this.sink(), p, true); g.fillStyle = col; g.fill(); }
+  stroke(p: Pt[], col: string, w: number) { const g = this.g; g.beginPath(); trace(this.sink(), p, false); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); }
+  line(a: Pt, b: Pt, col: string, w: number) { const g = this.g; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); }
+  rect(x: number, y: number, w: number, h: number, col: string) { this.g.fillStyle = col; this.g.fillRect(x, y, w, h); }
+  circle(x: number, y: number, r: number, col: string) { const g = this.g; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, Math.PI * 2); g.fillStyle = col; g.fill(); }
+  alpha(a: number) { this.g.globalAlpha = a; }
+  glyph(font: FontId, ch: string, x: number, y: number, size: number, st: GlyphStyle) {
+    const gl = this.fonts.glyph(font, ch); if (!gl.d) return;
+    const key = font + ':' + ch; let p = this.paths.get(key); if (!p) { p = new Path2D(gl.d); this.paths.set(key, p); }
+    const g = this.g, k = size / 1000, prev = g.globalAlpha;
+    g.save(); g.translate(x - (gl.adv * size) / 2 + (st.dx || 0), y + (st.dy || 0)); g.scale(k, k);
+    if (st.alpha != null) g.globalAlpha = prev * st.alpha;
+    if (st.fill) { g.fillStyle = st.fill; g.fill(p); }
+    if (st.stroke) { g.strokeStyle = st.stroke; g.lineWidth = (st.sw || 1) / k; g.lineJoin = 'round'; g.stroke(p); }
+    g.restore();
+  }
+  gradient(W: number, H: number, inner: string, outer: string) {
+    const g = this.g, r = Math.hypot(W, H) / 2, gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, r);
+    gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  }
+  vgradient(W: number, H: number, top: string, bottom: string) { const g = this.g, gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, top); gr.addColorStop(1, bottom); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+  grain(W: number, H: number, amount: number, dark: boolean) {
+    if (typeof document === 'undefined') return;
+    if (!this.tile) {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!, d = x.createImageData(128, 128); let s = 12345;
+      for (let i = 0; i < d.data.length; i += 4) { s = (Math.imul(s, 1664525) + 1013904223) | 0; const v = (s >>> 24) & 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+      x.putImageData(d, 0, 0); this.tile = c;
+    }
+    const g = this.g, pat = g.createPattern(this.tile, 'repeat'); if (!pat) return;
+    g.save(); g.globalAlpha = amount; g.globalCompositeOperation = dark ? 'screen' : 'multiply'; g.fillStyle = pat; g.fillRect(0, 0, W, H); g.restore();
+  }
+}
+const n2 = (v: number) => Math.round(v * 100) / 100;
+export class SvgBackend implements Backend {
+  parts: string[] = []; defs: string[] = []; private op = 1; private gid = new Map<string, string>(); private seq = 0;
+  constructor(private fonts: FontStore) {}
+  private o() { return this.op < 1 ? ` opacity="${n2(this.op)}"` : ''; }
+  private d(p: Pt[], closed: boolean) {
+    let d = ''; trace({ moveTo: (x, y) => (d += `M${n2(x)} ${n2(y)}`), lineTo: (x, y) => (d += `L${n2(x)} ${n2(y)}`), quadraticCurveTo: (a, b, x, y) => (d += `Q${n2(a)} ${n2(b)} ${n2(x)} ${n2(y)}`), closePath: () => (d += 'Z') }, p, closed); return d;
+  }
+  fill(p: Pt[], col: string) { this.parts.push(`<path d="${this.d(p, true)}" fill="${col}"${this.o()}/>`); }
+  stroke(p: Pt[], col: string, w: number) { this.parts.push(`<path d="${this.d(p, false)}" fill="none" stroke="${col}" stroke-width="${n2(w)}" stroke-linecap="round" stroke-linejoin="round"${this.o()}/>`); }
+  line(a: Pt, b: Pt, col: string, w: number) { this.parts.push(`<path d="M${n2(a[0])} ${n2(a[1])}L${n2(b[0])} ${n2(b[1])}" fill="none" stroke="${col}" stroke-width="${n2(w)}" stroke-linecap="round"${this.o()}/>`); }
+  rect(x: number, y: number, w: number, h: number, col: string) { this.parts.push(`<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" fill="${col}"${this.o()}/>`); }
+  circle(x: number, y: number, r: number, col: string) { this.parts.push(`<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(Math.max(0, r))}" fill="${col}"${this.o()}/>`); }
+  alpha(a: number) { this.op = a; }
+  glyph(font: FontId, ch: string, x: number, y: number, size: number, st: GlyphStyle) {
+    const gl = this.fonts.glyph(font, ch); if (!gl.d) return;
+    const key = font + ':' + ch; let id = this.gid.get(key);
+    if (!id) { id = 'g' + this.seq++; this.gid.set(key, id); this.defs.push(`<path id="${id}" d="${gl.d}"/>`); }
+    const k = size / 1000, tx = x - (gl.adv * size) / 2 + (st.dx || 0), ty = y + (st.dy || 0), a = st.alpha != null ? this.op * st.alpha : this.op;
+    const at = (a < 1 ? ` opacity="${n2(a)}"` : '') + (st.stroke ? ` stroke="${st.stroke}" stroke-width="${n2((st.sw || 1) / k)}" stroke-linejoin="round"` : '');
+    this.parts.push(`<use href="#${id}" transform="translate(${n2(tx)} ${n2(ty)}) scale(${n2(k * 1e4) / 1e4})" fill="${st.fill || 'none'}"${at}/>`);
+  }
+  gradient(W: number, H: number, inner: string, outer: string) {
+    this.defs.push(`<radialGradient id="vg" cx="50%" cy="50%" r="71%"><stop offset="0" stop-color="${inner}"/><stop offset="1" stop-color="${outer}"/></radialGradient>`);
+    this.parts.push(`<rect width="${n2(W)}" height="${n2(H)}" fill="url(#vg)"/>`);
+  }
+  vgradient(W: number, H: number, top: string, bottom: string) {
+    this.defs.push(`<linearGradient id="vv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient>`);
+    this.parts.push(`<rect width="${n2(W)}" height="${n2(H)}" fill="url(#vv)"/>`);
+  }
+  grain(W: number, H: number, amount: number, dark: boolean) {
+    this.defs.push(`<filter id="gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix type="saturate" values="0"/></filter>`);
+    this.parts.push(`<rect width="${n2(W)}" height="${n2(H)}" filter="url(#gr)" opacity="${n2(amount)}" style="mix-blend-mode:${dark ? 'screen' : 'multiply'}"/>`);
+  }
+  done(W: number, H: number, title = 'Grapotapy') {
+    const esc = title.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${n2(W)}" height="${n2(H)}" viewBox="0 0 ${n2(W)} ${n2(H)}"><title>${esc}</title><defs>${this.defs.join('')}</defs>${this.parts.join('')}</svg>`;
+  }
+}

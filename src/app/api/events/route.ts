@@ -1,4 +1,4 @@
-import { cleanColor, cleanId, cleanRoom, relay } from '@/lib/relay';
+import { cleanColor, cleanId, cleanRoom, relay } from '@/lib/live/relay';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 

@@ -3,14 +3,14 @@ import './globals.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
-  title: { default: 'Wildtype', template: '%s · Wildtype' },
+  title: { default: 'Grapotapy', template: '%s · Grapotapy' },
   authors: [{ name: 'Harshit Tiwari', url: 'https://github.com/iamharshit188' }],
-  creator: 'Harshit Tiwari',
+  creator: 'Harshit Tiwari and Claude',
   description: 'Type, and a garden grows from your letters. Space cuts the stems, backspace withers them.',
-  applicationName: 'Wildtype',
-  openGraph: { title: 'Wildtype', description: 'A garden grown from typed letters.', type: 'website', images: [{ url: '/api/og?t=wildtype', width: 1200, height: 630 }] },
+  applicationName: 'Grapotapy',
+  openGraph: { title: 'Grapotapy', description: 'A garden grown from typed letters.', type: 'website', images: [{ url: '/api/og?t=grapotapy', width: 1200, height: 630 }] },
   twitter: { card: 'summary_large_image' },
-  appleWebApp: { capable: true, title: 'Wildtype', statusBarStyle: 'black-translucent' }
+  appleWebApp: { capable: true, title: 'Grapotapy', statusBarStyle: 'black-translucent' }
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#000000' };
 

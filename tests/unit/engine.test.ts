@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { serverFonts } from '@/lib/fonts-server';
-import { renderGardenSvg, renderPosterSvg } from '@/engine/svg';
-import { AMBIENTS, ASPECTS, BACKGROUNDS, BLOOMS, DEFAULTS, FONT_IDS, LEAVES, PRESET_IDS, STEMS, TYPES, sanitize, type Settings } from '@/engine/settings';
-import { PALETTES } from '@/engine/palettes';
-import { Scene } from '@/engine/scene';
-import { layoutCore } from '@/engine/layout';
-import { newLetter } from '@/engine/types';
-import { buildPoster, drawPoster } from '@/engine/poster';
-import { Renderer } from '@/engine/render';
-import { SvgBackend } from '@/engine/backend';
-import { Ambient, Fauna } from '@/engine/fauna';
+import { serverFonts } from '@/lib/platform/fonts-server';
+import { renderGardenSvg, renderPosterSvg } from '@/engine/garden/svg';
+import { AMBIENTS, ASPECTS, BACKGROUNDS, BLOOMS, DEFAULTS, FONT_IDS, LEAVES, PRESET_IDS, STEMS, TYPES, sanitize, type Settings } from '@/engine/config/settings';
+import { PALETTES } from '@/engine/config/palettes';
+import { Scene } from '@/engine/garden/scene';
+import { layoutCore } from '@/engine/core/layout';
+import { newLetter } from '@/engine/core/types';
+import { buildPoster, drawPoster } from '@/engine/garden/poster';
+import { Renderer } from '@/engine/draw/render';
+import { SvgBackend } from '@/engine/draw/backend';
+import { Ambient, Fauna } from '@/engine/draw/fauna';
 
 const F = serverFonts(), svg = (t: string, s: Partial<Settings> = {}, w = 700, h = 420) => renderGardenSvg(F, t, sanitize(s), { width: w, height: h });
 const clean = (x: string) => { expect(x).not.toMatch(/NaN|Infinity|undefined/); expect(x.startsWith('<svg')).toBe(true); expect(x.trimEnd().endsWith('</svg>')).toBe(true); };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LIMITS, Relay, cleanColor, cleanId, cleanRoom, sanitizeEvent } from '@/lib/relay';
-import { zip, crc32 } from '@/lib/zip';
+import { LIMITS, Relay, cleanColor, cleanId, cleanRoom, sanitizeEvent } from '@/lib/live/relay';
+import { zip, crc32 } from '@/lib/platform/zip';
 
 const mkClient = () => { const got: string[] = []; return { got, send: (s: string) => { got.push(s); }, close: () => { got.push('CLOSED'); } }; };
 const join = (r: Relay, room: string, id: string, c = mkClient()) => { const j = r.join(room, id, 'n', '#abcdef', c.send, c.close); if ('status' in j) throw new Error(j.msg); return { ...c, leave: j.leave }; };

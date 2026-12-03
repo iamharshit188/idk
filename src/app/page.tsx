@@ -1,2 +1,2 @@
-import Studio from '@/components/Studio';
+import Studio from '@/components/studio/Studio';
 export default function Home() { return <Studio />; }

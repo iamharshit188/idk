@@ -95,12 +95,12 @@ try {
   });
   await check('invalid share code gives the 404 page', async () => { const q = await ctx.newPage(); const r = await q.goto(BASE + '/g/v2.%21%21%21'); eq(r.status(), 404); ok(/Nothing grows here/.test(await q.content()), 'copy'); await q.close(); });
   await check('PNG export (button and Ctrl+S) is a real PNG', async () => {
-    const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-testid=act-png]')]); eq(d.suggestedFilename(), 'wildtype.png'); const b = await readDownload(d); eq([...b.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]); ok(b.length > 5000, 'size ' + b.length);
-    const [d2] = await Promise.all([p.waitForEvent('download'), p.keyboard.press('Control+s')]); eq(d2.suggestedFilename(), 'wildtype.png');
+    const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-testid=act-png]')]); eq(d.suggestedFilename(), 'grapotapy.png'); const b = await readDownload(d); eq([...b.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]); ok(b.length > 5000, 'size ' + b.length);
+    const [d2] = await Promise.all([p.waitForEvent('download'), p.keyboard.press('Control+s')]); eq(d2.suggestedFilename(), 'grapotapy.png');
   });
   await check('SVG export (button and Ctrl+Shift+S) is outlined vector art with no live text', async () => {
     const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-testid=act-svg]')]); const s = (await readDownload(d)).toString(); ok(s.startsWith('<svg') && s.includes('<use') && !s.includes('<text') && !/NaN|undefined/.test(s), 'svg shape');
-    const [d2] = await Promise.all([p.waitForEvent('download'), p.keyboard.press('Control+Shift+S')]); eq(d2.suggestedFilename(), 'wildtype.svg');
+    const [d2] = await Promise.all([p.waitForEvent('download'), p.keyboard.press('Control+Shift+S')]); eq(d2.suggestedFilename(), 'grapotapy.svg');
   });
   await check('export honours transparent background', async () => {
     await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-motion]'); await p.click('[data-testid=toggle-transparent-export]'); await p.keyboard.press('Escape');
@@ -171,7 +171,7 @@ try {
     eq((await fetch(BASE + '/api/send', { method: 'GET' })).status, 405);
   });
   await check('security headers are set', async () => { const r = await fetch(BASE + '/'); eq(r.headers.get('x-content-type-options'), 'nosniff'); eq(r.headers.get('x-frame-options'), 'SAMEORIGIN'); ok(!r.headers.get('x-powered-by'), 'powered-by'); });
-  await check('manifest and icon are served', async () => { const m = await (await fetch(BASE + '/manifest.webmanifest')).json(); eq(m.name, 'Wildtype'); eq((await fetch(BASE + '/icon.svg')).status, 200); });
+  await check('manifest and icon are served', async () => { const m = await (await fetch(BASE + '/manifest.webmanifest')).json(); eq(m.name, 'Grapotapy'); eq((await fetch(BASE + '/icon.svg')).status, 200); });
   await check('bundled fonts are served for every family', async () => { for (const f of ['serif', 'sans', 'mono', 'script', 'heavy']) { const r = await fetch(`${BASE}/fonts/${f}.woff`); eq(r.status, 200); const b = Buffer.from(await r.arrayBuffer()); eq(b.subarray(0, 4).toString(), 'wOFF'); } });
 
   console.log('live relay across browsers');

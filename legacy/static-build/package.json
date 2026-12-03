@@ -1,0 +1,11 @@
+{
+  "name": "grapotapy-static",
+  "version": "1.0.0",
+  "description": "Extended re-implementation of Type Garden: a garden grown from typed letters.",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/e2e.js"
+  },
+  "engines": { "node": ">=18" }
+}

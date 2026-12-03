@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Studio from '@/components/Studio';
-import { decodeGarden } from '@/engine/codec';
+import Studio from '@/components/studio/Studio';
+import { decodeGarden } from '@/engine/config/codec';
 
 type Props = { params: Promise<{ code: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

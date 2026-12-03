@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { decodeGarden, encodeGarden, MAX_TEXT } from '@/engine/codec';
-import { DEFAULTS, sanitize } from '@/engine/settings';
-import { CUSTOM_PALETTE } from '@/engine/palettes';
-import { gardenFromParams } from '@/lib/garden-params';
+import { decodeGarden, encodeGarden, MAX_TEXT } from '@/engine/config/codec';
+import { DEFAULTS, sanitize } from '@/engine/config/settings';
+import { CUSTOM_PALETTE } from '@/engine/config/palettes';
+import { gardenFromParams } from '@/lib/app/garden-params';
 
 const b64u = (o: unknown) => 'v2.' + Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
 

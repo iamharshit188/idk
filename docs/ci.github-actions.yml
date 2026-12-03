@@ -1,17 +1,15 @@
-name: type-garden-next
+# Copy to .github/workflows/ci.yml (needs a token with workflow scope to push it).
+name: grapotapy
 on:
   push:
-    paths: ["type-garden-next/**"]
   pull_request:
-    paths: ['type-garden-next/**']
 jobs:
   test:
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: type-garden-next } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: type-garden-next/package-lock.json }
+        with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run typecheck
       - run: npm test

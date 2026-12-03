@@ -125,7 +125,9 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .about b{font-weight:600;color:var(--fg)}
 .about a{display:inline-flex;align-items:center;gap:5px;color:var(--fg);text-decoration:none;opacity:.85}
 .about a:hover{opacity:1;text-decoration:underline}
-.about .claude{display:inline-flex;align-items:center;gap:5px;margin-left:auto}
+.about .by{display:inline-flex;align-items:center;gap:7px;margin-right:auto}
+.about .by i{font-style:normal;opacity:.5}
+.about .claude{display:inline-flex;align-items:center;gap:4px;color:var(--fg);font-weight:600}
 .trow{display:flex;gap:8px;align-items:center;margin-bottom:12px}
 .gtabs{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none;padding:1px}
 .gtabs::-webkit-scrollbar{display:none}

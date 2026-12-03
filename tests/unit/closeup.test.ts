@@ -1,9 +1,9 @@
 import { describe, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
-import { serverFonts } from '@/lib/fonts-server';
-import { renderGardenSvg } from '@/engine/svg';
-import { BLOOMS, DEFAULTS, sanitize } from '@/engine/settings';
+import { serverFonts } from '@/lib/platform/fonts-server';
+import { renderGardenSvg } from '@/engine/garden/svg';
+import { BLOOMS, DEFAULTS, sanitize } from '@/engine/config/settings';
 const dir = process.env.SHOTS;
 describe.skipIf(!dir)('closeups', () => {
   it('each bloom large', () => {

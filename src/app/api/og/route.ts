@@ -1,7 +1,7 @@
 import { Resvg } from '@resvg/resvg-js';
-import { renderGardenSvg } from '@/engine/svg';
-import { serverFonts } from '@/lib/fonts-server';
-import { dim, gardenFromParams } from '@/lib/garden-params';
+import { renderGardenSvg } from '@/engine/garden/svg';
+import { serverFonts } from '@/lib/platform/fonts-server';
+import { dim, gardenFromParams } from '@/lib/app/garden-params';
 export const runtime = 'nodejs';
 
 /** GET /api/og?code=... -> PNG (default 1200x630, the social-card size). Rendered from glyph outlines, so no system fonts are needed. */

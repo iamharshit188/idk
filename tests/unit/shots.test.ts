@@ -2,11 +2,11 @@
 import { describe, it, expect } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { Resvg } from '@resvg/resvg-js';
-import { serverFonts } from '@/lib/fonts-server';
-import { renderGardenSvg } from '@/engine/svg';
-import { BLOOMS, DEFAULTS, STEMS, LEAVES, TYPES, BACKGROUNDS, sanitize, type Settings } from '@/engine/settings';
-import { PALETTES } from '@/engine/palettes';
-import { THEMES, themePatch } from '@/engine/themes';
+import { serverFonts } from '@/lib/platform/fonts-server';
+import { renderGardenSvg } from '@/engine/garden/svg';
+import { BLOOMS, DEFAULTS, STEMS, LEAVES, TYPES, BACKGROUNDS, sanitize, type Settings } from '@/engine/config/settings';
+import { PALETTES } from '@/engine/config/palettes';
+import { THEMES, themePatch } from '@/engine/config/themes';
 const dir = process.env.SHOTS;
 const png = (svg: string, w: number) => new Resvg(svg, { fitTo: { mode: 'width', value: w }, font: { loadSystemFonts: false } }).render().asPng();
 describe.skipIf(!dir)('visual previews', () => {

@@ -1,6 +1,6 @@
-# Wildtype
+# Grapotapy
 
-By [Harshit Tiwari](https://github.com/iamharshit188), built with Claude.
+By [Harshit Tiwari](https://github.com/iamharshit188) × Claude.
 
 Type, and a garden grows from your letters. Space cuts the stems, backspace withers them.
 
@@ -8,7 +8,7 @@ An independent, extended re-implementation of [Type Garden](https://type-garden.
 
 ## Repo layout
 
-The Next.js app is the repo root. `type-garden-extended/` is the earlier single-file static build (own README, no build step).
+The Next.js app is the repo root. `legacy/static-build/` is the earlier single-file static build (own README, no build step).
 
 ## Deploy on Netlify
 
@@ -59,14 +59,29 @@ All inputs are validated and clamped; unknown values fall back to defaults.
 ## Architecture
 
 ```
-src/engine   DOM-free: rng, geometry, plants, blooms, renderer, layout, poster loops, codec, settings
-             one renderer, two backends (CanvasBackend, SvgBackend) so canvas, SVG export and server images agree
-src/lib      client controller (garden-app), live client, relay, storage, zip, sound, font loading
-src/app      routes: / , /g/[code], /api/*, manifest
-src/components  Studio, Drawer, PosterView
+src/
+  app/                routes only: / , /g/[code], /api/* , manifest, icons, global CSS
+  components/
+    studio/           Studio (page shell), Drawer (settings sheet), ThemePicker, PosterView
+    ui/               controls (chips, sliders, toggles), icons
+  engine/             DOM-free, runs in browser and server
+    core/             rng, geometry, shared types, font outlines, text layout
+    config/           settings + validation, palettes, themes, share-code codec
+    draw/             drawing backends (canvas, SVG), renderer, blooms, fauna and weather
+    garden/           plants, scene, poster loops, SVG export
+  lib/
+    app/              GardenApp controller, URL param parsing
+    audio/            WebAudio synth (sound) and pure music helpers
+    live/             live-gardeners client and in-memory relay
+    platform/         font loading, local storage, zip
+public/               icons, bundled OFL fonts
+scripts/              icon and font helper scripts
+tests/                unit (vitest), e2e (Playwright), stubs
+docs/                 reverse-engineering notes, CI workflow template
+legacy/static-build/  the earlier single-file static version
 ```
 
-Glyphs are outlines parsed with opentype.js, so lettering is identical on canvas, in SVG and in server-rendered PNGs (resvg).
+One renderer draws everything: the same code paints the canvas, the SVG exports and the server-rendered PNG/SVG.
 
 ## Test
 

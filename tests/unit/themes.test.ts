@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { serverFonts } from '@/lib/fonts-server';
-import { renderGardenSvg } from '@/engine/svg';
-import { DEFAULTS, INSTRUMENTS, SCALES, sanitize } from '@/engine/settings';
-import { PALETTES, CUSTOM_PALETTE, RANDOM_PALETTE } from '@/engine/palettes';
-import { THEMES, THEME_GROUPS, themeById, themePatch } from '@/engine/themes';
-import { SCALE_STEPS, OCTAVE_MUL, degreeFor, freqFor } from '@/engine/music';
-import { decodeGarden, encodeGarden } from '@/engine/codec';
+import { serverFonts } from '@/lib/platform/fonts-server';
+import { renderGardenSvg } from '@/engine/garden/svg';
+import { DEFAULTS, INSTRUMENTS, SCALES, sanitize } from '@/engine/config/settings';
+import { PALETTES, CUSTOM_PALETTE, RANDOM_PALETTE } from '@/engine/config/palettes';
+import { THEMES, THEME_GROUPS, themeById, themePatch } from '@/engine/config/themes';
+import { SCALE_STEPS, OCTAVE_MUL, degreeFor, freqFor } from '@/lib/audio/music';
+import { decodeGarden, encodeGarden } from '@/engine/config/codec';
 
 const F = serverFonts();
 
