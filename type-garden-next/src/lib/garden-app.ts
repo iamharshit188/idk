@@ -1,0 +1,160 @@
+import { CanvasBackend } from '@/engine/backend';
+import { drawBloom, kindFor } from '@/engine/blooms';
+import { Ambient, Fauna } from '@/engine/fauna';
+import { drawBackground, Renderer } from '@/engine/render';
+import { Scene } from '@/engine/scene';
+import { resolvePalette } from '@/engine/theme';
+import { easeOut, mix, rng, spring } from '@/engine/rng';
+import { petal } from '@/engine/geom';
+import type { FontStore } from '@/engine/fonts';
+import type { BloomEl } from '@/engine/types';
+import type { Settings } from '@/engine/settings';
+import { Sound } from './sound';
+import { loadFont } from './fonts-client';
+import type { LiveClient, LiveMsg } from './live';
+
+export interface Planted { x: number; y: number; s: number; born: number }
+export interface Peer { x: number; y: number; hidden: boolean; seen: number; ox: number; oy: number }
+export interface RecEv { t: number; k: 'a' | 'b' | 'x'; ch?: string }
+export interface AppHooks { change?: () => void; toast?: (m: string) => void }
+
+export const QUOTES = ['grow something', 'slow is smooth', 'bloom where you type', 'small things, tended', 'wild and gentle', 'be a garden', 'rooted and reaching', 'soft power', 'make room for spring', 'every word a seed'];
+
+/** Framework-free controller: owns the canvas loop, the scene, input, effects, recording and live peers. */
+export class GardenApp {
+  scene: Scene; rend = new Renderer(); fauna = new Fauna(); amb = new Ambient(); sound = new Sound();
+  W = 0; H = 0; dpr = 1; private g: CanvasRenderingContext2D; private B: CanvasBackend; private raf = 0; private last = 0; private running = false;
+  pointer: { x: number; y: number } | null = null; planted: Planted[] = []; peers = new Map<string, Peer>(); live: LiveClient | null = null;
+  rec: RecEv[] = []; private recT0 = 0; replaying = false; private replayTimers: ReturnType<typeof setTimeout>[] = [];
+  private keyAt = -1e9; private lastSend = 0; zenOn = false; private zenTimer: ReturnType<typeof setTimeout> | null = null; private zenQ = 0;
+  reduced = false; frames = 0; shareTyping = false; undoText = '';
+  constructor(private canvas: HTMLCanvasElement, public fonts: FontStore, public s: Settings, private hooks: AppHooks = {}) {
+    this.g = canvas.getContext('2d', { alpha: true })!; this.B = new CanvasBackend(this.g, fonts); this.scene = new Scene(fonts, s);
+    this.reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.sound.on = s.sound;
+  }
+  now() { return performance.now(); }
+  text() { return this.scene.text(); }
+  /** replace settings; regenerates plants when the seed/density/font changes (they are baked at birth) */
+  update(next: Settings) {
+    const prev = this.s, regrow = prev.seed !== next.seed || prev.density !== next.density || prev.font !== next.font;
+    this.s = next; this.scene.s = next; this.sound.on = next.sound;
+    if (next.font !== prev.font) void loadFont(this.fonts, next.font).then(() => this.regrow(true));
+    else if (regrow) this.regrow(true);
+  }
+  /** rebuild the garden from its text (same text => same plants); instant=true skips the growth animation */
+  regrow(instant = false) {
+    const t = this.text(), now = this.now(); this.scene.clear();
+    for (const ch of [...t]) this.scene.add(ch, instant ? now - 4000 : now);
+    this.scene.relayout(true); this.hooks.change?.();
+  }
+  setText(t: string, instant = true) { this.scene.clear(); const now = this.now(); for (const ch of [...t].slice(0, 120)) this.scene.add(ch, instant ? now - 4000 : now); this.scene.relayout(true); this.hooks.change?.(); }
+  resize(w: number, h: number, dpr: number) {
+    this.W = Math.max(1, Math.floor(w)); this.H = Math.max(1, Math.floor(h)); this.dpr = dpr;
+    this.canvas.width = Math.round(this.W * dpr); this.canvas.height = Math.round(this.H * dpr);
+    this.scene.setSize(this.W, this.H);
+  }
+  start() { if (this.running) return; this.running = true; this.last = this.now(); const loop = (t: number) => { if (!this.running) return; this.frame(t); this.raf = requestAnimationFrame(loop); }; this.raf = requestAnimationFrame(loop); }
+  stop() { this.running = false; cancelAnimationFrame(this.raf); this.clearTimers(); this.live?.close(); }
+  private clearTimers() { this.replayTimers.forEach(clearTimeout); this.replayTimers = []; if (this.zenTimer) clearTimeout(this.zenTimer); this.zenTimer = null; }
+
+  // ---- input ----
+  type(ch: string, remote = false, silent = false) {
+    if (!ch) return; const now = this.now();
+    if (ch === ' ' && !this.text().trim()) return;
+    if (!this.scene.add(ch, now)) { if (!remote) this.hooks.toast?.('Garden is full (160 characters)'); return; }
+    this.keyAt = now; if (!silent) this.record({ t: now, k: 'a', ch }); this.sound.note(ch);
+    if (!remote && this.shareTyping) this.live?.send('t', { k: 'a', ch }); this.hooks.change?.();
+  }
+  backspace(remote = false, silent = false) { const now = this.now(); if (!this.scene.active().length) return; this.scene.wither(now); this.keyAt = now; if (!silent) this.record({ t: now, k: 'b' }); this.sound.soft(); if (!remote && this.shareTyping) this.live?.send('t', { k: 'b' }); this.hooks.change?.(); }
+  clear(remote = false, silent = false) { const had = this.text(); if (had && !remote && !silent) this.undoText = had; this.scene.clear(); this.planted = []; this.fauna.clear(); if (!silent) this.record({ t: this.now(), k: 'x' }); if (!remote && this.shareTyping) this.live?.send('t', { k: 'x' }); this.hooks.change?.(); }
+  private record(e: RecEv) { if (this.replaying || this.zenOn) return; if (!this.rec.length) this.recT0 = e.t; this.rec.push({ ...e, t: e.t - this.recT0 }); if (this.rec.length > 600) this.rec.shift(); }
+  point(x: number, y: number) {
+    this.pointer = { x, y }; const n = this.now(); if (n - this.lastSend > 60) { this.lastSend = n; this.live?.send('p', { x: x / this.W, y: y / this.H }); }
+  }
+  leave() { if (this.pointer) { this.pointer = null; this.live?.send('p', { h: 1 }); } }
+  click(x: number, y: number) { this.fauna.spawn(this.s.critters, x, y, this.W, this.H, this.rend.perch, this.now()); }
+  plant(x: number, y: number, seed = (Math.random() * 1e9) | 0, remote = false) {
+    if (this.planted.length >= 40) this.planted.shift(); this.planted.push({ x, y, s: seed, born: this.now() });
+    if (!remote) this.live?.send('r', { x: x / this.W, y: y / this.H, s: seed });
+  }
+  /** apply a relayed live message */
+  onLive(m: LiveMsg & { from: string }) {
+    const d = m.d, now = this.now();
+    if (m.ev === 'p') { const id = String(d.i || m.from); if (d.h) { const p = this.peers.get(id); if (p) p.hidden = true; return; } const x = Number(d.x) * this.W, y = Number(d.y) * this.H; if (!Number.isFinite(x) || !Number.isFinite(y)) return; const p = this.peers.get(id); if (p) { p.x = x; p.y = y; p.hidden = false; p.seen = now; } else this.peers.set(id, { x, y, ox: x, oy: y, hidden: false, seen: now }); }
+    else if (m.ev === 'r') { const x = Number(d.x) * this.W, y = Number(d.y) * this.H; if (Number.isFinite(x) && Number.isFinite(y)) this.plant(x, y, Number(d.s) | 0, true); }
+    else if (m.ev === 't') { if (!this.shareTyping) return; if (d.k === 'a' && typeof d.ch === 'string') this.type(d.ch, true, true); else if (d.k === 'b') this.backspace(true, true); else if (d.k === 'x') this.clear(true, true); }
+  }
+
+  // ---- replay & zen ----
+  replay(onDone?: () => void) {
+    if (!this.rec.length || this.replaying) return; const ev = this.rec.slice(); this.replaying = true; this.scene.clear(); this.planted = []; this.hooks.change?.();
+    ev.forEach(e => this.replayTimers.push(setTimeout(() => { if (e.k === 'a') this.type(e.ch!, false, true); else if (e.k === 'b') this.backspace(false, true); else this.clear(false, true); }, e.t + 250)));
+    this.replayTimers.push(setTimeout(() => { this.replaying = false; onDone?.(); }, ev[ev.length - 1].t + 1800));
+  }
+  undo() { if (!this.undoText) return false; const t = this.undoText; this.undoText = ''; this.setText(t, false); return true; }
+  zen(on: boolean, onQuote?: (i: number) => void) {
+    this.zenOn = on; if (this.zenTimer) clearTimeout(this.zenTimer); this.zenTimer = null; if (!on) return;
+    this.scene.clear(); this.planted = [];
+    const run = () => {
+      if (!this.zenOn) return; const q = [...QUOTES[this.zenQ % QUOTES.length]]; onQuote?.(this.zenQ++); let i = 0;
+      const typeNext = () => {
+        if (!this.zenOn) return;
+        if (i < q.length) { this.type(q[i++], false, true); this.zenTimer = setTimeout(typeNext, 150 + Math.random() * 120); }
+        else this.zenTimer = setTimeout(() => { this.fauna.spawn(this.s.critters, this.W * (0.3 + Math.random() * 0.4), this.H * 0.4, this.W, this.H, this.rend.perch, this.now()); this.zenTimer = setTimeout(eraseNext, 6500); }, 700);
+      };
+      const eraseNext = () => { if (!this.zenOn) return; if (this.scene.active().length) { this.backspace(false, true); this.zenTimer = setTimeout(eraseNext, 55); } else this.zenTimer = setTimeout(run, 600); };
+      typeNext();
+    };
+    run();
+  }
+
+  // ---- frame ----
+  private drawPlanted(now: number, C: ReturnType<typeof resolvePalette>) {
+    const B = this.B, S = this.scene.Sd || 100;
+    for (const p of this.planted) {
+      const age = now - p.born, r = rng(mix(p.s, 91)), R = S * (0.15 + r() * 0.08), len = S * (0.55 + r() * 0.35), sway = (r() - 0.5) * R * 1.6, rot = (r() - 0.5);
+      const grow = easeOut(age / 900), pts: [number, number][] = [];
+      for (let i = 0; i <= 14; i++) { const u = (i / 14) * grow; pts.push([p.x + Math.sin(u * 2.4) * sway * u, p.y + len * (1 - u)]); }
+      if (pts.length > 1) B.stroke(pts, C.stem, Math.max(1.5, S * 0.022 * this.s.weight));
+      if (grow > 0.5) { const q = pts[Math.floor(pts.length * 0.55)]; if (q) { const sc = spring((age - 450) / 1000, 7, 15); if (sc > 0) B.fill(petal(q[0], q[1], rot - 1.2, len * 0.4 * sc, len * 0.11 * sc, 12), C.stem); } }
+      const tip = pts[pts.length - 1], a = age - 650;
+      if (a > 0) { const be: BloomEl = { k: 'bloom', id: p.s, kr: r(), x: 0, y: 0, R: 1, rot, ph1: r() * 6.28, ph2: r() * 6.28, turns: 2.2, n: 11, layer: 1, d0: 0 }; drawBloom(B, C, kindFor(this.s.bloom === 'mixed' ? 'rose' : this.s.bloom, be.kr), be, tip[0], tip[1], R, rot, a, null); }
+    }
+  }
+  private drawPeers(now: number, C: ReturnType<typeof resolvePalette>) {
+    const g = this.g;
+    for (const [id, p] of this.peers) {
+      const idle = now - p.seen; if (p.hidden || idle > 45000) { if (idle > 45000) this.peers.delete(id); continue; }
+      p.ox += (p.x - p.ox) * 0.25; p.oy += (p.y - p.oy) * 0.25;
+      g.save(); g.globalAlpha = idle > 8000 ? Math.max(0.15, 1 - (idle - 8000) / 8000) : 1; g.fillStyle = C.flower; g.strokeStyle = C.bg; g.lineWidth = 2;
+      g.beginPath(); g.arc(p.ox, p.oy, 6, 0, Math.PI * 2); g.fill(); g.stroke(); g.restore();
+    }
+  }
+  frame(t: number) {
+    const dt = Math.min(64, t - (this.last || t)); this.last = t; this.frames++;
+    const s = this.s, g = this.g, B = this.B, sc = this.scene; if (!this.W) return;
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, this.W, this.H);
+    sc.step(t, dt); const C = resolvePalette(s);
+    drawBackground(B, s.bg, C, this.W, this.H, t, s.transparent);
+    const near = s.lean && !this.reduced && this.pointer ? (() => { const p = this.pointer!; return [p.x, p.y] as [number, number]; }) : undefined;
+    this.rend.render(B, t, sc.opts({ face: s.lean && !this.reduced, wind: this.reduced ? 0 : s.wind, boil: s.boil && !this.reduced, near, perchOn: true }));
+    this.drawPlanted(t, C);
+    this.fauna.draw(B, t, sc.Sd, C, this.W, this.H, this.rend.perch);
+    if (!this.reduced) { this.amb.update(s.ambient, dt, this.W, this.H, this.rend.perch, t); this.amb.draw(B, s.ambient, C, t); }
+    this.drawPeers(t, C);
+    if (!this.zenOn) { const hold = t - this.keyAt < 500; if (hold || Math.floor(t / 530) % 2 === 0) { const w = Math.max(2, sc.Sd * 0.03); g.fillStyle = C.text; g.globalAlpha = 0.85; g.fillRect(sc.cx - w / 2, sc.cy - 0.4 * sc.Sd, w, 0.8 * sc.Sd); g.globalAlpha = 1; } }
+  }
+  /** composite for export: PNG blob at the current size x scale */
+  async png(scale = 2): Promise<Blob | null> {
+    const c = document.createElement('canvas'); c.width = Math.round(this.W * scale); c.height = Math.round(this.H * scale);
+    const g = c.getContext('2d')!, B = new CanvasBackend(g, this.fonts), s = this.s, C = resolvePalette(s), now = this.now();
+    g.scale(scale, scale); drawBackground(B, s.bg, C, this.W, this.H, now, s.transparent);
+    this.rend.render(B, now, this.scene.opts({ face: false, wind: 0, near: undefined }));
+    return new Promise(r => c.toBlob(r, 'image/png'));
+  }
+  thumb(w = 240): string {
+    const h = Math.round((w * this.H) / this.W), c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d')!; g.drawImage(this.canvas, 0, 0, w, h); return c.toDataURL('image/jpeg', 0.7);
+  }
+}

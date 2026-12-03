@@ -1,0 +1,50 @@
+import { rng } from './rng';
+export interface Palette { n: string; bg: string; flower: string; stem: string; line: string; text: string; bg2?: string }
+const P = (n: string, bg: string, flower: string, stem: string, line: string, text: string, bg2?: string): Palette => ({ n, bg, flower, stem, line, text, bg2 });
+export const PALETTES: Palette[] = [
+  P('Rose noir', '#000000', '#FF1A00', '#3257FF', '#FFB4A8', '#FFFFFF', '#14060A'),
+  P('Paper', '#F3EEE4', '#FF3B1F', '#1C2B8F', '#FFD2C4', '#111111', '#E6DFD0'),
+  P('Midnight', '#0D1B4C', '#FF5A4E', '#9FB4FF', '#FFD6CF', '#FFFFFF', '#050B26'),
+  P('Citrus', '#0E1A12', '#FF8A00', '#1FA463', '#FFE2B8', '#FFF6E8', '#06100A'),
+  P('Orchid', '#140A1F', '#E63CFF', '#2FB8A6', '#F9D1FF', '#FFFFFF', '#2A1245'),
+  P('Moss', '#133A2A', '#FFB7C5', '#7FD18B', '#FFFFFF', '#F6F1E7', '#0A2217'),
+  P('Tomato', '#FF1400', '#FFF1E0', '#0B0B0B', '#FF1400', '#000000', '#C20F00'),
+  P('Butter', '#FFE9A8', '#E4002B', '#0F5132', '#FFC2C2', '#1A1A1A', '#FFD66B'),
+  P('Blush', '#FAD4D8', '#C8102E', '#274690', '#FFE3E6', '#1A1A1A', '#F4B6BD'),
+  P('Mono', '#000000', '#F2F2F2', '#6E6E6E', '#000000', '#FFFFFF', '#1C1C1C'),
+  P('Lagoon', '#06222B', '#FFD166', '#06D6A0', '#FFF3C4', '#EFFFFA', '#02111A'),
+  P('Ember', '#1B0A06', '#FF7A1A', '#C23B22', '#FFD0A6', '#FFEBD9', '#3A1208'),
+  P('Sakura', '#FFF4F6', '#FF7FA3', '#5B7F5A', '#FFFFFF', '#3A1F2B', '#FFDCE5'),
+  P('Ink', '#F7F7F2', '#111111', '#C23B22', '#F7F7F2', '#111111', '#E5E5DC'),
+  P('Dusk', '#2B1B3D', '#FF9E7A', '#7AD7F0', '#FFE0D1', '#FFF5EE', '#4A2A5E'),
+  P('Matcha', '#E6EFD8', '#2F6B3A', '#8A5A2B', '#F4FBE8', '#17301C', '#CFE0B4'),
+  P('Neon', '#05010D', '#FF2BD6', '#00F0FF', '#FFE6FB', '#FFFFFF', '#1A0638'),
+  P('Coral reef', '#003B46', '#FF6F59', '#9AE6B4', '#FFE1D6', '#F2FFFB', '#00232B'),
+  P('Lavender', '#E8E1F5', '#7B4DFF', '#2A7F62', '#FFFFFF', '#1D1536', '#D2C6EC'),
+  P('Saffron', '#2A1500', '#FFB300', '#B23A00', '#FFE9B0', '#FFF4DB', '#4A2600'),
+  P('Glacier', '#E9F4FA', '#2E86DE', '#16A085', '#FFFFFF', '#0C2B3F', '#CFE6F3'),
+  P('Burgundy', '#2A0610', '#E8B4B8', '#6BAF92', '#FFF0F1', '#FFF7F7', '#4A0D1C'),
+  P('Cobalt', '#F4F0E6', '#1F3FFF', '#FF5A1F', '#DDE4FF', '#0A1030', '#E7DFCB'),
+  P('Forest floor', '#0B1A12', '#E8D8A0', '#4FA36B', '#FFF8DC', '#F0F5E6', '#04100A'),
+  P('Peach fuzz', '#FFE3D1', '#FF6B4A', '#7C4A8F', '#FFF3EA', '#2A1620', '#FFCDB0'),
+  P('Slate', '#1E232B', '#F2C14E', '#7FB3D5', '#FFF0C7', '#F5F7FA', '#0E1116'),
+  P('Poppy field', '#F6F0DC', '#E3170A', '#2E7D32', '#FFD3CE', '#1A1A1A', '#EADFB8'),
+  P('Aurora', '#04141F', '#7CFFCB', '#B388FF', '#E6FFF6', '#F0FFFA', '#021018'),
+  P('Terracotta', '#3A1D12', '#F4A261', '#2A9D8F', '#FFE8D1', '#FFF6EC', '#24100A'),
+  P('Bubblegum', '#FFD6F0', '#FF3CAC', '#3A0CA3', '#FFFFFF', '#2B0A3D', '#FFB8E4')
+];
+export const PALETTE_COUNT = PALETTES.length;
+export const CUSTOM_PALETTE = PALETTE_COUNT; // index of the user palette
+const hsl = (h: number, s: number, l: number) => {
+  s /= 100; l /= 100; const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  const x = (v: number) => Math.round(v * 255).toString(16).padStart(2, '0');
+  return `#${x(f(0))}${x(f(8))}${x(f(4))}`.toUpperCase();
+};
+/** harmonious random palette; dark or light ground chosen by the seed */
+export function randomPalette(seed: number): Palette {
+  const r = rng(seed * 2654435761 + 17), h = r() * 360, dark = r() < 0.6, mode = Math.floor(r() * 3);
+  const fh = h, sh = (h + (mode === 0 ? 180 : mode === 1 ? 150 : 90) + (r() - 0.5) * 30 + 360) % 360;
+  const bg = dark ? hsl(h + 200, 35 + r() * 25, 5 + r() * 10) : hsl(h + 30, 25 + r() * 25, 88 + r() * 7);
+  return { n: 'Random', bg, bg2: dark ? hsl(h + 200, 40, 14) : hsl(h + 30, 30, 80), flower: hsl(fh, 80 + r() * 20, dark ? 58 : 48), stem: hsl(sh, 55 + r() * 30, dark ? 62 : 32), line: hsl(fh, 90, dark ? 85 : 90), text: dark ? '#FFFFFF' : '#111111' };
+}
