@@ -11,3 +11,4 @@ export const Dice = () => <I size={20}><rect x="4" y="4" width="16" height="16" 
 export const Check = () => <I size={16}><path d="M5 12.5l4.5 4.5L19 7.5" /></I>;
 export const Mark = () => <svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 56V32" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /><path d="M32 44c-9 0-13-5-13-11 8 0 13 4 13 11zM32 40c8 0 12-4 12-10-8 0-12 4-12 10z" fill="currentColor" opacity=".75" /><circle cx="32" cy="21" r="11" fill="var(--accent)" /><circle cx="32" cy="21" r="4.5" fill="var(--bg)" /></svg>;
 export const Keyboard = () => <I><rect x="3" y="6" width="18" height="12" rx="2.5" /><path d="M7 10h.01M11 10h.01M15 10h.01M17.5 10h.01M7 14h10" /></I>;
+export const More = () => <I size={18}><path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" /></I>;

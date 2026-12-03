@@ -16,7 +16,8 @@ import * as Ic from './icons';
 
 type Mode = 'garden' | 'poster' | 'zen';
 const SENT = '​', LIVE_DEFAULT = process.env.NEXT_PUBLIC_LIVE !== '0';
-const BAR_PALETTES = [0, 1, 2, 3, 4, 5, 6, 7];
+const BAR_PALETTES = [0, 1, 2, 3, 4, 5, 6, 7, 9, 12, 16, 20];
+const swBg = (p: { bg: string; flower: string; stem: string }): React.CSSProperties => ({ background: `radial-gradient(circle, ${p.flower} 0 36%, ${p.stem} 36% 56%, ${p.bg} 56%)` });
 const ZEN_PALETTES = [0, 2, 5, 9, 12, 16, 20, 24, 33, 38, 44, 48];
 const download = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -163,8 +164,14 @@ export default function Studio({ initial }: { initial?: { text: string; settings
       {mode === 'garden' && (
         <footer className="bar" data-notype>
           <div className="swatches" role="radiogroup" aria-label="Palette">
-            {BAR_PALETTES.map(i => <button key={i} role="radio" aria-checked={s.palette === i} className={'sw' + (s.palette === i ? ' on' : '')} title={PALETTES[i].n} aria-label={PALETTES[i].n} onClick={() => set({ palette: i })} style={{ background: `linear-gradient(135deg, ${PALETTES[i].bg} 0 50%, ${PALETTES[i].flower} 50%)` }} data-testid={`swatch-${i}`} />)}
-            <button className="sw dice" title="Random palette" aria-label="Random palette" onClick={dice} data-testid="dice"><Ic.Dice /></button>
+            <div className="sws">
+            <button className="sw cur on" role="radio" aria-checked="true" title={`Current: ${s.palette === 100 ? 'Custom' : s.palette === 101 ? 'Random' : PALETTES[s.palette]?.n}`} aria-label="Current palette" onClick={() => openTab('palette')} style={swBg(pal)} data-testid="swatch-current" />
+            <i className="sep" aria-hidden="true" />
+            {BAR_PALETTES.filter(i => i !== s.palette).map(i => <button key={i} role="radio" aria-checked="false" className="sw" title={PALETTES[i].n} aria-label={PALETTES[i].n} onClick={() => set({ palette: i })} style={swBg(PALETTES[i])} data-testid={`swatch-${i}`} />)}
+            </div>
+            <i className="sep" aria-hidden="true" />
+            <button className="sw util" title="Random palette" aria-label="Random palette" onClick={dice} data-testid="dice"><Ic.Dice /></button>
+            <button className="sw util" title="All palettes" aria-label="All palettes" onClick={() => openTab('palette')} data-testid="swatch-more"><Ic.More /></button>
           </div>
           <div className="dock" role="toolbar" aria-label="Tools">
             <button onClick={() => openTab('themes')} aria-expanded={drawer && tab === 'themes'} className={'ic' + (drawer && tab === 'themes' ? ' on' : '')} aria-label="Themes" title="Themes" data-testid="act-themes"><Ic.Themes /><em>Themes</em></button>
