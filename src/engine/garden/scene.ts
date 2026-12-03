@@ -41,7 +41,7 @@ export class Scene {
     const A = this.active(), res = layoutCore(A, this.W, this.H, this.wrapped, this.width); this.wrapped = res.wrapped;
     A.forEach(l => { if (Number.isNaN(l.x)) { l.x = l.tx; l.y = l.ty; } });
     const last = A[A.length - 1]; this.St = res.S;
-    this.tcx = last ? last.tx + last.tw / 2 + 0.07 * res.S : this.W / 2; this.tcy = last ? last.ty - 0.33 * res.S : this.H / 2;
+    this.tcx = last ? last.tx + last.tw / 2 + 0.1 * res.S : this.W / 2; this.tcy = last ? last.ty - 0.33 * res.S : this.H / 2;
     if (snap || !this.Sd) { this.Sd = res.S; this.cx = this.tcx; this.cy = this.tcy; A.forEach(l => { l.x = l.tx; l.y = l.ty; }); }
   }
   /** ease sizes/positions toward their targets and drop letters that finished withering */

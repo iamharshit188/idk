@@ -144,7 +144,17 @@ export class GardenApp {
     this.fauna.draw(B, t, sc.Sd, C, this.W, this.H, this.rend.perch);
     if (!this.reduced) { this.amb.update(s.ambient, dt, this.W, this.H, this.rend.perch, t); this.amb.draw(B, s.ambient, C, t); }
     this.drawPeers(t, C);
-    if (!this.zenOn) { const hold = t - this.keyAt < 500; if (hold || Math.floor(t / 530) % 2 === 0) { const w = Math.max(2, sc.Sd * 0.03); g.fillStyle = C.text; g.globalAlpha = 0.85; g.fillRect(sc.cx - w / 2, sc.cy - 0.4 * sc.Sd, w, 0.8 * sc.Sd); g.globalAlpha = 1; } }
+    if (!this.zenOn) this.drawCaret(g, sc, C, t);
+  }
+  /** soft insertion caret: eased breathing, kicks and stretches on each key, glides with the text */
+  private drawCaret(g: CanvasRenderingContext2D, sc: Scene, C: { text: string; flower: string }, t: number) {
+    const empty = !this.scene.active().length, kt = t - this.keyAt, calm = this.reduced;
+    const kick = calm ? 0 : Math.max(0, 1 - kt / 240), breath = calm || kt < 650 ? 1 : 0.5 + 0.5 * Math.cos((t / 1200) * Math.PI * 2);
+    const base = empty ? Math.min(sc.Sd * 0.5, this.H * 0.1) : sc.Sd * 0.72, h = base * (1 + 0.1 * kick), w = Math.max(3.5, sc.Sd * 0.02) * (1 + 0.9 * kick);
+    const x = sc.cx - w / 2, y = sc.cy - h / 2;
+    g.save(); g.globalAlpha = 0.3 + 0.7 * breath; g.shadowColor = C.flower; g.shadowBlur = 12 + 12 * kick;
+    g.fillStyle = C.flower; g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, w / 2); else g.rect(x, y, w, h); g.fill();
+    g.shadowBlur = 0; g.globalAlpha = (0.3 + 0.7 * breath) * 0.55; g.fillStyle = C.text; g.beginPath(); if (g.roundRect) g.roundRect(sc.cx - w * 0.2, y + h * 0.08, w * 0.4, h * 0.84, w * 0.2); else g.rect(sc.cx - w * 0.2, y + h * 0.08, w * 0.4, h * 0.84); g.fill(); g.restore();
   }
   /** composite for export: PNG blob at the current size x scale */
   async png(scale = 2): Promise<Blob | null> {
