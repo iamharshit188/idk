@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Type Garden Extended</title>
+<meta name="description" content="Type and a garden grows from your letters. Space cuts the stems, backspace withers them. Extended with bloom styles, wind, sound, replay, sharing, a gallery and live gardeners.">
+<meta name="theme-color" content="#000000">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--ui-bg:#000;--ui-line:#2a2a2a;--ui-line2:#3a3a3a;--ui-dim:#8c8c8c;--ui-txt:#ededed;--mono:'DM Mono',ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none;font-family:var(--mono);color:var(--ui-txt)}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+a{color:#fff}a:hover{color:#ffb4a8}
+#stage{position:fixed;inset:0;cursor:text;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html[data-touch] #stage{touch-action:none;top:var(--tg-top,0px);bottom:auto;height:var(--tg-h,100%)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#peers{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.peer{position:absolute;left:0;top:0;opacity:0;transition:opacity .25s;will-change:transform}
+.peer span{position:absolute;left:14px;top:16px;font-size:11px;letter-spacing:.04em;color:#000;padding:2px 7px;border-radius:999px;white-space:nowrap}
+#hidden-in{position:fixed;left:0;top:0;width:1px;height:1px;margin:0;padding:0;border:0;opacity:0;font-size:16px;color:transparent;background:transparent;caret-color:transparent;pointer-events:none}
+.pill{border:1px solid var(--ui-line);border-radius:999px;background:var(--ui-bg)}
+#top{position:fixed;z-index:6;left:calc(16px + env(safe-area-inset-left));right:calc(16px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+#top>*{pointer-events:auto}
+#brand{font-size:12px;letter-spacing:.04em;color:var(--brand,#bdbdbd);padding-top:8px;line-height:1.5}
+#brand b{font-weight:500}
+#brand a{color:inherit}
+#brand small{display:block;opacity:.7}
+#modes{display:flex;gap:4px;padding:4px;align-items:center}
+#modes button{border:0;border-radius:999px;padding:7px 14px;font-size:12px;letter-spacing:.04em;background:transparent;color:#bdbdbd}
+#modes button[aria-pressed=true]{background:#fff;color:#000}
+#modes #gear{padding:7px 10px;display:flex;align-items:center}
+#modes #gear svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+#bar{position:fixed;z-index:6;left:calc(24px + env(safe-area-inset-left));right:calc(24px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;font-size:12px;letter-spacing:.04em;pointer-events:none}
+#bar>*{pointer-events:auto}
+#hints{display:flex;gap:20px;flex-wrap:wrap;opacity:.6}
+#hints .coarse{display:none}
+@media (pointer:coarse){#hints .fine{display:none}#hints .coarse{display:inline}}
+#ctrls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:auto}
+.swatches{display:flex;gap:6px;align-items:center;padding:4px 6px;flex-wrap:wrap;max-width:100%}
+#pal{border-radius:20px}
+.sw{width:22px;height:22px;padding:0;border-radius:999px;display:flex;align-items:center;justify-content:center;transition:transform .12s}
+.sw:hover{transform:scale(1.15)}
+.sw i{display:block;width:10px;height:10px;border-radius:999px}
+.btn{background:#000;border:1px solid var(--ui-line2);color:#bdbdbd;padding:8px 14px;border-radius:999px;font-size:12px;letter-spacing:.04em}
+.btn:hover{border-color:#fff;color:#fff}
+.btn[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+@media (max-width:640px){#bar{left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));gap:10px}#hints{gap:12px;font-size:11px}#brand small{display:none}.btn{padding:7px 11px}}
+html[data-kb] #hints{display:none}
+/* drawer */
+#drawer{position:fixed;z-index:8;top:0;right:0;bottom:0;width:min(360px,100vw);background:#0a0a0a;border-left:1px solid #1e1e1e;transform:translateX(102%);transition:transform .22s ease;display:flex;flex-direction:column;font-size:12px;letter-spacing:.03em}
+#drawer.open{transform:none}
+#tabs{display:flex;gap:4px;padding:14px 16px 0;align-items:center}
+#tabs button{border:0;background:transparent;color:var(--ui-dim);padding:8px 10px;border-radius:8px;font-size:12px;letter-spacing:.04em}
+#tabs button[aria-selected=true]{color:#fff;background:#161616}
+#tabs .x{margin-left:auto;font-size:18px;line-height:1;padding:4px 10px}
+#dbody{overflow-y:auto;padding:12px 18px 40px;flex:1}
+.sec{display:flex;flex-direction:column;gap:10px;margin:14px 0 22px}
+.sec h4{margin:0;font-weight:400;color:var(--ui-dim);text-transform:uppercase;font-size:11px;letter-spacing:.08em}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.row label{color:#cfcfcf}
+.row output{color:var(--ui-dim);min-width:36px;text-align:right}
+input[type=range]{accent-color:#fff;width:150px}
+select,input[type=text],input[type=number]{background:#000;border:1px solid var(--ui-line);border-radius:10px;padding:8px 10px;outline:none;min-width:0}
+select:focus,input[type=text]:focus{border-color:#fff}
+input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--ui-line);border-radius:8px;background:#000}
+.tog{width:38px;height:22px;border-radius:999px;border:1px solid var(--ui-line2);background:#000;position:relative;padding:0}
+.tog::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#777;transition:all .15s}
+.tog[aria-pressed=true]{background:#fff;border-color:#fff}
+.tog[aria-pressed=true]::after{left:19px;background:#000}
+.cols{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.list{display:flex;flex-direction:column;gap:8px}
+.card{display:grid;grid-template-columns:96px 1fr auto;gap:10px;align-items:center;border:1px solid var(--ui-line);border-radius:10px;padding:8px;background:#000}
+.card img{width:96px;height:60px;object-fit:cover;border-radius:6px;background:#111;display:block}
+.card .meta{min-width:0}
+.card .meta b{display:block;font-weight:500;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .meta span{color:var(--ui-dim);font-size:11px}
+.card .acts{display:flex;flex-direction:column;gap:4px}
+.card .acts button{padding:4px 8px;font-size:11px}
+.kbd{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;color:#cfcfcf}
+.kbd code{color:#fff;background:#161616;border-radius:6px;padding:2px 7px;font-family:inherit;white-space:nowrap}
+.note{color:var(--ui-dim);line-height:1.6}
+/* poster */
+#poster{position:fixed;inset:0;z-index:7;display:grid;grid-template-columns:minmax(280px,340px) minmax(0,1fr);background:#000;cursor:default;font-size:12px;letter-spacing:.03em}
+#poster[hidden]{display:none}
+#panel{border-right:1px solid #1e1e1e;overflow-y:auto;padding:24px 22px 32px;display:flex;flex-direction:column;gap:24px;background:#0a0a0a}
+#panel h2{margin:0;font-family:'Playfair Display',Georgia,serif;font-size:26px;color:#fff}
+#panel .sub{color:var(--ui-dim)}
+#panel h4{margin:0 0 10px;font-weight:400;color:var(--ui-dim);text-transform:uppercase;font-size:11px;letter-spacing:.08em}
+#ptext{width:100%;font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:22px;padding:10px 12px}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.preset{text-align:left;background:transparent;border:1px solid var(--ui-line);border-radius:10px;padding:10px 12px;color:#fff;display:flex;flex-direction:column;gap:4px}
+.preset[aria-pressed=true]{background:#161616;border-color:#fff}
+.preset small{color:var(--ui-dim);font-size:11px}
+#panel .swatches{padding:0;flex-wrap:wrap}
+#pstage{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;padding:20px}
+#pcv{width:min(100%,calc(100vh - 40px));max-height:calc(100vh - 40px);aspect-ratio:1;border-radius:4px}
+#pstatus{position:absolute;left:28px;bottom:22px;color:var(--ui-dim)}
+#pback{position:absolute;right:20px;top:18px}
+@media (max-width:760px){#poster{grid-template-columns:1fr;grid-template-rows:auto 1fr;overflow-y:auto}#panel{order:2;border-right:0;border-top:1px solid #1e1e1e}#pstage{order:1;padding:12px}#pcv{width:100%;max-height:none}}
+#toast{position:fixed;z-index:20;left:50%;bottom:72px;transform:translate(-50%,12px);opacity:0;transition:all .2s;background:#fff;color:#000;border-radius:999px;padding:8px 16px;font-size:12px;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){#drawer{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="peers" aria-hidden="true"></div>
+  <input id="hidden-in" aria-label="Type to grow a garden" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false">
+</div>
+
+<div id="top">
+  <div id="brand"><b>Type Garden Extended</b><small>after <a href="https://type-garden.vercel.app/" target="_blank" rel="noopener">Type Garden</a> by Akshat Agarwal</small></div>
+  <div id="modes" class="pill" role="group" aria-label="Mode">
+    <button data-mode="type" aria-pressed="true">Type</button>
+    <button data-mode="poster" aria-pressed="false">Poster</button>
+    <button id="gear" aria-label="Settings" title="Settings (F2)"><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/><circle cx="5" cy="4" r="1.6" fill="#000"/><circle cx="11" cy="8" r="1.6" fill="#000"/><circle cx="7" cy="12" r="1.6" fill="#000"/></svg></button>
+  </div>
+</div>
+
+<div id="bar">
+  <div id="hints">
+    <span class="fine">type to grow</span><span class="coarse">tap to type</span>
+    <span>space cuts</span>
+    <span class="fine">backspace withers</span><span class="coarse">delete withers</span>
+    <span class="fine">enter clears</span><span class="coarse">return clears</span>
+    <span class="fine">double-click plants a rose</span>
+    <span id="count"></span>
+  </div>
+  <div id="ctrls">
+    <div id="pal" class="swatches pill"></div>
+    <button class="btn" id="b-sound" aria-pressed="false" title="Notes on every key">Sound</button>
+    <button class="btn" id="b-replay" title="Replay what you typed">Replay</button>
+    <button class="btn" id="b-share" title="Copy a link to this garden">Share</button>
+    <button class="btn" id="b-png" title="Ctrl+S">PNG</button>
+    <button class="btn" id="b-svg" title="Ctrl+Shift+S">SVG</button>
+  </div>
+</div>
+
+<aside id="drawer" aria-label="Settings" aria-hidden="true">
+  <div id="tabs" role="tablist">
+    <button role="tab" data-tab="set" aria-selected="true">Garden</button>
+    <button role="tab" data-tab="gal" aria-selected="false">Gallery</button>
+    <button role="tab" data-tab="live" aria-selected="false">Live</button>
+    <button role="tab" data-tab="keys" aria-selected="false">Keys</button>
+    <button class="x" id="d-close" aria-label="Close settings">&times;</button>
+  </div>
+  <div id="dbody"></div>
+</aside>
+
+<section id="poster" hidden aria-label="Poster mode">
+  <div id="panel">
+    <div><h2>Poster</h2><div class="sub" id="pinfo"></div></div>
+    <div><h4>Words</h4><input id="ptext" type="text" maxlength="40" spellcheck="false" aria-label="Poster words"><div style="height:10px"></div><button class="btn" id="p-regrow">Regrow garden</button></div>
+    <div><h4>Motion</h4><div class="presets" id="presets"></div></div>
+    <div><h4>Palette</h4><div class="swatches" id="ppal"></div></div>
+    <div><h4>Export &middot; 1080 x 1080 loop</h4>
+      <div class="cols"><button class="btn" id="p-video">Export video loop</button><button class="btn" id="p-frames">PNG frames (.zip)</button><button class="btn" id="p-still">Still PNG</button></div></div>
+  </div>
+  <div id="pstage"><canvas id="pcv" width="1080" height="1080"></canvas><div id="pstatus"></div><button class="btn" id="pback">Back to typing</button></div>
+</section>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+
+/* ================= data ================= */
+const PALETTES = [
+  { n: 'Rose noir', bg: '#000000', flower: '#FF1A00', stem: '#3257FF', line: '#FFB4A8', text: '#FFFFFF' },
+  { n: 'Paper',     bg: '#F3EEE4', flower: '#FF3B1F', stem: '#1C2B8F', line: '#FFD2C4', text: '#111111' },
+  { n: 'Midnight',  bg: '#0D1B4C', flower: '#FF5A4E', stem: '#9FB4FF', line: '#FFD6CF', text: '#FFFFFF' },
+  { n: 'Citrus',    bg: '#0E1A12', flower: '#FF8A00', stem: '#1FA463', line: '#FFE2B8', text: '#FFF6E8' },
+  { n: 'Orchid',    bg: '#140A1F', flower: '#E63CFF', stem: '#2FB8A6', line: '#F9D1FF', text: '#FFFFFF' },
+  { n: 'Moss',      bg: '#133A2A', flower: '#FFB7C5', stem: '#7FD18B', line: '#FFFFFF', text: '#F6F1E7' },
+  { n: 'Tomato',    bg: '#FF1400', flower: '#FFF1E0', stem: '#0B0B0B', line: '#FF1400', text: '#000000' },
+  { n: 'Butter',    bg: '#FFE9A8', flower: '#E4002B', stem: '#0F5132', line: '#FFC2C2', text: '#1A1A1A' },
+  { n: 'Blush',     bg: '#FAD4D8', flower: '#C8102E', stem: '#274690', line: '#FFE3E6', text: '#1A1A1A' },
+  { n: 'Mono',      bg: '#000000', flower: '#F2F2F2', stem: '#6E6E6E', line: '#000000', text: '#FFFFFF' },
+  { n: 'Lagoon',    bg: '#06222B', flower: '#FFD166', stem: '#06D6A0', line: '#FFF3C4', text: '#EFFFFA' },
+  { n: 'Ember',     bg: '#1B0A06', flower: '#FF7A1A', stem: '#C23B22', line: '#FFD0A6', text: '#FFEBD9' },
+  { n: 'Sakura',    bg: '#FFF4F6', flower: '#FF7FA3', stem: '#5B7F5A', line: '#FFFFFF', text: '#3A1F2B' },
+  { n: 'Ink',       bg: '#F7F7F2', flower: '#111111', stem: '#C23B22', line: '#F7F7F2', text: '#111111' }
+];
+const CUSTOM_IDX = PALETTES.length; // appended at runtime
+const PRESETS = [
+  { id: 'breathe', label: 'Breathe', sub: 'Slow sway · 3s', T: 3000 },
+  { id: 'grow', label: 'Grow & wither', sub: 'Bloom, then back · 6s', T: 6000 },
+  { id: 'typed', label: 'Typed', sub: 'Type, cut, repeat · 5s', T: 5000 },
+  { id: 'wind', label: 'Gust', sub: 'Wind sweeps through · 4s', T: 4000 },
+  { id: 'reach', label: 'Reach', sub: 'Stems follow a light · 6s', T: 6000 },
+  { id: 'scatter', label: 'Scatter', sub: 'Random bloom, fade · 6s', T: 6000 },
+  { id: 'visit', label: 'Visitor', sub: 'Butterfly drops by · 7s', T: 7000 },
+  { id: 'ripple', label: 'Ripple', sub: 'Bloom spreads outward · 6s', T: 6000 }
+];
+const FONTS = {
+  serif: { label: 'Serif', css: '"Playfair Display", Georgia, "Times New Roman", serif' },
+  sans: { label: 'Sans', css: '"Helvetica Neue", Helvetica, Arial, sans-serif' },
+  mono: { label: 'Mono', css: '"DM Mono", ui-monospace, Menlo, monospace' },
+  script: { label: 'Script', css: '"Snell Roundhand", "Brush Script MT", "Segoe Script", cursive' },
+  heavy: { label: 'Heavy', css: 'Impact, "Arial Black", "Helvetica Neue", sans-serif' }
+};
+const BLOOMS = { mixed: 'Mixed', rose: 'Roses', daisy: 'Daisies', tulip: 'Tulips', aster: 'Asters' };
+const NAMES = ['iris', 'fern', 'poppy', 'tulip', 'violet', 'clover', 'daisy', 'lilac', 'aster', 'peony', 'sorrel', 'yarrow', 'thistle', 'bluebell', 'foxglove', 'primrose'];
+const TINTS = ['#FF8A00', '#E63CFF', '#7FD18B', '#9FB4FF', '#FFB7C5', '#FFE2B8', '#2FB8A6', '#FFD23F'];
+const MAX_LETTERS = 160;
+
+const DEFAULTS = { palette: 0, bloom: 'mixed', font: 'serif', boil: true, recoil: 20, density: 1, speed: 1, wind: 0.2, weight: 1,
+  lean: true, hints: true, ambient: false, sound: false, transparent: false, seed: 7,
+  custom: { bg: '#101418', flower: '#FF5C8A', stem: '#58E6B0', line: '#FFE3EC', text: '#FFFFFF' },
+  posterText: 'in bloom', preset: 'breathe', posterSeed: 7 };
+let S;
+try { S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('tgx.settings') || '{}')); } catch (e) { S = Object.assign({}, DEFAULTS); }
+S.custom = Object.assign({}, DEFAULTS.custom, S.custom || {});
+if (!own(BLOOMS, S.bloom)) S.bloom = 'mixed'; if (!own(FONTS, S.font)) S.font = 'serif'; if (!(S.palette >= 0 && S.palette <= PALETTES.length)) S.palette = 0;
+const saveSettings = () => { try { localStorage.setItem('tgx.settings', JSON.stringify(S)); } catch (e) {} };
+const pal = () => (S.palette === CUSTOM_IDX ? Object.assign({ n: 'Custom' }, S.custom) : PALETTES[S.palette] || PALETTES[0]);
+const fontCss = () => (FONTS[S.font] || FONTS.serif).css;
+
+/* ================= math ================= */
+const mix = (...n) => { let h = 2166136261; for (const x of n) { h ^= (x | 0); h = Math.imul(h, 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; } return h >>> 0; };
+const rng = seed => { let s = seed | 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+const hash1 = n => { const x = Math.sin(n) * 43758.5453; return x - Math.floor(x); };
+const easeOut = t => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(1 - t, 3));
+const spring = (t, k = 7, w = 16) => (t <= 0 ? 0 : 1 - Math.exp(-t * k) * Math.cos(t * w));
+const bezier = (a, b, c, d, n) => { const P = []; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; P.push([u*u*u*a[0] + 3*u*u*t*b[0] + 3*u*t*t*c[0] + t*t*t*d[0], u*u*u*a[1] + 3*u*u*t*b[1] + 3*u*t*t*c[1] + t*t*t*d[1]]); } return P; };
+const pointAt = (P, u) => { const n = P.length, i = clamp(Math.round(u * (n - 1)), 1, n - 2); return [P[i], Math.atan2(P[i+1][1] - P[i-1][1], P[i+1][0] - P[i-1][0])]; };
+const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+function trace(c, p, closed) {
+  const n = p.length; if (n < 2) return;
+  if (closed) {
+    const s = mid(p[n-1], p[0]); c.moveTo(s[0], s[1]);
+    for (let i = 0; i < n; i++) { const q = mid(p[i], p[(i + 1) % n]); c.quadraticCurveTo(p[i][0], p[i][1], q[0], q[1]); }
+    c.closePath();
+  } else {
+    c.moveTo(p[0][0], p[0][1]);
+    for (let i = 1; i < n - 1; i++) { const q = mid(p[i], p[i + 1]); c.quadraticCurveTo(p[i][0], p[i][1], q[0], q[1]); }
+    c.lineTo(p[n-1][0], p[n-1][1]);
+  }
+}
+const ellipse = (cx, cy, rx, ry, ang, n = 22, wob = 0, ph = 0) => {
+  const P = [], c = Math.cos(ang), s = Math.sin(ang);
+  for (let k = 0; k < n; k++) { const th = k / n * TAU, r = 1 + wob * Math.sin(3 * th + ph), x = Math.cos(th) * rx * r, y = Math.sin(th) * ry * r; P.push([cx + x * c - y * s, cy + x * s + y * c]); }
+  return P;
+};
+// teardrop petal from a base point along an angle
+const petal = (bx, by, ang, len, wid, n = 12) => {
+  const c = Math.cos(ang), s = Math.sin(ang), A = [], Bk = [];
+  for (let i = 0; i <= n; i++) { const u = i / n, w = wid * Math.sin(Math.PI * Math.pow(u, 0.75)), x = u * len; A.push([bx + x * c - w * s, by + x * s + w * c]); Bk.push([bx + x * c + w * s, by + x * s - w * c]); }
+  return [...A, ...Bk.reverse().slice(1, -1)];
+};
+
+/* ================= drawing backends ================= */
+const canvasBackend = (g) => ({
+  fill: (p, col) => { g.beginPath(); trace(g, p, true); g.fillStyle = col; g.fill(); },
+  stroke: (p, col, w) => { g.beginPath(); trace(g, p, false); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); },
+  rect: (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); },
+  text: (ch, x, y, size, col) => { g.font = `700 ${size}px ${fontCss()}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = col; g.fillText(ch, x, y); },
+  alpha: a => { g.globalAlpha = a; }
+});
+const svgBackend = () => {
+  const parts = [], n = v => Math.round(v * 100) / 100;
+  const pb = () => ({ d: '', moveTo(x, y) { this.d += `M${n(x)} ${n(y)}`; }, lineTo(x, y) { this.d += `L${n(x)} ${n(y)}`; }, quadraticCurveTo(a, b, x, y) { this.d += `Q${n(a)} ${n(b)} ${n(x)} ${n(y)}`; }, closePath() { this.d += 'Z'; } });
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  let op = 1; const o = () => (op < 1 ? ` opacity="${n(op)}"` : '');
+  return {
+    fill(p, col) { const b = pb(); trace(b, p, true); parts.push(`<path d="${b.d}" fill="${col}"${o()}/>`); },
+    stroke(p, col, w) { const b = pb(); trace(b, p, false); parts.push(`<path d="${b.d}" fill="none" stroke="${col}" stroke-width="${n(w)}" stroke-linecap="round" stroke-linejoin="round"${o()}/>`); },
+    rect() {},
+    text(ch, x, y, size, col) { parts.push(`<text x="${n(x)}" y="${n(y)}" text-anchor="middle" font-family="${esc(fontCss())}" font-weight="700" font-size="${n(size)}" fill="${col}">${esc(ch)}</text>`); },
+    alpha(a) { op = a; },
+    done(W, H, bg) { return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(W)}" height="${n(H)}" viewBox="0 0 ${n(W)} ${n(H)}"><title>Type Garden</title>${bg ? `<rect width="100%" height="100%" fill="${bg}"/>` : ''}${parts.join('')}</svg>`; }
+  };
+};
+
+/* ================= the garden ================= */
+class Garden {
+  constructor() {
+    this.cv = $('#cv'); this.g = this.cv.getContext('2d'); this.inp = $('#hidden-in');
+    this.letters = []; this.uid = 1; this.cache = {}; this.Sd = 0; this.St = 0; this.wrapped = false;
+    this.t0 = performance.now(); this.lastKey = 0; this.mx = null; this.my = 0;
+    this.flies = []; this.perch = []; this.petals = []; this.gifts = []; this.peers = new Map();
+    this.fa = {}; this.mode = 'type'; this.rec = { ops: [], t0: 0 }; this.replaying = null; this.typing = [];
+    this.SENT = '​'; this.iv = this.SENT; this.inp.value = this.SENT;
+    this.touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+    if (this.touch) document.documentElement.setAttribute('data-touch', '');
+    this.ptype = 'mouse';
+    this.vmime = typeof MediaRecorder !== 'undefined' ? ['video/mp4;codecs=avc1.42E01E', 'video/webm;codecs=vp9', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) : null;
+    this.bind();
+    this.resize();
+    document.fonts && document.fonts.load(`700 100px ${fontCss()}`).then(() => { this.cache = {}; this.relayout(true); this.buildPoster(); }).catch(() => {});
+  }
+  start() { const loop = () => { this.raf = requestAnimationFrame(loop); this.frame(); }; loop(); }
+
+  /* ---- events ---- */
+  bind() {
+    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('keydown', e => this.onKey(e));
+    window.addEventListener('pointermove', e => { this.ptype = e.pointerType || 'mouse'; if (S.lean) { this.mx = e.clientX; this.my = e.clientY; } });
+    document.addEventListener('pointerleave', () => { this.mx = null; });
+    window.addEventListener('pointerdown', e => { this.ptype = e.pointerType || 'mouse'; }, true);
+    const up = e => { if (e.pointerType && e.pointerType !== 'mouse') this.mx = null; };
+    window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    $('#stage').addEventListener('pointerdown', e => this.onStageDown(e));
+    $('#stage').addEventListener('click', e => { if (this.ptype !== 'mouse' && e.target === this.cv) this.inp.focus({ preventScroll: true }); });
+    this.inp.addEventListener('input', () => this.inputDiff());
+    this.inp.addEventListener('compositionstart', () => { this.composing = true; });
+    this.inp.addEventListener('compositionend', () => { this.composing = false; setTimeout(() => this.inputDiff(), 0); });
+    this.vv = window.visualViewport;
+    if (this.vv && this.touch) { this.vvMax = 0; const f = () => this.syncVV(); this.vv.addEventListener('resize', f); this.vv.addEventListener('scroll', f); this.syncVV(); }
+    if (!this.touch) setTimeout(() => this.inp.focus({ preventScroll: true }), 50);
+  }
+  syncVV() {
+    const vv = this.vv, w = Math.round(vv.width);
+    if (this.vvW !== w) { this.vvW = w; this.vvMax = 0; }
+    this.vvMax = Math.max(this.vvMax, vv.height);
+    const kb = this.vvMax - vv.height > 120, de = document.documentElement;
+    de.style.setProperty('--tg-top', vv.offsetTop + 'px'); de.style.setProperty('--tg-h', vv.height + 'px');
+    kb ? de.setAttribute('data-kb', '') : de.removeAttribute('data-kb');
+    if (!kb && this.kbWas && document.activeElement === this.inp) this.inp.blur();
+    this.kbWas = kb; this.resize();
+  }
+  refocus() { if (this.ptype === 'mouse' && this.mode === 'type') this.inp.focus({ preventScroll: true }); }
+  onStageDown(e) {
+    if (this.mode !== 'type') return;
+    const touch = e.pointerType && e.pointerType !== 'mouse';
+    if (touch) { if (e.cancelable && e.target === this.cv) e.preventDefault(); } else this.inp.focus({ preventScroll: true });
+    if (e.target !== this.cv) return;
+    this.spawnFly(e.clientX, e.clientY);
+    const now = performance.now(), lp = this.lastTap;
+    this.lastTap = { t: now, x: e.clientX, y: e.clientY };
+    if (lp && now - lp.t < 340 && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) < 40 && now - (this.lastPlant || 0) > 1200) {
+      this.lastPlant = now; this.lastTap = null;
+      const g = { x: Math.round(e.clientX / this.W * 1000) / 1000, y: Math.round(e.clientY / this.H * 1000) / 1000, s: Math.floor(Math.random() * 1e6) };
+      this.plant(g); live.send('r', g);
+    }
+  }
+  inEditable(t) { return t && t !== this.inp && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA'); }
+  onKey(e) {
+    if (e.key === 'F2') { e.preventDefault(); ui.toggleDrawer(); return; }
+    if (e.key === 'Escape' && ui.drawerOpen) { ui.toggleDrawer(false); return; }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (this.mode === 'type') (e.shiftKey ? this.saveSVG() : this.savePNG()); return; }
+    if (this.mode !== 'type' || this.inEditable(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target && e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
+    if (this.replaying) { if (e.key === 'Escape') this.stopReplay(); return; }
+    if (e.key === 'Backspace') { e.preventDefault(); this.mark(); this.op('b'); return; }
+    if (e.key === 'Enter') { e.preventDefault(); this.mark(); this.op('x'); return; }
+    if (e.key.length !== 1) return;
+    e.preventDefault(); this.mark(); this.op('a', e.key);
+  }
+  mark() { this.lastKey = performance.now(); this._kd = true; setTimeout(() => { this._kd = false; }, 0); }
+  inputDiff() {
+    const el = this.inp, Z = this.SENT;
+    if (this.mode !== 'type' || this._kd || this.replaying) { this.iv = this.composing ? el.value : Z; if (!this.composing) el.value = Z; return; }
+    const old = this.iv == null ? Z : this.iv, cur = el.value;
+    let p = 0; while (p < old.length && p < cur.length && old[p] === cur[p]) p++;
+    let dels = old.length - p; if (p === 0 && old[0] === Z && old.length > 1) dels -= 1;
+    this.lastKey = performance.now();
+    for (let i = 0; i < dels; i++) this.op('b');
+    for (const ch of cur.slice(p)) { if (ch === Z) continue; if (ch.charCodeAt(0) === 10) this.op('x'); else this.op('a', ch); }
+    if (this.composing) this.iv = cur; else { el.value = Z; this.iv = Z; }
+  }
+
+  /* ---- operations (recorded for replay) ---- */
+  op(k, ch, silent, remote) {
+    const now = performance.now();
+    if (!silent && !this.replaying) {
+      if (!this.rec.ops.length) this.rec.t0 = now;
+      if (k === 'x') this.rec.ops = []; else this.rec.ops.push({ t: now - this.rec.t0, k, ch });
+      if (k === 'x') this.rec.t0 = 0;
+      ui.syncReplay();
+    }
+    if (k === 'a') { this.add(ch, now); sound.note(ch); }
+    else if (k === 'b') { this.wither(now); sound.back(); }
+    else if (k === 'x') { this.letters = []; this.relayout(); }
+    if (!remote) live.send('t', { i: live.me.id, k, ch });
+  }
+  active() { return this.letters.filter(l => !l.dead); }
+  text() { return this.active().map(l => l.ch).join(''); }
+  add(ch, now = performance.now()) {
+    const A = this.active(), last = A[A.length - 1];
+    if (A.length >= MAX_LETTERS) return;
+    if (ch === ' ') {
+      if (last && last.ch !== ' ') { last.cut = now; this.genEnd(last, now - last.birth, S.seed); }
+      this.letters.push({ ch: ' ', id: this.uid++, birth: now, els: [], idx: A.length });
+      this.relayout(); return;
+    }
+    const same = last && last.ch !== ' ';
+    const l = { ch, id: this.uid++, idx: A.length, birth: now, tb: now, ws: same ? last.ws : mix(S.seed, A.length, 11), wi: same ? last.wi + 1 : 0, prev: same ? last : null };
+    this.gen(l, S.seed); this.letters.push(l); this.relayout();
+  }
+  wither(now = performance.now()) {
+    const A = this.active(), last = A[A.length - 1]; if (!last) return;
+    last.dead = now;
+    const pv = A[A.length - 2];
+    if (pv && pv.ch !== ' ') { pv.cut = null; pv.endEls = null; pv.tb = now; }
+    this.relayout();
+  }
+  // type a string with a stagger (share links, gallery, reseed)
+  typeText(text, delay = 90, cb) {
+    this.typing.forEach(clearTimeout); this.typing = [];
+    this.stopReplay(true);
+    this.letters = []; this.relayout(); this.rec = { ops: [], t0: 0 };
+    [...text].forEach((ch, i) => this.typing.push(setTimeout(() => { this.mark(); this.op('a', ch); if (i === text.length - 1 && cb) cb(); }, 120 + i * delay)));
+    if (!text && cb) cb();
+  }
+  reseed(seed) { S.seed = seed; saveSettings(); const t = this.text(); this.typeText(t, 35); }
+
+  /* ---- replay / record ---- */
+  startReplay(onEnd) {
+    const ops = this.rec.ops.slice(); if (!ops.length) { ui.toast('Nothing to replay yet'); return false; }
+    this.typing.forEach(clearTimeout); this.typing = [];
+    this.letters = []; this.relayout();
+    const timers = []; let last = 0, t = 400;
+    ops.forEach(o => { t += Math.min(650, Math.max(40, (o.t - last))); last = o.t; timers.push(setTimeout(() => { this.mark(); this.op(o.k, o.ch, true); }, t)); });
+    timers.push(setTimeout(() => { this.replaying = null; ui.syncReplay(); onEnd && onEnd(); }, t + 1200));
+    this.replaying = { timers, onEnd }; ui.syncReplay(); return true;
+  }
+  stopReplay(silent) { if (!this.replaying) return; this.replaying.timers.forEach(clearTimeout); this.replaying = null; ui.syncReplay(); }
+  async recordVideo() {
+    if (!this.vmime) { ui.toast('Video recording is not supported in this browser'); return; }
+    if (!this.rec.ops.length) { ui.toast('Type something first'); return; }
+    const stream = this.cv.captureStream(60), chunks = [];
+    const mr = new MediaRecorder(stream, { mimeType: this.vmime, videoBitsPerSecond: 12e6 });
+    mr.ondataavailable = e => e.data && e.data.size && chunks.push(e.data);
+    const stopped = new Promise(r => { mr.onstop = r; });
+    mr.start(); ui.toast('Recording replay');
+    await new Promise(res => { if (!this.startReplay(res)) res(); });
+    mr.stop(); await stopped;
+    const ext = this.vmime.includes('mp4') ? 'mp4' : 'webm';
+    this.download(new Blob(chunks, { type: this.vmime.split(';')[0] }), `garden-typing.${ext}`); ui.toast(`Saved ${ext.toUpperCase()}`);
+  }
+
+  /* ---- layout ---- */
+  resize() {
+    const r = this.cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    if (!r.width) return;
+    this.W = r.width; this.H = r.height; this.dpr = d;
+    this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d);
+    this.relayout(true);
+  }
+  mw(ch) {
+    const key = S.font + ch; if (this.cache[key] != null) return this.cache[key];
+    this.g.font = `700 100px ${fontCss()}`;
+    let w = this.g.measureText(ch).width / 100; if (ch === ' ') w *= 1.4;
+    return (this.cache[key] = w);
+  }
+  layoutCore(A, W, H, prevWrapped) {
+    const maxW = W * 0.8, S0 = H * 0.28, LH = 2.1, ws = A.map(l => this.mw(l.ch));
+    const words = []; let cur = null;
+    A.forEach((l, i) => { if (l.ch === ' ') { if (cur) { words.push(cur); cur = null; } words.push({ sp: true, idx: [i] }); } else { (cur = cur || { idx: [] }).idx.push(i); } });
+    if (cur) words.push(cur);
+    const lineW = (li, s) => { let e = li.length; while (e > 0 && A[li[e-1]].ch === ' ') e--; let w = 0; for (let k = 0; k < e; k++) w += ws[li[k]]; return w * s; };
+    const wrap = s => { const lines = [[]]; let lw = 0; for (const w of words) { const ww = w.idx.reduce((a, i) => a + ws[i], 0) * s; if (!w.sp && lw > 0 && lw + ww > maxW) { lines.push([]); lw = 0; } lines[lines.length - 1].push(...w.idx); lw += ww; } return lines; };
+    let lines = [A.map((_, i) => i)];
+    const unit = lineW(lines[0], 1);
+    let sz = unit > 0 ? Math.min(S0, maxW / unit) : S0;
+    const multi = words.filter(w => !w.sp).length > 1;
+    let wrapped = multi && (sz < H * 0.1 || (prevWrapped && sz < H * 0.14));
+    if (wrapped) {
+      let lo = H * 0.03, hi = H * 0.15;
+      for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2, ls = wrap(m); (ls.every(li => lineW(li, m) <= maxW) && ls.length * LH * m <= H * 0.74) ? lo = m : hi = m; }
+      sz = lo; lines = wrap(sz); if (lines.length < 2) wrapped = false;
+    }
+    const n = lines.length, lh = LH * sz;
+    lines.forEach((li, k) => { let x = W / 2 - lineW(li, sz) / 2; const y = H / 2 + (k - (n - 1) / 2) * lh + 0.33 * sz; li.forEach(i => { const l = A[i], w = ws[i] * sz; l.tx = x + w / 2; l.ty = y; l.tw = w; l.line = k; x += w; }); });
+    return { S: sz, wrapped, n };
+  }
+  relayout(snap) {
+    if (!this.W) return;
+    const A = this.active(), res = this.layoutCore(A, this.W, this.H, this.wrapped);
+    this.wrapped = res.wrapped;
+    A.forEach(l => { if (l.x == null) { l.x = l.tx; l.y = l.ty; } });
+    const last = A[A.length - 1]; this.St = res.S;
+    this.ctx_ = last ? last.tx + last.tw / 2 + 0.07 * res.S : this.W / 2;
+    this.cty = last ? last.ty - 0.33 * res.S : this.H / 2;
+    if (snap || !this.Sd) { this.Sd = res.S; this.cx = this.ctx_; this.cy = this.cty; A.forEach(l => { l.x = l.tx; l.y = l.ty; }); }
+  }
+
+  /* ---- plant generation ---- */
+  wordParams(ws, seed) {
+    const r = rng(mix(ws, 7, 13)), d = S.density;
+    return { roseP: 0.3 + r() * 0.3, leafy: (0.6 + r() * 0.8) * d, dens: d, lean: (r() - 0.5) * 0.6, big: 0.85 + r() * 0.45, curvy: 0.8 + r() * 0.6, bridgeP: Math.min(0.95, (0.45 + r() * 0.35) * d), w: 0.5 };
+  }
+  pickBloom(r) {
+    if (S.bloom !== 'mixed') return S.bloom;
+    const v = r(); return v < 0.5 ? 'rose' : v < 0.7 ? 'daisy' : v < 0.85 ? 'tulip' : 'aster';
+  }
+  vine(base, dir, len, amp, waves, ph, bend, n = 40) {
+    const P = [[base[0], base[1]]], step = len / n; let x = base[0], y = base[1];
+    for (let i = 1; i <= n; i++) { const u = i / n, a = dir + bend * u + amp * Math.sin(u * Math.PI * waves + ph) * Math.min(1, u * 3); x += Math.cos(a) * step; y += Math.sin(a) * step; P.push([x, y]); }
+    return P;
+  }
+  curl(P, sign, rad) {
+    const n = P.length, e = P[n-1], a = Math.atan2(e[1] - P[n-2][1], e[0] - P[n-2][0]);
+    const c = [e[0] - Math.sin(a) * sign * rad, e[1] + Math.cos(a) * sign * rad], a0 = Math.atan2(e[1] - c[1], e[0] - c[0]);
+    for (let i = 1; i <= 14; i++) { const u = i / 14, t = a0 + sign * u * Math.PI * 1.6, rr = rad * (1 - 0.5 * u); P.push([c[0] + Math.cos(t) * rr, c[1] + Math.sin(t) * rr]); }
+    return P;
+  }
+  weave(r, startLayer) {
+    const cuts = [], nc = 1 + Math.floor(r() * 3);
+    for (let i = 0; i < nc; i++) cuts.push(0.15 + r() * 0.7);
+    cuts.sort((a, b) => a - b);
+    const segs = []; let u0 = 0, layer = startLayer;
+    for (const c of cuts) { if (c <= u0) continue; segs.push({ u0, u1: c, layer }); u0 = r() < 0.3 ? Math.min(0.98, c + 0.02 + r() * 0.03) : c; layer = 1 - layer; }
+    segs.push({ u0, u1: 1, layer }); return segs;
+  }
+  layerAt(segs, u) { for (const s of segs) if (u >= s.u0 && u <= s.u1) return s.layer; return segs[segs.length - 1].layer; }
+  grow(r, E, nid, p, o) {
+    const tip = o.tip || (r() < p.roseP ? 'bloom' : r() < 0.45 ? 'fan' : r() < 0.6 ? 'leaf' : 'curl');
+    let P = o.pts || this.vine(o.base, o.dir, o.len, (0.35 + r() * 0.45) * p.curvy, 1 + r() * 1.6, r() * 6.28, (r() - 0.5) * 1.2, 40);
+    if (tip === 'curl') P = this.curl(P, r() < 0.5 ? -1 : 1, 0.05 + r() * 0.05);
+    const segs = this.weave(r, o.layer0 != null ? o.layer0 : (r() < 0.5 ? 0 : 1)), dur = Math.max(320, (o.len || 0.8) * 620), thorns = [];
+    if (S.bloom === 'rose' || S.bloom === 'mixed') for (let i = 0, nt = Math.floor(r() * 2.5); i < nt; i++) thorns.push({ u: 0.15 + r() * 0.65, s: r() < 0.5 ? -1 : 1 });
+    E.push({ k: 'stem', id: nid(), pts: P, segs, d0: o.d0, dur, w: o.depth ? 0.82 : 1, thorns });
+    let sd = r() < 0.5 ? -1 : 1;
+    for (let i = 0, nl = Math.floor(r() * 2.8 * p.leafy); i < nl; i++) {
+      const u = 0.25 + r() * 0.6, [q, a] = pointAt(P, u); sd = -sd;
+      E.push({ k: 'leaf', id: nid(), x: q[0], y: q[1], a: a + sd * (0.55 + r() * 0.5), L: (0.14 + r() * 0.2) * (o.depth ? 0.8 : 1), bend: (r() - 0.5) * 1.2, layer: this.layerAt(segs, u), d0: o.d0 + dur * u });
+    }
+    const [tp, ta] = pointAt(P, 1), td = o.d0 + dur * 0.8, tl = this.layerAt(segs, 1);
+    if (tip === 'bloom') {
+      const R = (0.13 + r() * 0.15) * p.big * (o.depth ? 0.75 : 1);
+      const over = tp[1] > -0.78 && tp[1] < 0.05 && Math.abs(tp[0]) < p.w * 0.5; // keep the letter legible
+      const layer = over ? (r() < 0.22 ? 1 : 0) : (r() < 0.6 ? 1 : tl);
+      const kind = this.pickBloom(r);
+      E.push({ k: 'bloom', kind, id: nid(), x: tp[0], y: tp[1], R, rot: (r() - 0.5) * 1.0, ph1: r() * 6.28, ph2: r() * 6.28, turns: 1.8 + r() * 1, n: 9 + Math.floor(r() * 5), layer, d0: td });
+      if (r() < 0.2) { const oo = ta + (r() < 0.5 ? 1 : -1) * 1.3; E.push({ k: 'bloom', kind: this.pickBloom(r), id: nid(), x: tp[0] + Math.cos(oo) * R * 1.4, y: tp[1] + Math.sin(oo) * R * 1.4, R: R * (0.6 + r() * 0.3), rot: (r() - 0.5) * 1.2, ph1: r() * 6.28, ph2: r() * 6.28, turns: 1.6, n: 9, layer, d0: td + 140 }); }
+    } else if (tip === 'fan') {
+      const spread = 0.6 + r() * 0.3;
+      for (let j = 0; j < 2; j++) E.push({ k: 'leaf', id: nid(), x: tp[0], y: tp[1], a: ta + (j - 0.5) * spread, L: 0.2 + r() * 0.2, bend: (j - 0.5) * 0.8, layer: tl, d0: td + j * 60 });
+    } else if (tip === 'leaf') {
+      E.push({ k: 'leaf', id: nid(), x: tp[0], y: tp[1], a: ta + (r() - 0.5) * 0.3, L: 0.16 + r() * 0.16, bend: r() - 0.5, layer: tl, d0: td });
+    }
+    if (!o.depth && r() < 0.3) { const u = 0.35 + r() * 0.35, [q, a] = pointAt(P, u); this.grow(r, E, nid, p, { base: q, dir: a + (r() < 0.5 ? -1 : 1) * (0.7 + r() * 0.4), len: (o.len || 0.8) * (0.35 + r() * 0.2), d0: o.d0 + dur * u, depth: 1, layer0: this.layerAt(segs, u) }); }
+    return P;
+  }
+  gen(l, seed) {
+    const r = rng(mix(seed, l.ws, l.wi, l.ch.codePointAt(0), l.idx)), p = this.wordParams(l.ws, seed), E = []; let k0 = 0;
+    const nid = () => l.id * 100 + (k0++), w = this.mw(l.ch), inX = () => (r() - 0.5) * w * 0.7; p.w = w;
+    const nUp = 1 + (r() < 0.45 * p.dens ? 1 : 0);
+    for (let i = 0; i < nUp; i++) this.grow(r, E, nid, p, { base: [inX(), -r() * 0.3], dir: -Math.PI / 2 + p.lean * 0.5 + (r() - 0.5) * 0.7, len: 0.6 + r() * 0.5, d0: 40 + i * 130, tip: l.wi === 0 && i === 0 ? 'bloom' : null });
+    if (r() < 0.4 * p.dens) this.grow(r, E, nid, p, { base: [inX(), -0.1 - r() * 0.35], dir: Math.PI / 2 + (r() - 0.5) * 0.8, len: 0.35 + r() * 0.35, d0: 160 });
+    if (l.prev && r() < p.bridgeP) {
+      const px = -(this.mw(l.prev.ch) + w) / 2, a = [inX(), -0.05 - r() * 0.55], b = [px + (r() - 0.5) * 0.25, -0.05 - r() * 0.55];
+      const bulge = (r() < 0.55 ? -1 : 1) * (0.4 + r() * 0.4), dx = b[0] - a[0];
+      let P = bezier(a, [a[0] + dx * 0.15, a[1] + bulge], [b[0] - dx * 0.15, b[1] + bulge * 0.9], b, 40);
+      if (r() < 0.45) P = P.slice(0, Math.floor(P.length * (0.7 + r() * 0.2)));
+      this.grow(r, E, nid, p, { pts: P, len: Math.abs(dx) + Math.abs(bulge), d0: 90, tip: r() < 0.5 ? 'curl' : r() < 0.5 ? 'leaf' : 'bloom' });
+    }
+    if (l.wi === 0) this.grow(r, E, nid, p, { base: [-w * 0.3, -0.15 - r() * 0.4], dir: Math.PI + (r() - 0.5) * 1.2, len: 0.45 + r() * 0.3, d0: 120, tip: 'curl' });
+    l.els = E; l.endEls = null;
+    const T = [], tr = rng(mix(seed, l.id % 1, l.idx, l.wi, 99));
+    this.grow(tr, T, () => l.id * 100 + 90 + T.length, p, { base: [w * 0.25, -0.1 - tr() * 0.45], dir: (tr() - 0.5) * 1.4, len: 0.45 + tr() * 0.25, d0: 0, tip: 'curl', depth: 1 });
+    l.tend = T.filter(e => e.k === 'stem').slice(0, 1);
+  }
+  genEnd(l, rel, seed) {
+    const r = rng(mix(seed, l.ws, l.wi, l.idx, 77)), p = this.wordParams(l.ws, seed), E = []; let k0 = 50;
+    const nid = () => l.id * 100 + (k0++), w = this.mw(l.ch), n = 1 + Math.floor(r() * 2.5); p.w = w;
+    for (let i = 0; i < n; i++) this.grow(r, E, nid, p, { base: [(r() - 0.2) * w * 0.6, -r() * 0.5], dir: -Math.PI / 2 + 0.6 + (i - (n - 1) / 2) * 0.9 + (r() - 0.5) * 0.4, len: 0.4 + r() * 0.45, d0: rel + 40 + i * 90, depth: 1, tip: i === 0 || r() < 0.5 ? 'bloom' : 'fan' });
+    l.endEls = E;
+  }
+
+  /* ---- pointer attraction (yours + other gardeners) ---- */
+  near(x, y) {
+    let best = this.mx != null ? [this.mx, this.my] : null, bd = best ? Math.hypot(best[0] - x, best[1] - y) : 1e9;
+    if (this.peers.size) { const now = performance.now(); for (const p of this.peers.values()) { if (p.h || p.x == null || now - p.t > 8000) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = [p.x, p.y]; } } }
+    return best;
+  }
+
+  /* ---- shapes ---- */
+  leaf(B, bx, by, a, L, bend, C) {
+    if (L < 0.5) return;
+    const ca = Math.cos(a), sa = Math.sin(a), px = -sa, py = ca;
+    const ax = u => { const b = Math.sin(Math.PI * u) * bend * 0.15 * L; return [bx + ca * u * L + px * b, by + sa * u * L + py * b]; };
+    const hw = u => L * 0.18 * Math.sin(Math.PI * Math.pow(u, 0.8)), N = 12, s1 = [], s2 = [];
+    for (let i = 0; i <= N; i++) { const u = i / N, c = ax(u), w = hw(u); s1.push([c[0] + px * w, c[1] + py * w]); s2.push([c[0] - px * w, c[1] - py * w]); }
+    const tip = ax(1), base = ax(0);
+    B.fill([base, ...s1.slice(1, N), tip, tip, ...s2.slice(1, N).reverse(), base], C.stem);
+    if (L > 6) { const v = []; for (let i = 0; i <= 8; i++) v.push(ax(0.08 + 0.72 * i / 8)); B.stroke(v, C.bg, Math.max(0.8, L * 0.03)); }
+  }
+  strokeRange(B, P, a, b, col, w) {
+    const n = P.length - 1, ia = a * n, ib = b * n;
+    const lerp = t => { const i = Math.min(n - 1, Math.floor(t)), f = t - i; return [P[i][0] + (P[i+1][0] - P[i][0]) * f, P[i][1] + (P[i+1][1] - P[i][1]) * f]; };
+    const pts = [lerp(ia)]; for (let i = Math.floor(ia) + 1; i < ib; i++) pts.push(P[i]); pts.push(lerp(ib));
+    if (pts.length >= 2) B.stroke(pts, col, w);
+  }
+  bloom(B, C, e, cx, cy, R, rot, age, tl) {
+    if (e.kind === 'daisy') return this.daisy(B, C, e, cx, cy, R, rot, age);
+    if (e.kind === 'tulip') return this.tulip(B, C, e, cx, cy, R, rot, age);
+    if (e.kind === 'aster') return this.aster(B, C, e, cx, cy, R, rot, age);
+    return this.rose(B, C, e, cx, cy, R, rot, age, tl);
+  }
+  rose(B, C, e, cx, cy, R, rot, a, tl) {
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+    const tm = tl ? Math.hypot(tl[0], tl[1]) : 0, ux = tm ? tl[0] / tm : 0, uy = tm ? tl[1] / tm : 0, sq = -0.28 * tm;
+    const T = (x, y, z = 0) => { let dx = x * cr - y * sr, dy = x * sr + y * cr; if (tm) { const k = (dx * ux + dy * uy) * sq; dx += k * ux + tl[0] * R * z; dy += k * uy + tl[1] * R * z; } return [cx + dx, cy + dy]; };
+    const P = [[0, -0.36, 0.56, 0.54, 0, 0, 0], [-0.5, -0.06, 0.6, 0.6, -0.35, 0, 0], [0.52, -0.06, 0.6, 0.6, 0.35, 0, 0], [-0.42, 0.3, 0.62, 0.48, 0.2, 0.12, 1], [0.47, 0.3, 0.62, 0.48, -0.2, 0.12, 1], [0.05, 0.42, 0.56, 0.38, 0, 0.14, 0]];
+    const lw = Math.max(0.8, R * 0.045), st = 85;
+    P.forEach((q, i) => {
+      const s = spring((a - i * st) / 1000, 8, 14); if (s <= 0.001) return;
+      const ang = q[4] + (1 - Math.min(1, s)) * (q[0] < 0 ? 0.5 : -0.5), ca = Math.cos(ang), sa = Math.sin(ang);
+      const pt = th => { const rr = 1 + 0.08 * Math.sin(3 * th + e.ph1 + i) + 0.04 * Math.sin(5 * th + e.ph2), lx = Math.cos(th) * q[2] * rr, ly = Math.sin(th) * q[3] * rr, px = q[0] + lx * ca - ly * sa, py = q[1] + lx * sa + ly * ca; return T((px * s) * R, (0.5 + (py - 0.5) * s) * R, q[5]); };
+      const pts = []; for (let k = 0; k < 26; k++) pts.push(pt(k / 26 * TAU));
+      B.fill(pts, C.flower);
+      if (q[6] && R >= 12 && s > 0.4) { const arc = []; for (let k = 0; k <= 14; k++) arc.push(pt(Math.PI * (1.18 + 0.64 * k / 14))); this.strokeRange(B, arc, 0, Math.min(1, (s - 0.4) / 0.5), C.line, lw * 0.8); }
+    });
+    const fr = easeOut((a - P.length * st - 80) / 520);
+    if (fr > 0 && R > 3) {
+      const sp = [], turns = R < 20 ? Math.min(e.turns, 1.3) : R < 32 ? e.turns * 0.8 : e.turns;
+      for (let i = 0; i <= 70; i++) { const u = i / 70, th = e.ph1 + u * turns * TAU, rr = R * (0.08 + 0.57 * u); sp.push(T(Math.cos(th) * rr * 1.05, Math.sin(th) * rr * 0.72 - 0.12 * R, 0.34 - 0.24 * u)); }
+      this.strokeRange(B, sp, 0, fr, C.line, lw);
+      if (R >= 14) { const scl = []; for (let i = 0; i <= 36; i++) { const u = i / 36; scl.push(T((-0.72 + 1.5 * u) * R, 0.36 * R + 0.16 * R * Math.abs(Math.sin(u * Math.PI * 3)), 0.18)); } this.strokeRange(B, scl, 0, fr, C.line, lw); }
+    }
+  }
+  daisy(B, C, e, cx, cy, R, rot, a) {
+    const n = e.n || 12;
+    for (let i = 0; i < n; i++) {
+      const s = spring((a - i * 50) / 1000, 8, 14); if (s <= 0.001) continue;
+      const ang = rot + i / n * TAU + e.ph1 * 0.05, len = R * 1.05 * s;
+      B.fill(ellipse(cx + Math.cos(ang) * len * 0.56, cy + Math.sin(ang) * len * 0.56, len * 0.46, R * 0.2 * (0.55 + 0.45 * Math.min(1, s)), ang, 16, 0.04, e.ph1 + i), C.flower);
+    }
+    const c = easeOut((a - n * 50 + 100) / 300);
+    if (c > 0) { B.fill(ellipse(cx, cy, R * 0.24 * c, R * 0.24 * c, 0, 16, 0.05, e.ph2), C.line); if (R > 14) B.stroke(ellipse(cx, cy, R * 0.15 * c, R * 0.15 * c, 0, 14), C.stem, Math.max(0.8, R * 0.035)); }
+  }
+  tulip(B, C, e, cx, cy, R, rot, a) {
+    const s = spring(a / 1000, 7, 13), op = clamp(s, 0, 1.15), bx = 0, by = R * 0.55;
+    if (s <= 0.001) return;
+    const T = P => { const c = Math.cos(rot), sn = Math.sin(rot); return P.map(([x, y]) => [cx + x * c - y * sn, cy + x * sn + y * c]); };
+    const L = (ang, len, wid, sp) => T(petal(bx, by, -Math.PI / 2 + ang * sp, len * R * op, wid * R, 14));
+    B.fill(L(-0.55, 1.65, 0.46, 1), C.flower);
+    B.fill(L(0.55, 1.65, 0.46, 1), C.flower);
+    B.fill(L(0, 1.8, 0.5, 1), C.flower);
+    if (R >= 10) { const v = []; for (let i = 0; i <= 8; i++) { const u = i / 8; v.push([bx, by - u * 1.5 * R * op]); } this.strokeRange(B, T(v), 0, easeOut((a - 280) / 400), C.line, Math.max(0.8, R * 0.05)); }
+  }
+  aster(B, C, e, cx, cy, R, rot, a) {
+    const n = 10;
+    for (let ring = 0; ring < 2; ring++) for (let i = 0; i < n; i++) {
+      const s = spring((a - i * 40 - ring * 160) / 1000, 8, 13); if (s <= 0.001) continue;
+      const ang = rot + (i + ring * 0.5) / n * TAU + e.ph1 * 0.03, len = R * (ring ? 0.66 : 1.05) * s;
+      B.fill(petal(cx, cy, ang, len, R * (ring ? 0.1 : 0.12), 10), ring ? C.line : C.flower);
+    }
+    const c = easeOut((a - 450) / 300); if (c > 0) B.fill(ellipse(cx, cy, R * 0.16 * c, R * 0.16 * c, 0, 14), C.stem);
+  }
+  butterfly(B, x, y, s, ang, o, C) {
+    const ca = Math.cos(ang), sa = Math.sin(ang), T = (px, py) => [x + (px * ca - py * sa) * s, y + (px * sa + py * ca) * s];
+    const wing = (cx, cy, rx, ry, a, side) => ellipse(0, 0, rx, ry, a, 20, 0.08).map(([lx, ly]) => T(side * (cx + lx) * (0.12 + 0.88 * o), cy + ly));
+    for (const sd of [-1, 1]) {
+      B.fill(wing(0.46, 0.28, 0.36, 0.3, 0.5 * sd, sd), C.text);
+      B.fill(wing(0.55, -0.32, 0.55, 0.36, -0.55 * sd, sd), C.text);
+      if (o > 0.35) B.fill(wing(0.66, -0.4, 0.13, 0.11, 0, sd), C.flower);
+    }
+    B.fill(ellipse(0, 0, 0.08, 0.48, 0, 14).map(([px, py]) => T(px, py)), C.stem);
+    const lw = Math.max(0.8, s * 0.05);
+    B.stroke([T(0, -0.42), T(-0.14, -0.72), T(-0.24, -0.86)], C.stem, lw); B.stroke([T(0, -0.42), T(0.14, -0.72), T(0.24, -0.86)], C.stem, lw);
+  }
+
+  /* ---- render ---- */
+  wpt(st, l, x, y) {
+    const now = this._now;
+    if (l.birth != null && now != null && !st.noKick) {
+      const t = (now - l.birth) * (st.speed || 1) / 1000;
+      if (t > 0 && t < 2.5) { const hh = Math.max(0, (l.y - y) / st.S), dmp = Math.exp(-t * 3.2), dir = l.id % 2 ? 1 : -1; x += st.S * 0.07 * hh * dmp * Math.sin(t * 11) * dir; y += st.S * 0.035 * hh * dmp * Math.sin(t * 11 + 1.2); }
+    }
+    if (st.wind && now != null) { const hh = Math.max(0, (l.y - y) / st.S); x += Math.sin(now / 1000 * 1.35 + l.x * 0.004 + hh * 1.3) * st.S * 0.03 * hh * hh * st.wind; y += Math.cos(now / 1000 * 1.1 + l.x * 0.003) * st.S * 0.006 * hh * st.wind; }
+    if (st.face && l.lean) { const hh = clamp((l.y - y) / st.S, 0, 2.5), f = hh * hh * 0.5 + hh * 0.5; x += l.lean[0] * st.S * 0.1 * f; y += l.lean[1] * st.S * 0.05 * f; }
+    return st.warp ? st.warp(x, y, l) : [x, y];
+  }
+  drawStem(B, e, l, age, kk, st, f, amp, layer, frO) {
+    const sz = st.S, fr = frO != null ? frO : easeOut((age - e.d0) / e.dur) * kk; if (fr <= 0) return;
+    const jt = this.jit(e.id, f, amp);
+    const P = e.pts.map(p => this.wpt(st, l, l.x + p[0] * sz + jt[0], l.y + p[1] * sz + jt[1]));
+    for (const sg of e.segs) { if (sg.layer !== layer) continue; const b = Math.min(sg.u1, fr); if (b <= sg.u0) continue; this.strokeRange(B, P, sg.u0, b, st.C.stem, sz * 0.022 * (e.w || 1) * S.weight); }
+    for (const th of e.thorns) if (fr > th.u && this.layerAt(e.segs, th.u) === layer) { const [p, a] = pointAt(P, th.u), d = a + th.s * 2.3, L = sz * 0.045; B.stroke([p, [p[0] + Math.cos(d) * L, p[1] + Math.sin(d) * L]], st.C.stem, sz * 0.022 * S.weight); }
+  }
+  jit(id, f, amp) { return amp ? [(hash1(id * 1.37 + f * 7.13) * 2 - 1) * amp, (hash1(id * 2.71 + f * 3.11) * 2 - 1) * amp, (hash1(id * 5.3 + f * 1.7) * 2 - 1) * 0.035] : [0, 0, 0]; }
+  drawEl(B, e, l, age, kk, st, f, amp) {
+    const sz = st.S, jt = this.jit(e.id, f, amp), wx = (x, y) => this.wpt(st, l, l.x + x * sz + jt[0], l.y + y * sz + jt[1]), rw = st.rotw ? st.rotw(e) : 0;
+    if (e.k === 'leaf') { const sc = spring((age - e.d0) / 1000, 7, 15) * kk; if (sc <= 0) return; const p = wx(e.x, e.y); this.leaf(B, p[0], p[1], e.a + jt[2] + rw, e.L * sz * sc, e.bend, st.C); }
+    else if (e.k === 'bloom') {
+      const a = age - e.d0; if (a < 0 || kk <= 0.001) return;
+      const p = wx(e.x, e.y), tl = st.face && e.kind === 'rose' ? this.faceTurn(e, p[0], p[1]) : null;
+      if ((st.face || st.perchOn) && !l.dead && a > 700) this.perch.push({ id: e.id, x: p[0], y: p[1], R: e.R * sz * kk, kind: e.kind });
+      this.bloom(B, st.C, e, p[0], p[1], e.R * sz * kk, e.rot + jt[2] + rw + (tl ? tl[0] * 0.22 : 0), a, tl);
+    }
+  }
+  faceTurn(e, x, y) {
+    let wx = 0, wy = 0; const A = this.near(x, y);
+    if (A) { const dx = A[0] - x, dy = A[1] - y, d = Math.hypot(dx, dy), reach = 300; if (d < reach && d > 0.001) { const w = 1 - d / reach, s = w * w * (3 - 2 * w) * Math.min(1, d / 40); wx = dx / d * s; wy = dy / d * s; } }
+    const c = this.fa[e.id] || [0, 0]; c[0] += (wx - c[0]) * 0.09; c[1] += (wy - c[1]) * 0.09; this.fa[e.id] = c; return c;
+  }
+  render(B, now, st) {
+    const sz = st.S, L = st.letters, act = L.filter(l => !l.dead);
+    this._now = now; if (st.face) this.perch = [];
+    if (st.face) for (const l of L) {
+      let tx = 0, ty = 0; const A = !l.dead && l.ch !== ' ' ? this.near(l.x, l.y - sz * 0.6) : null;
+      if (A) { const dx = A[0] - l.x, dy = A[1] - (l.y - sz * 0.6), d = Math.hypot(dx, dy), reach = Math.max(260, sz * 3.2); if (d < reach && d > 1) { const w = 1 - d / reach, s = w * w * (3 - 2 * w); tx = dx / d * s; ty = dy / d * s; } }
+      const c = l.lean || (l.lean = [0, 0]); c[0] += (tx - c[0]) * 0.07; c[1] += (ty - c[1]) * 0.07;
+    }
+    const f = st.boil ? Math.floor(now / 120) : 0, amp = st.boil ? Math.max(0.8, sz * 0.01) : 0, sp = st.speed || 1;
+    const kd = l => (l.dead ? 1 - easeOut((now - l.dead) / st.wither) : 1);
+    const pass = layer => {
+      for (const l of L) {
+        if (l.ch === ' ' || !l.els) continue;
+        const age = (now - l.birth) * sp, kk = kd(l);
+        const each = e => { if (e.k === 'stem') this.drawStem(B, e, l, age, kk, st, f, amp, layer); else if (e.layer === layer) this.drawEl(B, e, l, age, kk, st, f, amp); };
+        l.els.forEach(each); if (l.endEls) l.endEls.forEach(each);
+        const i = act.indexOf(l), nx = i >= 0 ? act[i + 1] : null;
+        if (l.tend && (l.dead || !nx || nx.ch === ' ')) {
+          let fr = easeOut(((now - l.tb) * sp - 150) / 450);
+          if (l.cut != null) fr *= 1 - easeOut((now - l.cut) * sp / 150) * Math.min(0.85, st.recoil / (0.6 * sz));
+          for (const e of l.tend) this.drawStem(B, e, l, age, kk, st, f, amp, layer, fr * kk);
+        }
+      }
+    };
+    pass(0);
+    for (const l of L) if (l.ch !== ' ' && (st.textAll || !l.dead)) B.text(l.ch, l.x, l.y, sz, st.C.text);
+    pass(1);
+  }
+  mainState() { const p = pal(); return { letters: this.letters, S: this.Sd, C: p, boil: S.boil, recoil: S.recoil, speed: S.speed, wither: 260, face: S.lean, wind: S.wind }; }
+
+  /* ---- butterflies, falling petals, planted roses ---- */
+  spawnFly(cx, cy) {
+    if (this.flies.length >= 6) { const o = this.flies.find(f => f.st !== 'leave'); if (o) this.flyOff(o); }
+    const taken = new Set(this.flies.filter(f => f.st !== 'leave').map(f => f.pid)); let best = null, bd = 1e9;
+    for (const p of this.perch) { if (taken.has(p.id)) continue; const d = Math.hypot(p.x - cx, p.y - cy); if (d < bd) { bd = d; best = p; } }
+    const left = cx < this.W / 2;
+    this.flies.push({ x: left ? -40 : this.W + 40, y: cy + (Math.random() - 0.5) * this.H * 0.4, vx: 0, vy: 0, st: best ? 'fly' : 'wander', pid: best ? best.id : null, hx: cx, hy: cy, t0: performance.now(), ph: Math.random() * 6, seed: Math.random() * 100, ang: 0, open: 0.5 });
+  }
+  flyOff(f) { f.st = 'leave'; f.pid = null; f.ex = f.x < this.W / 2 ? -80 : this.W + 80; f.ey = f.y - this.H * 0.3; }
+  drawFlies(B, now, C) {
+    const dt = Math.min(48, now - (this._fl || now)); this._fl = now; const byId = {}; for (const p of this.perch) byId[p.id] = p;
+    const sz = Math.max(9, this.Sd * 0.09);
+    this.flies = this.flies.filter(f => {
+      const t = (now - f.t0) / 1000; let tx = f.x, ty = f.y;
+      if (f.st === 'sit' || f.st === 'fly') { const p = byId[f.pid]; if (!p) this.flyOff(f); else { tx = p.x + p.R * 0.05; ty = p.y - p.R * 0.55; } }
+      if (f.st === 'wander') { tx = f.hx + Math.sin(t * 1.3 + f.seed) * 70; ty = f.hy + Math.sin(t * 2.1 + f.seed) * 40; if (t > 3.5) this.flyOff(f); }
+      if (f.st === 'leave') { tx = f.ex; ty = f.ey; }
+      if (f.st === 'sit') {
+        f.x += (tx - f.x) * 0.35; f.y += (ty - f.y) * 0.35; f.ang *= 0.85; f.ph += dt * 0.004;
+        f.open = Math.sin(now / 1000 * 0.9 + f.seed) > 0.75 ? 0.2 + 0.8 * Math.abs(Math.cos(now / 1000 * 9 + f.seed)) : 0.25 + 0.15 * Math.sin(f.ph);
+        if (now - (f.sat || (f.sat = now)) > 9000) this.flyOff(f);
+      } else {
+        const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy) || 1, sp = f.st === 'leave' ? 0.42 : Math.min(0.34, 0.06 + d * 0.0016);
+        const ax = dx / d * sp + Math.cos(t * 4.3 + f.seed) * 0.1 - f.vx, ay = dy / d * sp + Math.sin(t * 7 + f.seed) * 0.12 - f.vy;
+        f.vx += ax * 0.06 * dt / 16; f.vy += ay * 0.06 * dt / 16; f.x += f.vx * dt; f.y += f.vy * dt + Math.sin(t * 13 + f.seed) * 0.6;
+        f.ang += (clamp(f.vx * 1.4, -0.5, 0.5) - f.ang) * 0.1; f.open = Math.abs(Math.cos(t * 17 + f.seed));
+        if (f.st === 'fly' && d < 5) { f.st = 'sit'; f.ph = 0; }
+        if (f.st === 'leave' && (f.x < -60 || f.x > this.W + 60 || f.y < -60)) return false;
+      }
+      this.butterfly(B, f.x, f.y, sz, f.ang, f.open, C); return true;
+    });
+  }
+  drawPetals(B, now, C, dt) {
+    if (S.ambient && this.perch.length && this.petals.length < 90 && Math.random() < dt / 380) {
+      const p = this.perch[Math.floor(Math.random() * this.perch.length)];
+      this.petals.push({ x: p.x + (Math.random() - 0.5) * p.R, y: p.y, vx: (Math.random() - 0.3) * 0.02, vy: 0.02 + Math.random() * 0.03, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.004, sz: Math.max(3, p.R * (0.16 + Math.random() * 0.12)), ph: Math.random() * 6 });
+    }
+    this.petals = this.petals.filter(q => {
+      q.x += (q.vx + Math.sin(now / 700 + q.ph) * 0.03) * dt; q.y += q.vy * dt; q.rot += q.vr * dt; q.vy = Math.min(0.09, q.vy + 0.00003 * dt);
+      if (q.y > this.H + 20) return false;
+      B.fill(petal(q.x, q.y, q.rot, q.sz * 2, q.sz * 0.7, 8), C.flower); return true;
+    });
+    if (!S.ambient && this.petals.length) this.petals.length = Math.max(0, this.petals.length - 2);
+  }
+  plant(g) {
+    if (!g || typeof g.x !== 'number' || typeof g.y !== 'number') return;
+    const r = rng((g.s | 0) || 1);
+    this.gifts.push({ x: clamp(g.x, 0, 1), y: clamp(g.y, 0, 1), t0: performance.now(), rot: (r() - 0.5) * 0.8, e: { kind: this.pickBloom(r), ph1: r() * TAU, ph2: r() * TAU, turns: 1.4 + r() * 0.5, n: 10 + Math.floor(r() * 4) } });
+    if (this.gifts.length > 14) this.gifts.shift();
+  }
+
+  /* ---- frame ---- */
+  frame() {
+    const now = performance.now(), dt = Math.min(64, now - (this.lt || now)); this.lt = now;
+    if (this.mode === 'poster') { if (!this.busy) this.posterDraw(this.pg, now - (this.pt0 || 0)); return; }
+    if (!this.W) return;
+    const k = 1 - Math.exp(-dt / 80);
+    this.Sd += (this.St - this.Sd) * k; this.cx += (this.ctx_ - this.cx) * k; this.cy += (this.cty - this.cy) * k;
+    for (const l of this.letters) if (!l.dead && l.tx != null) { l.x += (l.tx - l.x) * k; l.y += (l.ty - l.y) * k; }
+    this.letters = this.letters.filter(l => !(l.dead && now - l.dead > 300));
+    live.step(now, dt);
+    this.paint(now, true, false, dt);
+  }
+  paint(now, caret, noBg, dt = 16) {
+    const g = this.g, d = this.dpr, p = pal();
+    g.setTransform(d, 0, 0, d, 0, 0); g.globalAlpha = 1;
+    if (!noBg) { g.fillStyle = p.bg; g.fillRect(0, 0, this.W, this.H); } else g.clearRect(0, 0, this.W, this.H);
+    const B = canvasBackend(g), st = this.mainState();
+    this.render(B, now, st);
+    if (caret) this.drawPetals(B, now, st.C, dt);
+    this.drawFlies(B, now, st.C);
+    if (caret && this.gifts.length) {
+      const LIFE = 60000; this.gifts = this.gifts.filter(gf => now - gf.t0 < LIFE);
+      for (const gf of this.gifts) { const age = now - gf.t0, w = 1 - easeOut((age - (LIFE - 2200)) / 2200); g.globalAlpha = Math.max(0, w); this.bloom(B, st.C, gf.e, gf.x * this.W, gf.y * this.H + (1 - w) * this.Sd * 0.3, this.Sd * 0.24 * (0.65 + 0.35 * w), gf.rot + (1 - w) * 0.6, age, null); }
+      g.globalAlpha = 1;
+    }
+    if (caret) {
+      const sz = this.Sd, on = now - this.lastKey < 500 || Math.floor(now / 530) % 2 === 0, hf = easeOut((now - this.t0) / 600);
+      if (on && hf > 0 && !this.replaying) { const h = 0.8 * sz * hf, w = Math.max(2, sz * 0.03); B.rect(this.cx - w / 2, this.cy - h / 2, w, h, st.C.text); }
+    }
+  }
+
+  /* ---- export ---- */
+  download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+  savePNG() { this.paint(performance.now(), false, S.transparent); this.cv.toBlob(b => { b && this.download(b, 'garden.png'); ui.toast('Saved garden.png'); }); this.refocus(); }
+  saveSVG() {
+    const B = svgBackend(), st = this.mainState(); st.textAll = false;
+    this.render(B, performance.now(), st);
+    this.download(new Blob([B.done(this.W, this.H, S.transparent ? null : pal().bg)], { type: 'image/svg+xml' }), 'garden.svg'); ui.toast('Saved garden.svg (text kept as live type)'); this.refocus();
+  }
+  share() {
+    const t = this.text().trim(); if (!t) { ui.toast('Type something first'); return; }
+    const q = new URLSearchParams({ t, p: String(S.palette), s: String(S.seed), b: S.bloom, f: S.font, d: String(S.density), w: String(S.wind) });
+    if (S.palette === CUSTOM_IDX) q.set('c', [S.custom.bg, S.custom.flower, S.custom.stem, S.custom.line, S.custom.text].map(x => x.slice(1)).join('-'));
+    const url = location.origin + location.pathname + '#' + q.toString();
+    history.replaceState(null, '', '#' + q.toString());
+    (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => ui.toast('Link copied'), () => ui.toast('Link is in the address bar'));
+    this.refocus();
+  }
+  applyHash() {
+    if (!location.hash || location.hash.length < 3) return false;
+    const q = new URLSearchParams(location.hash.slice(1)), t = (q.get('t') || '').slice(0, 120); if (!t) return false;
+    const num = (k, d) => { const v = parseFloat(q.get(k)); return Number.isFinite(v) ? v : d; };
+    const pi = Math.round(num('p', S.palette)); S.palette = pi >= 0 && pi <= CUSTOM_IDX ? pi : 0;
+    S.seed = Math.round(num('s', S.seed)) | 0; if (own(BLOOMS, q.get('b'))) S.bloom = q.get('b'); if (own(FONTS, q.get('f'))) S.font = q.get('f');
+    S.density = clamp(num('d', S.density), 0.5, 1.6); S.wind = clamp(num('w', S.wind), 0, 1);
+    const c = (q.get('c') || '').split('-'); if (c.length === 5 && c.every(x => /^[0-9a-fA-F]{6}$/.test(x))) { ['bg', 'flower', 'stem', 'line', 'text'].forEach((k, i) => { S.custom[k] = '#' + c[i]; }); }
+    this.cache = {}; ui.sync(); this.typeText(t, 100); return true;
+  }
+
+  /* ---- poster ---- */
+  buildPoster() {
+    if (!this.g) return;
+    const pr = PRESETS.find(p => p.id === S.preset) || PRESETS[0], text = (S.posterText || '').slice(0, 40) || ' ', seed = S.posterSeed;
+    const L = []; let prev = null, uid = 1, i = 0;
+    for (const ch of text) {
+      if (ch === ' ') { const sp = { ch: ' ', id: 9000 + uid++, els: [], idx: i++ }; L.push(sp); prev = sp; continue; }
+      const same = prev && prev.ch !== ' ';
+      const l = { ch, id: 9000 + uid++, idx: i, ws: same ? prev.ws : mix(seed, i, 5), wi: same ? prev.wi + 1 : 0, prev: same ? prev : null }; i++;
+      this.gen(l, seed); L.push(l); prev = l;
+    }
+    const n = L.length, id = pr.id;
+    const step = id === 'grow' ? Math.min(110, 3000 / n) : id === 'typed' ? Math.min(85, 3600 / n) : 0, off = id === 'grow' ? 200 : id === 'typed' ? 300 : 0;
+    L.forEach((l, k) => { l.b = off + k * step; });
+    if (id === 'scatter') { const r = rng(mix(seed, 31)); L.forEach(l => { l.b = 150 + r() * 2400; }); }
+    const wd = Math.min(60, 900 / n);
+    L.forEach((l, k) => { l.d = id === 'scatter' ? 4700 + k * 8 : 4200 + (n - 1 - k) * wd; const nx = L[k + 1]; l.cutRel = null; if (id !== 'scatter' && l.ch !== ' ' && nx && nx.ch === ' ') { l.cutRel = Math.max(30, nx.b - l.b); this.genEnd(l, l.cutRel, seed); } });
+    const res = this.layoutCore(L, 1080, 1080, false); let sz = res.S, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    const addP = (l, x, y, r) => { const X = l.tx + x * sz, Y = l.ty + y * sz, R = (r || 0) * sz; x0 = Math.min(x0, X - R); x1 = Math.max(x1, X + R); y0 = Math.min(y0, Y - R); y1 = Math.max(y1, Y + R); };
+    for (const l of L) { if (l.ch === ' ') continue; addP(l, -l.tw / sz / 2, -0.75); addP(l, l.tw / sz / 2, 0.1);
+      for (const e of [...l.els, ...(l.endEls || [])]) { if (e.k === 'stem') e.pts.forEach(q => addP(l, q[0], q[1], 0.02)); else if (e.k === 'leaf') addP(l, e.x, e.y, e.L); else addP(l, e.x, e.y, e.R * 1.2); } }
+    let tx0 = 1e9, tx1 = -1e9, ty0 = 1e9, ty1 = -1e9;
+    for (const l of L) if (l.ch !== ' ') { tx0 = Math.min(tx0, l.tx - l.tw / 2); tx1 = Math.max(tx1, l.tx + l.tw / 2); ty0 = Math.min(ty0, l.ty - 0.72 * sz); ty1 = Math.max(ty1, l.ty); }
+    const Z = 1080, half = Z * 0.44, bcx = (tx0 + tx1) / 2, bcy = (ty0 + ty1) / 2;
+    const k = Math.min(1.25, half / Math.max(1, bcx - x0, x1 - bcx), half / Math.max(1, bcy - y0, y1 - bcy));
+    L.forEach(l => { l.tx = Z / 2 + (l.tx - bcx) * k; l.ty = Z / 2 + (l.ty - bcy) * k; l.tw *= k; l.x = l.tx; l.y = l.ty; });
+    if (id === 'ripple') L.forEach(l => { if (l.ch === ' ') { l.b = 0; return; } l.b = 150 + Math.hypot(l.tx - 540, l.ty - 540) / 540 * 1900; l.d = 4800 + (l.b - 150) * 0.4; });
+    this.P = { letters: L, S: res.S * k, T: pr.T, preset: id };
+    this.pt0 = performance.now();
+  }
+  posterFly(B, tt, P, C) {
+    const ps = this.perch.slice().sort((a, b) => a.x - b.x); if (!ps.length) return;
+    const p1 = ps[Math.floor(ps.length * 0.25)], p2 = ps[Math.min(ps.length - 1, Math.floor(ps.length * 0.75))];
+    const A = [-80, 300], s1 = [p1.x, p1.y - p1.R * 0.55], s2 = [p2.x, p2.y - p2.R * 0.55], E = [1160, 260], sz = Math.max(12, P.S * 0.09), t = tt / 1000;
+    const eo = v => easeOut(clamp(v, 0, 1)), leg = (a, b, u, lift) => { const e = eo(u); return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e - Math.sin(e * Math.PI) * lift]; };
+    let p, flying = true, vx = 0;
+    if (t < 1.8) { p = leg(A, s1, t / 1.8, 160); vx = 1; } else if (t < 3.4) { p = s1; flying = false; } else if (t < 4.6) { p = leg(s1, s2, (t - 3.4) / 1.2, 140); vx = s2[0] > s1[0] ? 1 : -1; } else if (t < 5.8) { p = s2; flying = false; } else { p = leg(s2, E, (t - 5.8) / 1.2, 60); vx = 1; }
+    let o, ang;
+    if (flying) { o = Math.abs(Math.cos(t * 17)); p = [p[0] + Math.sin(t * 7) * 6, p[1] + Math.sin(t * 13) * 4]; ang = vx * 0.3; }
+    else { const burst = (t > 2.4 && t < 2.8) || (t > 5 && t < 5.3); o = burst ? 0.2 + 0.8 * Math.abs(Math.cos(t * 9)) : 0.3 + 0.1 * Math.sin(t * 3); ang = 0; }
+    this.butterfly(B, p[0], p[1], sz, ang, o, C);
+  }
+  posterDraw(g, t) {
+    const P = this.P; if (!P) return; const Z = 1080, C = pal();
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = C.bg; g.fillRect(0, 0, Z, Z);
+    const tt = ((t % P.T) + P.T) % P.T, L = P.letters, B = canvasBackend(g), sz = P.S;
+    const st = { letters: L, S: sz, C, boil: S.boil, recoil: S.recoil, speed: 1, wither: 600, textAll: true, wind: 0, noKick: false };
+    L.forEach(l => { l.x = l.tx; l.y = l.ty; l.dead = null; });
+    const set = base => L.forEach(l => { l.birth = base + l.b; l.tb = l.birth; l.cut = l.cutRel != null ? l.birth + l.cutRel : null; });
+    const id = P.preset;
+    if (id === 'breathe') {
+      set(-1e5); const ph = tt / P.T * TAU;
+      st.warp = (x, y, l) => { const h = Math.max(0, (l.y - y) / sz); return [x + Math.sin(ph + l.x * 0.004 + h * 1.1) * sz * 0.03 * h, y + Math.cos(ph + x * 0.003) * sz * 0.008 * h]; };
+      st.rotw = e => Math.sin(ph + e.id * 0.7) * 0.12;
+    } else if (id === 'grow' || id === 'scatter' || id === 'ripple') {
+      set(0); L.forEach(l => { if (tt >= l.d) l.dead = l.d; });
+    } else if (id === 'wind') {
+      set(-1e5); const u = tt / P.T, front = -0.35 + u * 1.9;
+      const gust = x => { const d = x / 1080 - front; return d < 0 ? Math.exp(d * 2.2) * Math.cos(-d * 9) : Math.exp(-d * d * 30); };
+      st.warp = (x, y, l) => { const hh = Math.max(0, (l.y - y) / sz), gg = gust(l.x), idle = Math.sin(tt / 1000 * 1.6 + l.x * 0.01) * 0.012; return [x + (gg * 0.13 + idle) * sz * (hh * hh * 0.6 + hh * 0.4), y + Math.abs(gg) * 0.02 * sz * hh]; };
+      st.rotw = e => gust(e.x) * 0.35;
+    } else if (id === 'reach') {
+      set(-1e5); const ph = tt / P.T * TAU, lx = 540 + Math.sin(ph) * 430, ly = 540 + Math.sin(ph * 2) * 260; this._light = [lx, ly];
+      st.warp = (x, y, l) => { const dx = lx - l.x, dy = ly - (l.y - sz * 0.6), d = Math.hypot(dx, dy) || 1, w = Math.max(0, 1 - d / 560), s = w * w * (3 - 2 * w), hh = clamp((l.y - y) / sz, 0, 2.5), f = hh * hh * 0.5 + hh * 0.5; return [x + dx / d * s * sz * 0.12 * f, y + dy / d * s * sz * 0.06 * f]; };
+      st.rotw = e => Math.sin(Math.atan2(ly - e.y, lx - e.x)) * 0.15;
+    } else if (id === 'visit') {
+      set(-1e5); st.perchOn = true; this.perch = []; const ph = tt / P.T * TAU;
+      st.warp = (x, y, l) => { const hh = Math.max(0, (l.y - y) / sz); return [x + Math.sin(ph + l.x * 0.004 + hh) * sz * 0.015 * hh, y]; };
+    } else { // typed
+      if (tt >= 4400) return; set(0); st.letters = L.filter(l => tt >= l.birth); st.textAll = false;
+    }
+    this.render(B, tt, st);
+    if (id === 'reach') { const [lx, ly] = this._light, r = sz * 0.09; B.fill(ellipse(lx, ly, r, r, 0, 20), C.line); }
+    if (id === 'visit') this.posterFly(B, tt, P, C);
+    if (id === 'typed') { const born = st.letters, last = born[born.length - 1]; if (Math.floor(tt / 400) % 2 === 0 || (last && tt - last.birth < 300)) { const x = last ? last.tx + last.tw / 2 + 0.07 * sz : 540, y = last ? last.ty - 0.33 * sz : 540, w = Math.max(2, sz * 0.03); B.rect(x - w / 2, y - 0.4 * sz, w, 0.8 * sz, C.text); } }
+  }
+  fname() { return 'garden-' + (S.posterText || 'loop').trim().replace(/[^a-z0-9]+/gi, '-').toLowerCase().slice(0, 24) + '-' + S.preset; }
+  async exportPosterVideo() {
+    if (!this.vmime || this.busy) { ui.pstatus(this.vmime ? 'Busy' : 'Video export is not supported here. Use PNG frames.'); return; }
+    const P = this.P, c = document.createElement('canvas'); c.width = c.height = 1080;
+    const g = c.getContext('2d'), stream = c.captureStream(0), track = stream.getVideoTracks()[0], chunks = [];
+    const rec = new MediaRecorder(stream, { mimeType: this.vmime, videoBitsPerSecond: 14e6 });
+    rec.ondataavailable = e => e.data && e.data.size && chunks.push(e.data);
+    const done = new Promise(r => { rec.onstop = r; }); this.busy = true; ui.pstatus('Recording...');
+    this.posterDraw(g, 0); rec.start();
+    const N = Math.round(P.T / 1000 * 30), wait = ms => new Promise(r => setTimeout(r, ms)), t0 = performance.now();
+    for (let i = 0; i < N; i++) { this.posterDraw(g, i * 1000 / 30); track.requestFrame && track.requestFrame(); if (i % 15 === 0) ui.pstatus(`Recording ${Math.round(i / N * 100)}%`); await wait(Math.max(0, t0 + (i + 1) * 1000 / 30 - performance.now())); }
+    rec.stop(); await done;
+    const ext = this.vmime.includes('mp4') ? 'mp4' : 'webm';
+    this.download(new Blob(chunks, { type: this.vmime.split(';')[0] }), `${this.fname()}.${ext}`); this.busy = false; ui.pstatus(`Saved ${ext.toUpperCase()} · ${N} frames`);
+  }
+  async exportPosterFrames() {
+    if (this.busy) return; const P = this.P, c = document.createElement('canvas'); c.width = c.height = 1080;
+    const g = c.getContext('2d'), N = Math.round(P.T / 1000 * 30), files = []; this.busy = true; ui.pstatus('Rendering frames...');
+    for (let i = 0; i < N; i++) { this.posterDraw(g, i * 1000 / 30); const b = await new Promise(r => c.toBlob(r, 'image/png')); files.push({ name: `frame_${String(i + 1).padStart(4, '0')}.png`, data: new Uint8Array(await b.arrayBuffer()) }); if (i % 10 === 0) ui.pstatus(`Rendering ${Math.round(i / N * 100)}%`); }
+    this.download(zip(files), `${this.fname()}-frames.zip`); this.busy = false; ui.pstatus(`Saved ${N} PNG frames · 30 fps`);
+  }
+  posterStill() { const c = document.createElement('canvas'); c.width = c.height = 1080; this.posterDraw(c.getContext('2d'), performance.now() - this.pt0); c.toBlob(b => b && this.download(b, this.fname() + '.png')); }
+}
+
+/* stored zip (no compression) */
+function zip(files) {
+  const crcT = zip._t || (zip._t = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })());
+  const crc = d => { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = crcT[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), cr = crc(f.data), sz = f.data.length, h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(12, 33, true); h.setUint32(14, cr, true); h.setUint32(18, sz, true); h.setUint32(22, sz, true); h.setUint16(26, nm.length, true);
+    parts.push(h.buffer, nm, f.data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(14, 33, true); c.setUint32(16, cr, true); c.setUint32(20, sz, true); c.setUint32(24, sz, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    cen.push(c.buffer, nm); off += 30 + nm.length + sz;
+  }
+  const cs = cen.reduce((s, b) => s + (b.byteLength || b.length), 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e.buffer], { type: 'application/zip' });
+}
+
+/* ================= sound ================= */
+const sound = {
+  ctx: null, scale: [0, 2, 4, 7, 9],
+  ensure() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (this.ctx.state === 'suspended') this.ctx.resume(); return this.ctx; },
+  tone(freq, dur, gain, type = 'triangle', slide = 0) {
+    if (!S.sound) return; const c = this.ensure(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq * slide), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+  },
+  note(ch) {
+    if (ch === ' ') return this.tone(196, 0.28, 0.05, 'sine', 0.8);
+    const i = (ch.codePointAt(0) || 0) % 10, semi = this.scale[i % 5] + 12 * Math.floor(i / 5);
+    this.tone(261.63 * Math.pow(2, semi / 12), 0.55, 0.06);
+  },
+  back() { this.tone(330, 0.25, 0.05, 'sine', 0.55); }
+};
+
+/* ================= live gardeners ================= */
+const live = {
+  me: { id: Math.random().toString(36).slice(2, 10), n: NAMES[Math.floor(Math.random() * NAMES.length)], c: TINTS[Math.floor(Math.random() * TINTS.length)] },
+  net: null, others: 0, roster: {}, lastSend: 0, sentX: null, sentY: null, kind: 'tabs', url: '',
+  init() {
+    const q = new URLSearchParams(location.search), explicit = q.get('live');
+    this.connect(explicit || '');
+    if (!explicit) fetch('live.json', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(j => { if (j && typeof j.url === 'string' && !this.url) this.connect(j.url, true); }).catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.send('p', { i: this.me.id, h: 1 }); } });
+    document.addEventListener('mouseout', e => { if (!e.relatedTarget) { garden.mx = null; this.sentX = null; this.send('p', { i: this.me.id, h: 1 }); } });
+  },
+  connect(url, keep) {
+    this.close(); this.url = url || '';
+    if (!url) { this.kind = 'tabs'; this.tabs(); } else { this.kind = 'relay'; this.relay(url); }
+    ui.syncLive();
+  },
+  tabs() {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const bc = new BroadcastChannel('tgx-live'), roster = new Map();
+    const publish = () => { const now = Date.now(), out = {}; for (const [k, v] of roster) { if (now - v.t > 3500) roster.delete(k); else out[k] = { n: v.n, c: v.c }; } this.presence(out); };
+    const beat = () => { roster.set(this.me.id, { n: this.me.n, c: this.me.c, t: Date.now() }); bc.postMessage({ k: 'hello', id: this.me.id, n: this.me.n, c: this.me.c }); publish(); };
+    bc.onmessage = ({ data: d }) => { if (!d) return; if (d.k === 'hello') { const had = roster.has(d.id); roster.set(d.id, { n: d.n, c: d.c, t: Date.now() }); if (!had) publish(); } else if (d.k === 'bye') { roster.delete(d.id); publish(); } else this.recv(d.k, d.payload); };
+    beat(); const iv = setInterval(beat, 1000);
+    this.net = { send: (ev, payload) => bc.postMessage({ k: ev, payload }), close: () => { bc.postMessage({ k: 'bye', id: this.me.id }); clearInterval(iv); bc.close(); } };
+  },
+  relay(base) {
+    base = base.replace(/\/+$/, '');
+    let es;
+    try { es = new EventSource(`${base}/events?room=garden&id=${encodeURIComponent(this.me.id)}&n=${encodeURIComponent(this.me.n)}&c=${encodeURIComponent(this.me.c)}`); } catch (e) { return; }
+    es.addEventListener('presence', e => { try { this.presence(JSON.parse(e.data)); } catch (x) {} });
+    for (const ev of ['p', 'r', 't']) es.addEventListener(ev, e => { try { this.recv(ev, JSON.parse(e.data)); } catch (x) {} });
+    es.onopen = () => { this.connected = true; ui.syncLive(); }; es.onerror = () => { this.connected = false; ui.syncLive(); };
+    this.net = { send: (ev, payload) => { fetch(`${base}/send?room=garden&id=${encodeURIComponent(this.me.id)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ev, payload }), keepalive: true }).catch(() => {}); }, close: () => es.close() };
+  },
+  close() { if (this.net) { try { this.net.close(); } catch (e) {} this.net = null; } for (const id of [...garden.peers.keys()]) this.drop(id); this.others = 0; this.connected = false; this.count(1); },
+  send(ev, payload) { if (this.net && this.others > 0 && !(ev === 't' && !ui.shareTyping)) { try { this.net.send(ev, payload); } catch (e) {} } },
+  recv(ev, d) {
+    if (ev === 'p') this.peer(d); else if (ev === 'r') garden.plant(d);
+    else if (ev === 't' && ui.shareTyping && d && d.i !== this.me.id && garden.mode === 'type' && !garden.replaying) { if (d.k === 'a' && typeof d.ch === 'string' && [...d.ch].length === 1) { garden.mark(); garden.op('a', d.ch, true, true); } else if (d.k === 'b') garden.op('b', null, true, true); else if (d.k === 'x') garden.op('x', null, true, true); }
+  },
+  presence(meta) {
+    this.roster = meta || {}; const n = new Set([...Object.keys(this.roster), this.me.id]).size; this.others = n - 1;
+    for (const id of [...garden.peers.keys()]) if (!this.roster[id]) this.drop(id);
+    for (const [id, p] of garden.peers) { const r = this.roster[id]; if (r && (r.n !== p.n || r.c !== p.c)) this.style(p, r); }
+    this.count(n);
+  },
+  count(n) { const el = $('#count'); if (el) el.textContent = n > 1 ? n + ' gardeners here' : ''; ui.syncLive(); },
+  peer(d) {
+    if (!d || typeof d.i !== 'string' || d.i === this.me.id) return;
+    let p = garden.peers.get(d.i); if (!p) { if (garden.peers.size >= 40) return; p = this.make(d.i); }
+    p.t = performance.now(); p.h = !!d.h;
+    if (!d.h && typeof d.x === 'number' && typeof d.y === 'number') { p.tx = clamp(d.x, -0.02, 1.02); p.ty = clamp(d.y, -0.02, 1.02); if (p.x == null) { p.x = p.tx * garden.W; p.y = p.ty * garden.H; } }
+  },
+  make(id) {
+    const el = document.createElement('div'); el.className = 'peer';
+    el.innerHTML = '<svg width="18" height="20" viewBox="0 0 18 20"><path d="M1 1L1 16L5.5 12L8.5 19L11.5 17.6L8.6 11H15Z" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/></svg><span></span>';
+    $('#peers').appendChild(el); const p = { id, el, x: null, y: null, tx: 0, ty: 0, t: 0, h: true, op: 0 }; garden.peers.set(id, p); this.style(p, this.roster[id] || {}); return p;
+  },
+  style(p, r) { p.n = String(r.n || 'visitor').slice(0, 20); p.c = /^#[0-9A-Fa-f]{6}$/.test(r.c || '') ? r.c : '#FFFFFF'; p.el.querySelector('path').setAttribute('fill', p.c); const s = p.el.querySelector('span'); s.textContent = p.n; s.style.background = p.c; },
+  drop(id) { const p = garden.peers.get(id); if (p) { p.el.remove(); garden.peers.delete(id); } },
+  step(now, dt) {
+    const N = this.others + 1, iv = Math.min(10000, Math.max(125, 1000 * N * N / 40));
+    if (this.net && this.others > 0 && garden.mx != null && !document.hidden && now - this.lastSend >= iv) {
+      const x = Math.round(garden.mx / garden.W * 1000) / 1000, y = Math.round(garden.my / garden.H * 1000) / 1000;
+      if (x !== this.sentX || y !== this.sentY) { this.lastSend = now; this.sentX = x; this.sentY = y; this.send('p', { i: this.me.id, x, y }); }
+    }
+    if (!garden.peers.size) return;
+    const tau = clamp(0.55 * iv, 70, 900), k = 1 - Math.exp(-dt / tau); let shown = 0;
+    for (const p of [...garden.peers.values()].sort((a, b) => b.t - a.t)) {
+      const idle = now - p.t, vis = !p.h && p.x != null && idle < 45000 && shown < 24;
+      if (vis) { shown++; p.x += (p.tx * garden.W - p.x) * k; p.y += (p.ty * garden.H - p.y) * k; p.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; }
+      const op = !vis ? 0 : idle < 8000 ? 1 : 0.35; if (p.op !== op) { p.op = op; p.el.style.opacity = String(op); }
+    }
+  }
+};
+
+/* ================= UI ================= */
+const ui = {
+  drawerOpen: false, tab: 'set', shareTyping: false, toastT: 0,
+  toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(this.toastT); this.toastT = setTimeout(() => t.classList.remove('on'), 2200); },
+  pstatus(m) { $('#pstatus').textContent = m || ''; },
+  swatches(el) {
+    el.innerHTML = '';
+    const all = [...PALETTES, Object.assign({ n: 'Custom' }, S.custom)];
+    all.forEach((p, i) => {
+      const b = document.createElement('button'); b.className = 'sw'; b.setAttribute('aria-label', p.n); b.title = p.n;
+      const sel = S.palette === i, cur = pal().bg;
+      b.style.cssText = `background:${p.bg};border:1.5px solid ${sel ? pal().text : (p.bg === cur ? '#3A3A3A' : 'transparent')};transform:${sel ? 'scale(1.18)' : ''}`;
+      b.innerHTML = `<i style="background:${p.flower}"></i>`;
+      b.onclick = () => { S.palette = i; saveSettings(); ui.sync(); garden.refocus(); };
+      el.appendChild(b);
+    });
+  },
+  sync() {
+    const p = pal(), root = document.documentElement.style;
+    document.body.style.background = p.bg; document.documentElement.style.setProperty('--brand', p.text); $('#hints').style.color = p.text; $('#hints').style.display = S.hints ? '' : 'none';
+    $('#pal').style.background = p.bg; this.swatches($('#pal')); this.swatches($('#ppal'));
+    $('#b-sound').setAttribute('aria-pressed', String(S.sound));
+    $$('#presets .preset').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === S.preset)));
+    $('#ptext').value = S.posterText; $('#pinfo').textContent = `1:1 · ${(PRESETS.find(x => x.id === S.preset) || PRESETS[0]).T / 1000}s loop · 30 fps`;
+    if (this.drawerOpen) this.renderDrawer();
+    saveSettings(); garden.buildPoster();
+  },
+  syncReplay() { const b = $('#b-replay'); b.textContent = garden.replaying ? 'Stop' : 'Replay'; b.disabled = !garden.replaying && !garden.rec.ops.length; },
+  syncLive() { if (this.drawerOpen && this.tab === 'live') this.renderDrawer(); },
+  setMode(m) {
+    garden.mode = m; $$('#modes [data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+    if (m === 'poster') { S.posterText = (garden.text().trim() || S.posterText).slice(0, 40); $('#poster').hidden = false; this.toggleDrawer(false); this.sync(); garden.pt0 = performance.now(); }
+    else { $('#poster').hidden = true; setTimeout(() => { garden.resize(); garden.refocus(); }, 0); }
+  },
+  toggleDrawer(force) {
+    this.drawerOpen = force == null ? !this.drawerOpen : force; $('#drawer').classList.toggle('open', this.drawerOpen); $('#drawer').setAttribute('aria-hidden', String(!this.drawerOpen));
+    if (this.drawerOpen) this.renderDrawer(); else garden.refocus();
+  },
+  field(label, input, out) { const r = document.createElement('div'); r.className = 'row'; const l = document.createElement('label'); l.textContent = label; r.append(l, input); if (out) r.appendChild(out); return r; },
+  slider(key, label, min, max, step, fmt = v => v, after, onRelease) {
+    const i = document.createElement('input'); i.type = 'range'; i.min = min; i.max = max; i.step = step; i.value = S[key]; i.setAttribute('aria-label', label);
+    const o = document.createElement('output'); o.textContent = fmt(S[key]);
+    i.oninput = () => { S[key] = parseFloat(i.value); o.textContent = fmt(S[key]); saveSettings(); after && after(); }; i.onchange = () => { onRelease ? onRelease() : null; garden.buildPoster(); };
+    const r = this.field(label, i); r.appendChild(o); return r;
+  },
+  toggle(key, label, after) {
+    const b = document.createElement('button'); b.className = 'tog'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', String(!!S[key]));
+    b.onclick = () => { S[key] = !S[key]; b.setAttribute('aria-pressed', String(S[key])); if (key === 'sound' && S[key]) { sound.ensure(); sound.tone(523, 0.3, 0.05); } saveSettings(); after ? after() : ui.sync(); };
+    return this.field(label, b);
+  },
+  select(key, label, opts, after) {
+    const s = document.createElement('select'); s.setAttribute('aria-label', label);
+    for (const [v, t] of Object.entries(opts)) { const o = document.createElement('option'); o.value = v; o.textContent = t; if (String(S[key]) === v) o.selected = true; s.appendChild(o); }
+    s.onchange = () => { S[key] = s.value; saveSettings(); after ? after() : ui.sync(); }; return this.field(label, s);
+  },
+  sec(title, ...kids) { const s = document.createElement('div'); s.className = 'sec'; if (title) { const h = document.createElement('h4'); h.textContent = title; s.appendChild(h); } kids.forEach(k => s.appendChild(k)); return s; },
+  renderDrawer() {
+    $$('#tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === this.tab)));
+    const body = $('#dbody'), keep = body.scrollTop; body.innerHTML = '';
+    if (this.tab === 'set') {
+      const refont = () => { garden.cache = {}; document.fonts && document.fonts.load(`700 100px ${fontCss()}`).finally(() => { garden.cache = {}; garden.relayout(true); garden.buildPoster(); }); garden.relayout(true); };
+      body.append(
+        this.sec('Bloom', this.select('bloom', 'Style', BLOOMS, () => { garden.reseed(S.seed); garden.buildPoster(); }), this.select('font', 'Letterform', Object.fromEntries(Object.entries(FONTS).map(([k, v]) => [k, v.label])), refont),
+          this.slider('density', 'Density', 0.5, 1.6, 0.1, v => v.toFixed(1), null, () => garden.reseed(S.seed)), this.slider('weight', 'Stem weight', 0.5, 2.5, 0.1, v => v.toFixed(1))),
+        this.sec('Motion', this.toggle('boil', 'Hand-drawn boil'), this.slider('recoil', 'Recoil', 0, 80, 1, v => v + 'px'), this.slider('speed', 'Growth speed', 0.4, 2.5, 0.1, v => v.toFixed(1) + 'x'),
+          this.slider('wind', 'Wind', 0, 1, 0.05, v => Math.round(v * 100) + '%'), this.toggle('lean', 'Lean to pointer'), this.toggle('ambient', 'Falling petals')),
+        this.sec('Interface', this.toggle('hints', 'Show hints'), this.toggle('sound', 'Key sounds'), this.toggle('transparent', 'Transparent PNG / SVG')),
+        this.customPalette(),
+        this.sec('Seed', (() => { const r = document.createElement('div'); r.className = 'row'; const o = document.createElement('output'); o.textContent = '#' + (S.seed >>> 0); o.style.textAlign = 'left'; const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Reseed'; b.onclick = () => { garden.reseed(Math.floor(Math.random() * 1e6)); this.renderDrawer(); }; r.append(o, b); return r; })(),
+          (() => { const d = document.createElement('div'); d.className = 'note'; d.textContent = 'The same words and seed always grow the same garden.'; return d; })()),
+        this.sec('Record', (() => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Record typing replay (video)'; b.onclick = () => { this.toggleDrawer(false); garden.recordVideo(); }; b.disabled = !garden.vmime; return b; })())
+      );
+    } else if (this.tab === 'gal') this.renderGallery(body);
+    else if (this.tab === 'live') this.renderLive(body);
+    else this.renderKeys(body);
+    body.scrollTop = keep;
+  },
+  customPalette() {
+    const cols = document.createElement('div'); cols.className = 'cols';
+    for (const [k, l] of [['bg', 'Back'], ['flower', 'Bloom'], ['stem', 'Stem'], ['line', 'Detail'], ['text', 'Type']]) {
+      const w = document.createElement('label'); w.style.cssText = 'display:flex;flex-direction:column;gap:4px;align-items:center;color:#8c8c8c;font-size:11px';
+      const i = document.createElement('input'); i.type = 'color'; i.value = S.custom[k]; i.setAttribute('aria-label', 'Custom ' + l);
+      i.oninput = () => { S.custom[k] = i.value; S.palette = CUSTOM_IDX; saveSettings(); document.body.style.background = pal().bg; ui.swatches($('#pal')); ui.swatches($('#ppal')); $('#pal').style.background = pal().bg; $('#hints').style.color = pal().text; };
+      i.onchange = () => garden.buildPoster(); w.append(i, l); cols.appendChild(w);
+    }
+    return this.sec('Custom palette', cols);
+  },
+  renderGallery(body) {
+    let list = []; try { list = JSON.parse(localStorage.getItem('tgx.gardens') || '[]'); } catch (e) {}
+    const name = document.createElement('input'); name.type = 'text'; name.placeholder = 'Name this garden'; name.maxLength = 40; name.style.flex = '1'; name.setAttribute('aria-label', 'Garden name');
+    const save = document.createElement('button'); save.className = 'btn'; save.textContent = 'Save'; const row = document.createElement('div'); row.className = 'cols'; row.style.flexWrap = 'nowrap'; row.append(name, save);
+    const L = document.createElement('div'); L.className = 'list';
+    save.onclick = () => {
+      const t = garden.text().trim(); if (!t) { ui.toast('Type something first'); return; }
+      garden.paint(performance.now(), false, false); const th = document.createElement('canvas'); th.width = 192; th.height = 120; const g = th.getContext('2d'); g.fillStyle = pal().bg; g.fillRect(0, 0, 192, 120);
+      const sc = Math.min(192 / garden.W, 120 / garden.H); g.drawImage(garden.cv, (192 - garden.W * sc) / 2, (120 - garden.H * sc) / 2, garden.W * sc, garden.H * sc);
+      list.unshift({ id: Date.now().toString(36), name: name.value.trim() || t.slice(0, 24), text: t, thumb: th.toDataURL('image/jpeg', 0.7), cfg: { palette: S.palette, bloom: S.bloom, font: S.font, density: S.density, wind: S.wind, seed: S.seed, custom: S.custom } });
+      list = list.slice(0, 24); try { localStorage.setItem('tgx.gardens', JSON.stringify(list)); ui.toast('Saved to gallery'); } catch (e) { ui.toast('Storage is full'); } this.renderDrawer();
+    };
+    list.forEach(it => {
+      const c = document.createElement('div'); c.className = 'card';
+      const im = document.createElement('img'); im.src = it.thumb; im.alt = it.name;
+      const m = document.createElement('div'); m.className = 'meta'; const b = document.createElement('b'); b.textContent = it.name; const s = document.createElement('span'); s.textContent = it.text.slice(0, 40); m.append(b, s);
+      const a = document.createElement('div'); a.className = 'acts'; const o = document.createElement('button'); o.className = 'btn'; o.textContent = 'Open'; const d = document.createElement('button'); d.className = 'btn'; d.textContent = 'Delete';
+      o.onclick = () => { const c = it.cfg || {}; if (Number.isInteger(c.palette) && c.palette >= 0 && c.palette <= CUSTOM_IDX) S.palette = c.palette; if (own(BLOOMS, c.bloom)) S.bloom = c.bloom; if (own(FONTS, c.font)) S.font = c.font; if (Number.isFinite(c.density)) S.density = clamp(c.density, 0.5, 1.6); if (Number.isFinite(c.wind)) S.wind = clamp(c.wind, 0, 1); if (Number.isInteger(c.seed)) S.seed = c.seed; S.custom = Object.assign({}, DEFAULTS.custom, c.custom || {}); garden.cache = {}; saveSettings(); ui.sync(); garden.typeText(it.text, 80); ui.toggleDrawer(false); };
+      d.onclick = () => { list = list.filter(x => x.id !== it.id); try { localStorage.setItem('tgx.gardens', JSON.stringify(list)); } catch (e) {} this.renderDrawer(); };
+      a.append(o, d); c.append(im, m, a); L.appendChild(c);
+    });
+    if (!list.length) { const n = document.createElement('div'); n.className = 'note'; n.textContent = 'No saved gardens yet. Type some words, name them and press Save. Gardens are stored in this browser only.'; L.appendChild(n); }
+    body.append(this.sec('Save the current garden', row), this.sec('Gallery', L));
+  },
+  renderLive(body) {
+    const status = document.createElement('div'); status.className = 'note';
+    status.textContent = live.kind === 'relay' ? (live.connected ? `Connected to ${live.url}. ${live.others + 1} here.` : `Connecting to ${live.url}...`) : `Local mode: gardeners in other tabs of this browser. ${live.others + 1} here.`;
+    const url = document.createElement('input'); url.type = 'text'; url.placeholder = 'http://localhost:8787'; url.value = live.url; url.style.flex = '1'; url.setAttribute('aria-label', 'Relay URL');
+    const go = document.createElement('button'); go.className = 'btn'; go.textContent = 'Connect'; go.onclick = () => { const v = url.value.trim(); if (v && !/^https?:\/\//i.test(v)) { ui.toast('Use an http(s) URL'); return; } live.connect(v); };
+    const row = document.createElement('div'); row.className = 'cols'; row.style.flexWrap = 'nowrap'; row.append(url, go);
+    const note = document.createElement('div'); note.className = 'note'; note.textContent = 'Run  node server.js  in this folder to host a relay on your own machine or server. Leave the field empty to stay local. Cursors, planted roses and (optionally) typing are shared with everyone in the same relay room.';
+    const typing = this.toggleLocal('Share typing with the room', 'shareTyping');
+    body.append(this.sec('Presence', status), this.sec('Relay', row, note), this.sec('Sync', typing, (() => { const d = document.createElement('div'); d.className = 'note'; d.textContent = 'When on, every key you press is sent to the room and theirs appear in your garden. Both sides must enable it.'; return d; })()));
+  },
+  toggleLocal(label, key) { const b = document.createElement('button'); b.className = 'tog'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', String(!!this[key])); b.onclick = () => { this[key] = !this[key]; b.setAttribute('aria-pressed', String(this[key])); }; return this.field(label, b); },
+  renderKeys(body) {
+    const k = document.createElement('div'); k.className = 'kbd';
+    [['letters', 'Grow a plant from each letter'], ['space', 'Cut the stems and start a new word'], ['backspace', 'Wither the last letter'], ['enter', 'Clear the garden'], ['double-click', 'Plant a rose for everyone'], ['click', 'Release a butterfly'], ['ctrl+s', 'Save PNG'], ['ctrl+shift+s', 'Save SVG'], ['F2', 'Settings'], ['esc', 'Close settings or stop replay']].forEach(([a, b]) => { const c = document.createElement('code'); c.textContent = a; const t = document.createElement('span'); t.textContent = b; k.append(c, t); });
+    body.append(this.sec('Keyboard and pointer', k));
+  },
+  init() {
+    $$('#modes [data-mode]').forEach(b => { b.onclick = () => this.setMode(b.dataset.mode); });
+    $('#gear').onclick = () => this.toggleDrawer(); $('#d-close').onclick = () => this.toggleDrawer(false);
+    $$('#tabs [data-tab]').forEach(b => { b.onclick = () => { this.tab = b.dataset.tab; this.renderDrawer(); }; });
+    $('#b-sound').onclick = () => { S.sound = !S.sound; if (S.sound) { sound.ensure(); sound.tone(523, 0.3, 0.05); } this.sync(); garden.refocus(); };
+    $('#b-replay').onclick = () => { garden.replaying ? garden.stopReplay() : garden.startReplay(); garden.refocus(); };
+    $('#b-share').onclick = () => garden.share(); $('#b-png').onclick = () => garden.savePNG(); $('#b-svg').onclick = () => garden.saveSVG();
+    const P = $('#presets'); PRESETS.forEach(p => { const b = document.createElement('button'); b.className = 'preset'; b.dataset.id = p.id; b.innerHTML = `<span>${p.label}</span><small>${p.sub}</small>`; b.onclick = () => { S.preset = p.id; saveSettings(); this.sync(); }; P.appendChild(b); });
+    $('#ptext').oninput = e => { S.posterText = e.target.value; saveSettings(); garden.buildPoster(); $('#pinfo').textContent = `1:1 · ${(PRESETS.find(x => x.id === S.preset) || PRESETS[0]).T / 1000}s loop · 30 fps`; };
+    $('#p-regrow').onclick = () => { S.posterSeed = Math.floor(Math.random() * 1e6); saveSettings(); garden.buildPoster(); };
+    $('#p-video').onclick = () => garden.exportPosterVideo(); $('#p-frames').onclick = () => garden.exportPosterFrames(); $('#p-still').onclick = () => garden.posterStill();
+    $('#pback').onclick = () => this.setMode('type');
+    if (!garden.vmime) $('#p-video').textContent = 'Video unavailable';
+  }
+};
+
+/* ================= boot ================= */
+const garden = new Garden();
+garden.pg = $('#pcv').getContext('2d');
+ui.init(); ui.syncReplay(); live.init();
+ui.sync();
+if (!garden.applyHash()) garden.typeText('in bloom', 120);
+window.addEventListener('hashchange', () => garden.applyHash());
+garden.start();
+if (/[?&]test/.test(location.search)) window.__tgx = { garden, S, ui, live, sound, PALETTES };
+})();
+</script>
+</body>
+</html>
