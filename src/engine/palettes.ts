@@ -31,10 +31,30 @@ export const PALETTES: Palette[] = [
   P('Poppy field', '#F6F0DC', '#E3170A', '#2E7D32', '#FFD3CE', '#1A1A1A', '#EADFB8'),
   P('Aurora', '#04141F', '#7CFFCB', '#B388FF', '#E6FFF6', '#F0FFFA', '#021018'),
   P('Terracotta', '#3A1D12', '#F4A261', '#2A9D8F', '#FFE8D1', '#FFF6EC', '#24100A'),
-  P('Bubblegum', '#FFD6F0', '#FF3CAC', '#3A0CA3', '#FFFFFF', '#2B0A3D', '#FFB8E4')
+  P('Bubblegum', '#FFD6F0', '#FF3CAC', '#3A0CA3', '#FFFFFF', '#2B0A3D', '#FFB8E4'),
+  P('Deep sea', '#041C2C', '#FF7A90', '#2EC4B6', '#FFE3E8', '#EAFBFF', '#020E18'),
+  P('Reef', '#062B3A', '#FF9F68', '#35E0C2', '#FFF1D6', '#F2FFFC', '#031821'),
+  P('Abyss', '#02060F', '#5BE7FF', '#7B5CFF', '#D8F7FF', '#E8F6FF', '#0B1530'),
+  P('Cosmos', '#0A0620', '#FFD166', '#8E7CFF', '#FFF3C4', '#F5F0FF', '#1B1040'),
+  P('Nebula', '#150B2E', '#FF5FA2', '#5CE1E6', '#FFD1E8', '#FFFFFF', '#2B1259'),
+  P('Autumn', '#2B140A', '#E8731C', '#A8652A', '#FFD9A0', '#FFF1DE', '#1A0B05'),
+  P('Harvest', '#F3E2C0', '#C8431B', '#6B4A1F', '#FFD27F', '#2E1C0E', '#E8D3A8'),
+  P('Frost', '#EAF4FB', '#6FA8DC', '#8FA9C2', '#FFFFFF', '#16324A', '#D5E6F3'),
+  P('Winter night', '#0B1426', '#A8D8FF', '#6C8FB5', '#FFFFFF', '#F2F8FF', '#050A16'),
+  P('Candy', '#FFE6F3', '#FF4F9A', '#7A5CFF', '#FFFFFF', '#4A1038', '#FFC9E4'),
+  P('Cotton', '#E9F7FF', '#FF8FC7', '#6FD3C0', '#FFFFFF', '#2D2A4A', '#CDEBFA'),
+  P('Toadstool', '#1B1A12', '#E4572E', '#8AA66B', '#F6E6C8', '#F6EFD9', '#0E0D08'),
+  P('Meadow', '#EEF6DC', '#F25C7A', '#4C8C2B', '#FFF2A8', '#1F3314', '#DCEBBB'),
+  P('Lavender field', '#EFE9FA', '#8E6CE0', '#5E8A5A', '#FFFFFF', '#2A1F4A', '#DCD2F2'),
+  P('Sunflower', '#FFF3C2', '#F5A300', '#4C7A1E', '#6B3E00', '#2B1B00', '#FFE48A'),
+  P('Sunset', '#2A0F2E', '#FF7A59', '#FFC857', '#FFE3C2', '#FFF4E8', '#4A1A3A'),
+  P('Retro print', '#F4E7C8', '#E4572E', '#2E86AB', '#FFD166', '#2B2B2B', '#E8D6AE'),
+  P('Monsoon', '#0F2A2A', '#F2C14E', '#4FB286', '#FFF0C2', '#EAF7F0', '#071818'),
+  P('Peony', '#2A0E1C', '#FF8FB1', '#7DB07A', '#FFE0EA', '#FFF2F6', '#1A0711')
 ];
 export const PALETTE_COUNT = PALETTES.length;
-export const CUSTOM_PALETTE = PALETTE_COUNT; // index of the user palette
+export const CUSTOM_PALETTE = 100; // index of the user palette (kept clear of the preset range)
+export const RANDOM_PALETTE = 101;
 const hsl = (h: number, s: number, l: number) => {
   s /= 100; l /= 100; const k = (n: number) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
   const f = (n: number) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));

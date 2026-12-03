@@ -1,15 +1,27 @@
 import { clamp, own } from './rng';
-import { CUSTOM_PALETTE, PALETTE_COUNT, type Palette } from './palettes';
-export const BLOOMS = { mixed: 'Mixed', rose: 'Rose', daisy: 'Daisy', tulip: 'Tulip', aster: 'Aster', cherry: 'Cherry', lily: 'Lily', lotus: 'Lotus', sunflower: 'Sunflower', dandelion: 'Dandelion' } as const;
+import { CUSTOM_PALETTE, PALETTE_COUNT, PALETTES, RANDOM_PALETTE, type Palette } from './palettes';
+export const BLOOM_GROUPS = [
+  { id: 'flowers', label: 'Flowers', items: { mixed: 'Wildflowers', 'mix-spring': 'Spring mix', rose: 'Rose', daisy: 'Daisy', tulip: 'Tulip', aster: 'Aster', cherry: 'Cherry', lily: 'Lily', lotus: 'Lotus', sunflower: 'Sunflower', dandelion: 'Dandelion', poppy: 'Poppy', hibiscus: 'Hibiscus', lavender: 'Lavender' } },
+  { id: 'forest', label: 'Forest', items: { 'mix-forest': 'Forest mix', maple: 'Maple', mushroom: 'Mushroom', berry: 'Berries' } },
+  { id: 'winter', label: 'Winter', items: { 'mix-winter': 'Winter mix', snowflake: 'Snowflake' } },
+  { id: 'sea', label: 'Ocean', items: { 'mix-sea': 'Reef mix', coral: 'Coral', jellyfish: 'Jellyfish', shell: 'Shell', starfish: 'Starfish' } },
+  { id: 'cosmos', label: 'Cosmos', items: { 'mix-cosmos': 'Cosmic mix', star: 'Star', planet: 'Planet', crystal: 'Crystal' } },
+  { id: 'sweet', label: 'Sweet', items: { 'mix-sweet': 'Sweet mix', heart: 'Heart', lollipop: 'Lollipop' } }
+] as const;
+export const BLOOMS = { ...BLOOM_GROUPS[0].items, ...BLOOM_GROUPS[1].items, ...BLOOM_GROUPS[2].items, ...BLOOM_GROUPS[3].items, ...BLOOM_GROUPS[4].items, ...BLOOM_GROUPS[5].items } as const;
+export const MIX_IDS = ['mixed', 'mix-spring', 'mix-forest', 'mix-winter', 'mix-sea', 'mix-cosmos', 'mix-sweet'] as const;
 export const STEMS = { vine: 'Vine', ribbon: 'Ribbon', wire: 'Wire', brush: 'Brush' } as const;
-export const LEAVES = { lance: 'Lance', round: 'Round', heart: 'Heart', fern: 'Fern' } as const;
+export const LEAVES = { lance: 'Lance', round: 'Round', heart: 'Heart', fern: 'Fern', kelp: 'Kelp', pine: 'Pine' } as const;
 export const TYPES = { solid: 'Solid', outline: 'Outline', shadow: 'Shadow', duo: 'Duotone' } as const;
-export const BACKGROUNDS = { flat: 'Flat', gradient: 'Vignette', grid: 'Grid', dots: 'Dots', grain: 'Grain', stars: 'Stars' } as const;
-export const AMBIENTS = { none: 'None', petals: 'Petals', leaves: 'Leaves', snow: 'Snow', rain: 'Rain', fireflies: 'Fireflies' } as const;
-export const CRITTERS = { butterfly: 'Butterflies', bee: 'Bees', ladybug: 'Ladybugs', mixed: 'Mixed' } as const;
+export const BACKGROUNDS = { flat: 'Flat', gradient: 'Vignette', sunrise: 'Horizon', grid: 'Grid', dots: 'Dots', paper: 'Ruled', grain: 'Grain', stars: 'Stars', waves: 'Waves', bokeh: 'Bokeh' } as const;
+export const AMBIENTS = { none: 'None', petals: 'Petals', leaves: 'Leaves', snow: 'Snow', rain: 'Rain', fireflies: 'Fireflies', bubbles: 'Bubbles', embers: 'Embers', confetti: 'Confetti' } as const;
+export const CRITTERS = { butterfly: 'Butterflies', bee: 'Bees', ladybug: 'Ladybugs', fish: 'Fish', mixed: 'Mixed' } as const;
+export const INSTRUMENTS = { keys: 'Soft keys', marimba: 'Marimba', harp: 'Harp', bells: 'Glass bells', music: 'Music box', pad: 'Pad', drops: 'Water drops' } as const;
+export const SCALES = { penta: 'Pentatonic', major: 'Major', minor: 'Minor', dorian: 'Dorian', whole: 'Whole tone', hirajoshi: 'Hirajoshi' } as const;
+export const AMBIENCES = { off: 'Off', breeze: 'Breeze', rain: 'Rain', birds: 'Dawn birds', night: 'Night', sea: 'Ocean', drone: 'Warm drone' } as const;
 export const FONT_IDS = { serif: 'Serif', sans: 'Sans', mono: 'Mono', script: 'Script', heavy: 'Heavy' } as const;
 export const ASPECTS = { '1:1': [1080, 1080], '4:5': [1080, 1350], '9:16': [1080, 1920], '16:9': [1920, 1080] } as const;
-export type BloomId = keyof typeof BLOOMS; export type StemId = keyof typeof STEMS; export type LeafId = keyof typeof LEAVES; export type TypeId = keyof typeof TYPES;
+export type BloomId = keyof typeof BLOOMS; export type MixId = (typeof MIX_IDS)[number]; export type InstrumentId = keyof typeof INSTRUMENTS; export type ScaleId = keyof typeof SCALES; export type AmbienceId = keyof typeof AMBIENCES; export type StemId = keyof typeof STEMS; export type LeafId = keyof typeof LEAVES; export type TypeId = keyof typeof TYPES;
 export type BgId = keyof typeof BACKGROUNDS; export type AmbientId = keyof typeof AMBIENTS; export type CritterId = keyof typeof CRITTERS; export type FontId = keyof typeof FONT_IDS; export type AspectId = keyof typeof ASPECTS;
 export const PRESET_IDS = ['breathe', 'grow', 'typed', 'wind', 'reach', 'scatter', 'visit', 'ripple', 'spin', 'cascade'] as const;
 export type PresetId = (typeof PRESET_IDS)[number];
@@ -20,6 +32,7 @@ export interface Settings {
   bloom: BloomId; stem: StemId; leaf: LeafId; font: FontId; typeStyle: TypeId; bg: BgId; ambient: AmbientId; critters: CritterId;
   boil: boolean; recoil: number; density: number; speed: number; wind: number; weight: number;
   lean: boolean; hints: boolean; sound: boolean; transparent: boolean; seed: number;
+  bloomSize: number; leafSize: number; instrument: InstrumentId; scale: ScaleId; volume: number; ambience: AmbienceId; sfx: boolean; theme: string;
   posterText: string; preset: PresetId; posterSeed: number; aspect: AspectId;
 }
 export const DEFAULTS: Settings = {
@@ -27,6 +40,7 @@ export const DEFAULTS: Settings = {
   bloom: 'mixed', stem: 'vine', leaf: 'lance', font: 'serif', typeStyle: 'solid', bg: 'flat', ambient: 'none', critters: 'butterfly',
   boil: true, recoil: 20, density: 1, speed: 1, wind: 0.2, weight: 1,
   lean: true, hints: true, sound: false, transparent: false, seed: 7,
+  bloomSize: 1, leafSize: 1, instrument: 'keys', scale: 'penta', volume: 0.6, ambience: 'off', sfx: true, theme: '',
   posterText: 'in bloom', preset: 'breathe', posterSeed: 7, aspect: '1:1'
 };
 const hex = (v: unknown, d: string) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toUpperCase() : d);
@@ -37,7 +51,7 @@ const pick = <T extends string>(map: object, v: unknown, d: T): T => (own(map, v
 export function sanitize(raw: unknown, base: Settings = DEFAULTS): Settings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const c = (r.custom && typeof r.custom === 'object' ? r.custom : {}) as Record<string, unknown>;
-  const pal = typeof r.palette === 'number' && Number.isInteger(r.palette) && r.palette >= 0 && r.palette <= CUSTOM_PALETTE + 1 ? r.palette : base.palette;
+  const pal = typeof r.palette === 'number' && Number.isInteger(r.palette) && (r.palette === CUSTOM_PALETTE || r.palette === RANDOM_PALETTE || (r.palette >= 0 && r.palette < PALETTES.length)) ? r.palette : base.palette;
   return {
     palette: pal,
     custom: { bg: hex(c.bg, base.custom.bg), flower: hex(c.flower, base.custom.flower), stem: hex(c.stem, base.custom.stem), line: hex(c.line, base.custom.line), text: hex(c.text, base.custom.text) },
@@ -45,6 +59,7 @@ export function sanitize(raw: unknown, base: Settings = DEFAULTS): Settings {
     bloom: pick(BLOOMS, r.bloom, base.bloom), stem: pick(STEMS, r.stem, base.stem), leaf: pick(LEAVES, r.leaf, base.leaf), font: pick(FONT_IDS, r.font, base.font),
     typeStyle: pick(TYPES, r.typeStyle, base.typeStyle), bg: pick(BACKGROUNDS, r.bg, base.bg), ambient: pick(AMBIENTS, r.ambient, base.ambient), critters: pick(CRITTERS, r.critters, base.critters),
     boil: bool(r.boil, base.boil), recoil: num(r.recoil, base.recoil, 0, 80), density: num(r.density, base.density, 0.5, 1.6), speed: num(r.speed, base.speed, 0.4, 2.5), wind: num(r.wind, base.wind, 0, 1), weight: num(r.weight, base.weight, 0.5, 2.5),
+    bloomSize: num(r.bloomSize, base.bloomSize, 0.6, 1.7), leafSize: num(r.leafSize, base.leafSize, 0.6, 1.7), instrument: pick(INSTRUMENTS, r.instrument, base.instrument), scale: pick(SCALES, r.scale, base.scale), volume: num(r.volume, base.volume, 0, 1), ambience: pick(AMBIENCES, r.ambience, base.ambience), sfx: bool(r.sfx, base.sfx), theme: typeof r.theme === 'string' && /^[a-z0-9-]{0,32}$/.test(r.theme) ? r.theme : base.theme,
     lean: bool(r.lean, base.lean), hints: bool(r.hints, base.hints), sound: bool(r.sound, base.sound), transparent: bool(r.transparent, base.transparent), seed: Math.floor(num(r.seed, base.seed, -1e9, 1e9)),
     posterText: typeof r.posterText === 'string' ? r.posterText.slice(0, 40) : base.posterText, preset: pick(Object.fromEntries(PRESET_IDS.map(k => [k, 1])), r.preset, base.preset), posterSeed: Math.floor(num(r.posterSeed, base.posterSeed, -1e9, 1e9)), aspect: pick(ASPECTS, r.aspect, base.aspect)
   };

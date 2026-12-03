@@ -6,6 +6,7 @@ import { serverFonts } from '@/lib/fonts-server';
 import { renderGardenSvg } from '@/engine/svg';
 import { BLOOMS, DEFAULTS, STEMS, LEAVES, TYPES, BACKGROUNDS, sanitize, type Settings } from '@/engine/settings';
 import { PALETTES } from '@/engine/palettes';
+import { THEMES, themePatch } from '@/engine/themes';
 const dir = process.env.SHOTS;
 const png = (svg: string, w: number) => new Resvg(svg, { fitTo: { mode: 'width', value: w }, font: { loadSystemFonts: false } }).render().asPng();
 describe.skipIf(!dir)('visual previews', () => {
@@ -17,6 +18,7 @@ describe.skipIf(!dir)('visual previews', () => {
     for (const k of Object.keys(LEAVES)) one('leaf-' + k, 'leaf', { leaf: k as never, bloom: 'daisy' });
     for (const k of Object.keys(TYPES)) one('type-' + k, 'type', { typeStyle: k as never });
     for (const k of Object.keys(BACKGROUNDS)) one('bg-' + k, 'night', { bg: k as never, palette: 2 });
+    for (const t of THEMES) one('theme-' + t.id, 'garden', { ...themePatch(t), seed: 7 }, 900, 560);
     for (let i = 0; i < PALETTES.length; i += 6) one('pal-' + i, 'palette ' + i, { palette: i });
   });
 });

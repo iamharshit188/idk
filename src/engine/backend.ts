@@ -11,6 +11,7 @@ export interface Backend {
   glyph(font: FontId, ch: string, x: number, y: number, size: number, st: GlyphStyle): void;
   alpha(a: number): void;
   gradient(W: number, H: number, inner: string, outer: string): void;
+  vgradient(W: number, H: number, top: string, bottom: string): void;
   grain(W: number, H: number, amount: number, dark: boolean): void;
 }
 export class CanvasBackend implements Backend {
@@ -38,6 +39,7 @@ export class CanvasBackend implements Backend {
     const g = this.g, r = Math.hypot(W, H) / 2, gr = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, r);
     gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   }
+  vgradient(W: number, H: number, top: string, bottom: string) { const g = this.g, gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, top); gr.addColorStop(1, bottom); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
   grain(W: number, H: number, amount: number, dark: boolean) {
     if (typeof document === 'undefined') return;
     if (!this.tile) {
@@ -74,6 +76,10 @@ export class SvgBackend implements Backend {
   gradient(W: number, H: number, inner: string, outer: string) {
     this.defs.push(`<radialGradient id="vg" cx="50%" cy="50%" r="71%"><stop offset="0" stop-color="${inner}"/><stop offset="1" stop-color="${outer}"/></radialGradient>`);
     this.parts.push(`<rect width="${n2(W)}" height="${n2(H)}" fill="url(#vg)"/>`);
+  }
+  vgradient(W: number, H: number, top: string, bottom: string) {
+    this.defs.push(`<linearGradient id="vv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient>`);
+    this.parts.push(`<rect width="${n2(W)}" height="${n2(H)}" fill="url(#vv)"/>`);
   }
   grain(W: number, H: number, amount: number, dark: boolean) {
     this.defs.push(`<filter id="gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix type="saturate" values="0"/></filter>`);

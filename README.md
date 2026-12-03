@@ -28,8 +28,10 @@ Node 20+. Set `NEXT_PUBLIC_SITE_URL` in production so Open Graph URLs are absolu
 |---|---|
 | Plants | Seeded procedural vines, leaves and blooms per letter. Same text + seed = same garden, regardless of backspace history |
 | Blooms | Mixed, rose, daisy, tulip, aster, cherry, lily, lotus, sunflower, dandelion (chosen at render time, so switching is instant) |
-| Styles | 4 stems, 4 leaves, 5 fonts, 4 lettering styles (solid, outline, shadow, duotone), 6 backgrounds, 30 palettes + custom + random |
-| Life | Wind, hand-drawn boil, lean toward the pointer, 5 weather types, butterflies / bees / ladybugs that perch on blooms, double-click plants a rose |
+| Themes | 32 one-tap looks in 7 categories: Flowers (13 types), Forest, Winter, Ocean, Cosmos, Sweet, Retro. Each sets bloom, palette, stems, leaves, font, background, weather, visitors and sound; thumbnails are rendered live |
+| Styles | 33 blooms in 6 groups (flowers, forest, winter, ocean, cosmos, sweet) plus 7 mixes, bloom and leaf size, 4 stems, 6 leaves, 5 fonts, 4 lettering styles, 10 backgrounds, 49 palettes + custom + random |
+| Sound | Synthesised, no audio files: 7 instruments, 6 scales, 6 ambience beds, event sounds, reverb, volume. Letters climb the scale so words become melodies |
+| Life | Wind, hand-drawn boil, lean toward the pointer, 9 weather types, butterflies / bees / ladybugs / fish that perch on blooms, double-click or double-tap plants a rose |
 | Modes | Garden, Poster (10 motion presets, 4 aspect ratios, MP4/WebM and PNG-frame ZIP), Zen (types its own quotes) |
 | Sharing | `/g/<code>` regrows the exact garden with an OG image; `/api/garden` (SVG) and `/api/og` (PNG) render server-side; Share tab gives link, SVG, PNG and HTML embed |
 | Library | Gallery (this browser), replay of your typing, Ctrl+Z after clear, autosave |
@@ -81,3 +83,7 @@ CI: copy `docs/ci.github-actions.yml` to `.github/workflows/` (needs a token wit
 * The relay keeps rooms in process memory: it works on a single Node server (`npm start`, Docker, a VM). On serverless hosts (Vercel) streams are cut and instances do not share state, so peers will not see each other; same-browser tabs still sync through BroadcastChannel. Set `NEXT_PUBLIC_LIVE=0` there.
 * Video export needs `MediaRecorder` (MP4 where supported, otherwise WebM); PNG frames work everywhere.
 * Gallery, settings and the current garden live in `localStorage` only.
+
+## Mobile
+
+Bottom-sheet settings with drag-to-dismiss, icon dock, keyboard-aware layout (visual viewport), a Type button on touch devices, and the garden shifts above the sheet while you choose.

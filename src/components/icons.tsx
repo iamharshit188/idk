@@ -1,0 +1,13 @@
+import type { ReactNode } from 'react';
+const I = ({ children, size = 22 }: { children: ReactNode; size?: number }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{children}</svg>;
+export const Themes = () => <I><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z" /><path d="M19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8z" /></I>;
+export const Sliders = () => <I><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></I>;
+export const Speaker = ({ on }: { on: boolean }) => <I><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />{on ? <><path d="M15.5 9.2a4 4 0 010 5.6" /><path d="M18 6.8a7.4 7.4 0 010 10.4" /></> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}</I>;
+export const Replay = () => <I><path d="M3.5 12a8.5 8.5 0 108.5-8.5 8.5 8.5 0 00-6 2.5L3.5 8" /><path d="M3.5 3.5V8H8" /></I>;
+export const Share = () => <I><path d="M12 15V3.5M8 7l4-3.5L16 7" /><path d="M5 11.5V18a2 2 0 002 2h10a2 2 0 002-2v-6.5" /></I>;
+export const Download = () => <I><path d="M12 3.5V15M8 11l4 4 4-4" /><path d="M5 20h14" /></I>;
+export const Close = () => <I size={20}><path d="M6 6l12 12M18 6L6 18" /></I>;
+export const Dice = () => <I size={20}><rect x="4" y="4" width="16" height="16" rx="3.5" /><circle cx="9" cy="9" r="1" fill="currentColor" /><circle cx="15" cy="15" r="1" fill="currentColor" /><circle cx="15" cy="9" r="1" fill="currentColor" /><circle cx="9" cy="15" r="1" fill="currentColor" /></I>;
+export const Check = () => <I size={16}><path d="M5 12.5l4.5 4.5L19 7.5" /></I>;
+export const Mark = () => <svg width="22" height="22" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 56V32" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /><path d="M32 44c-9 0-13-5-13-11 8 0 13 4 13 11zM32 40c8 0 12-4 12-10-8 0-12 4-12 10z" fill="currentColor" opacity=".75" /><circle cx="32" cy="21" r="11" fill="var(--accent)" /><circle cx="32" cy="21" r="4.5" fill="var(--bg)" /></svg>;
+export const Keyboard = () => <I><rect x="3" y="6" width="18" height="12" rx="2.5" /><path d="M7 10h.01M11 10h.01M15 10h.01M17.5 10h.01M7 14h10" /></I>;

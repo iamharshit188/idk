@@ -63,16 +63,17 @@ try {
     await p.keyboard.type('styles'); await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-style]');
     for (const id of ['blooms-lotus', 'stems-brush', 'leaves-fern', 'font-heavy', 'lettering-duo', 'background-stars', 'weather-snow', 'visitors-bee']) await p.click(`[data-testid="${id}"]`);
     await p.click('[data-testid=tab-palette]'); await p.click('[data-testid=palette-12]'); await p.click('[data-testid=tab-motion]');
-    await p.fill('[data-testid=slider-wind]', '0.6'); await p.click('[data-testid=toggle-sound]');
+    await p.fill('[data-testid=slider-wind]', '0.6'); await p.click('[data-testid=tab-sound]'); await p.click('[data-testid=toggle-sound]');
     const s = await settings(p); eq([s.bloom, s.stem, s.leaf, s.font, s.typeStyle, s.bg, s.ambient, s.critters, s.palette, s.wind, s.sound], ['lotus', 'brush', 'fern', 'heavy', 'duo', 'stars', 'snow', 'bee', 12, 0.6, true]);
     await p.keyboard.press('Escape'); await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); await waitText(p, 'styles');
     const r = await settings(p); eq([r.bloom, r.font, r.palette, r.ambient], ['lotus', 'heavy', 12, 'snow']);
   });
   await check('palette changes theme the UI', async () => { const bg = await p.$eval('[data-testid=studio]', e => getComputedStyle(e).backgroundColor); ok(bg !== 'rgb(0, 0, 0)', 'bg ' + bg); });
   await check('custom palette and random palette', async () => {
-    await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-palette]'); await p.fill('[data-testid=color-bg]', '#123456'); let s = await settings(p); eq([s.palette, s.custom.bg], [30, '#123456']);
-    await p.click('[data-testid=palette-random]'); s = await settings(p); eq(s.palette, 31); await p.keyboard.press('Escape');
+    await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-palette]'); await p.fill('[data-testid=color-bg]', '#123456'); let s = await settings(p); eq([s.palette, s.custom.bg], [100, '#123456']);
+    await p.click('[data-testid=palette-random]'); s = await settings(p); eq(s.palette, 101); await p.keyboard.press('Escape');
   });
+  await check('dice button picks the random palette', async () => { await p.click('[data-testid=dice]'); eq((await settings(p)).palette, 101); });
   await check('reseed changes seed and regrows same text', async () => { await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-motion]'); const a = (await settings(p)).seed; await p.click('[data-testid=reseed]'); const b = (await settings(p)).seed; ok(a !== b, 'seed'); eq(await text(p), 'styles'); await p.keyboard.press('Escape'); });
   await check('font switch loads the new font and keeps text', async () => { await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-style]'); await p.click('[data-testid="font-script"]'); await p.waitForTimeout(600); eq(await text(p), 'styles'); await p.keyboard.press('Escape'); });
   await check('hostile localStorage falls back to defaults', async () => {
@@ -107,14 +108,14 @@ try {
     await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-motion]'); await p.click('[data-testid=toggle-transparent-export]'); await p.keyboard.press('Escape');
   });
   await check('gallery save, persist, open, link, delete', async () => {
-    await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-gallery]'); await p.click('[data-testid=gallery-save]'); eq(await p.locator('[data-testid=gallery-item]').count(), 1);
+    await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-library]'); await p.click('[data-testid=gallery-save]'); eq(await p.locator('[data-testid=gallery-item]').count(), 1);
     await p.keyboard.press('Escape'); await p.keyboard.press('Enter'); await p.keyboard.type('other'); await waitText(p, 'other');
-    await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-gallery]'); eq(await p.locator('[data-testid=gallery-item]').count(), 1);
-    await p.click('[data-testid=gallery-item] >> button >> nth=0'); await waitText(p, 'share me'); await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-gallery]');
+    await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-library]'); eq(await p.locator('[data-testid=gallery-item]').count(), 1);
+    await p.click('[data-testid=gallery-item] >> button >> nth=0'); await waitText(p, 'share me'); await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-library]');
     await p.click('[data-testid=gallery-item] >> text=link'); ok(/\/g\/v2\./.test(await p.evaluate(() => navigator.clipboard.readText())), 'link'); await p.click('[data-testid=gallery-item] >> text=delete'); eq(await p.locator('[data-testid=gallery-item]').count(), 0); await p.keyboard.press('Escape');
   });
   await check('share tab offers page, SVG, PNG and embed links that really resolve', async () => {
-    await p.keyboard.press('Enter'); await p.keyboard.type('embed'); await waitText(p, 'embed'); await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-share]');
+    await p.keyboard.press('Enter'); await p.keyboard.type('embed'); await waitText(p, 'embed'); await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-library]');
     const v = id => p.inputValue(`[data-testid=share-${id}]`), page = await v('page'), svg = await v('svg'), png = await v('png'), emb = await v('embed');
     ok(/\/g\/v2\./.test(page) && /\/api\/garden\?code=v2\./.test(svg) && /\/api\/og\?code=v2\./.test(png) && emb.startsWith('<img src="'), 'links');
     const r1 = await fetch(svg); eq([r1.status, r1.headers.get('content-type')], [200, 'image/svg+xml; charset=utf-8']); const r2 = await fetch(png); eq(r2.headers.get('content-type'), 'image/png'); await r2.arrayBuffer();
@@ -195,6 +196,41 @@ try {
   });
   await check('live can be turned off', async () => { await a.click('[data-testid=act-settings]'); await a.click('[data-testid=tab-live]'); await a.click('[data-testid=toggle-live-gardeners]'); await a.waitForFunction(() => !document.querySelector('[data-testid=peer-count]'), null, { timeout: 3000 }); await a.keyboard.press('Escape'); });
 
+  console.log('themes, sound, new options');
+  await check('themes tab: thumbnails render, applying a theme sets the whole look', async () => {
+    await p.click('[data-testid=act-themes]'); await p.waitForSelector('[data-testid=theme-grid] img', { timeout: 15000 });
+    ok((await p.locator('[data-testid=theme-grid] img').count()) >= 4, 'thumbs');
+    await p.click('[data-testid=theme-cherry-blossom]'); let s = await settings(p); eq([s.bloom, s.theme, s.instrument, s.scale], ['cherry', 'cherry-blossom', 'music', 'hirajoshi']);
+    ok(await p.locator('[data-testid=theme-cherry-blossom]').getAttribute('aria-pressed') === 'true', 'pressed');
+    await p.click('[data-testid=tgroup-ocean]'); await p.click('[data-testid=theme-coral-reef]'); s = await settings(p); eq([s.theme, s.critters], ['coral-reef', 'fish']);
+    await p.click('[data-testid=tgroup-cosmos]'); await p.waitForSelector('[data-testid=theme-starfield] img', { timeout: 8000 }); await p.click('[data-testid=theme-starfield]'); eq((await settings(p)).bg, 'stars');
+  });
+  await check('theme keeps sound on/off and applies instantly', async () => { const before = (await settings(p)).sound; await p.click('[data-testid=tgroup-flowers]'); await p.click('[data-testid=theme-rose-garden]'); eq((await settings(p)).sound, before); });
+  await check('random theme button works', async () => { await p.click('[data-testid=theme-shuffle]'); ok((await settings(p)).theme.length > 0, 'theme set'); });
+  await check('sound tab: instrument, scale, ambience, volume and enabling', async () => {
+    await p.click('[data-testid=tab-sound]'); await p.click('[data-testid=instrument-marimba]'); await p.click('[data-testid=scale-minor]'); await p.click('[data-testid=ambience-rain]'); await p.fill('[data-testid=slider-volume]', '0.35');
+    const s = await settings(p); eq([s.instrument, s.scale, s.ambience, s.volume, s.sound], ['marimba', 'minor', 'rain', 0.35, true]);
+    await p.click('[data-testid=sound-preview]'); await p.click('[data-testid=toggle-event-sounds]'); eq((await settings(p)).sfx, false); await p.click('[data-testid=toggle-event-sounds]');
+  });
+  await check('audio engine is live: notes create oscillators for every instrument and event', async () => {
+    const r = await p.evaluate(async () => {
+      const a = window.__tg.app; let oscs = 0; const proto = AudioContext.prototype, orig = proto.createOscillator; proto.createOscillator = function () { oscs++; return orig.call(this); };
+      a.sound.unlock(); a.type('a'); await new Promise(r => setTimeout(r, 40)); const typed = oscs; a.type(' '); a.sound.event('wither'); a.sound.event('clear'); a.sound.event('plant'); a.sound.event('visitor');
+      for (const i of ['keys', 'marimba', 'harp', 'bells', 'music', 'pad', 'drops']) a.sound.voice(440, i);
+      await new Promise(r => setTimeout(r, 200)); proto.createOscillator = orig; return { on: a.sound.on, inst: a.sound.instrument, amb: a.sound.ambience, typed: typed > 0, many: oscs > 8 };
+    });
+    eq(r, { on: true, inst: 'marimba', amb: 'rain', typed: true, many: true }); await p.click('[data-testid=ambience-off]'); eq((await settings(p)).ambience, 'off');
+  });
+  await check('bloom groups, size sliders and new options apply', async () => {
+    await p.click('[data-testid=tab-style]'); for (const id of ['blooms-coral', 'blooms-mix-cosmos', 'blooms-snowflake', 'leaves-kelp', 'background-waves', 'weather-bubbles', 'visitors-fish']) await p.click(`[data-testid="${id}"]`);
+    await p.fill('[data-testid=slider-bloom-size]', '1.4'); await p.fill('[data-testid=slider-leaf-size]', '0.8');
+    const s = await settings(p); eq([s.bloom, s.leaf, s.bg, s.ambient, s.critters, s.bloomSize, s.leafSize], ['snowflake', 'kelp', 'waves', 'bubbles', 'fish', 1.4, 0.8]);
+    await p.waitForTimeout(600); await p.keyboard.press('Escape');
+  });
+  await check('new options persist across reload', async () => {
+    await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); const r = await settings(p); eq([r.bloom, r.instrument, r.bloomSize], ['snowflake', 'marimba', 1.4]);
+  });
+
   console.log('responsive, a11y, motion');
   await check('phone viewport: no horizontal scroll, controls inside the screen, typing works', async () => {
     const m = await browser.newContext({ viewport: { width: 360, height: 700 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }); const q = await open(m, '/');
@@ -202,7 +238,11 @@ try {
     const o = await q.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, btns: [...document.querySelectorAll('.bar button, .top button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)]; }) }));
     ok(o.sw <= o.cw, `overflow ${o.sw}>${o.cw}`); ok(o.btns.every(([l, , t, bt]) => l >= -1 && t >= 0 && bt <= 700), 'button off-screen ' + JSON.stringify(o.btns.filter(([l, , t, bt]) => l < -1 || t < 0 || bt > 700)));
     await q.tap('[data-testid=act-settings]'); const dw = await q.$eval('[data-testid=drawer]', e => e.getBoundingClientRect().width); ok(dw <= 360, 'drawer width ' + dw);
-    await q.tap('[data-testid=tab-keys]'); ok(await q.isVisible('[data-testid=tab-keys]'), 'keys tab reachable'); await m.close();
+    await q.tap('[data-testid=tab-live]'); ok(await q.isVisible('[data-testid=tab-live]'), 'live tab reachable');
+    const sh = await q.$eval('[data-testid=drawer]', e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.bottom)]; }); ok(sh[0] === 0 && sh[1] === 360 && sh[2] === 700, 'bottom sheet ' + sh);
+    await q.tap('[data-testid=tab-themes]'); await q.waitForSelector('[data-testid=theme-grid] img', { timeout: 15000 }); const cards = await q.$$eval('[data-testid=theme-grid] .tcard', els => els.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.right]; })); ok(cards.length >= 2 && cards.every(([l, r]) => l >= 0 && r <= 360), 'theme cards fit ' + JSON.stringify(cards));
+    await q.tap('[data-testid=theme-cherry-blossom]'); eq((await q.evaluate(() => window.__tg.settings().bloom)), 'cherry');
+    await q.tap('[data-testid=scrim]', { position: { x: 180, y: 40 } }); await q.waitForFunction(() => document.querySelector('[data-testid=drawer]').hasAttribute('inert')); ok(await q.isVisible('[data-testid=act-type]'), 'type button on touch'); await m.close();
   });
   await check('phone poster layout fits', async () => {
     const m = await browser.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true }); const q = await open(m, '/'); await q.tap('[data-testid=mode-poster]'); await q.waitForSelector('[data-testid=poster-canvas][data-ready="1"]');

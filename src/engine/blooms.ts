@@ -5,12 +5,24 @@ import type { Palette } from './palettes';
 import type { BloomEl } from './types';
 import type { BloomId } from './settings';
 
-export type BloomKind = Exclude<BloomId, 'mixed'>;
-const MIXED: [BloomKind, number][] = [['rose', 0.3], ['daisy', 0.12], ['tulip', 0.1], ['aster', 0.1], ['cherry', 0.1], ['lily', 0.08], ['lotus', 0.07], ['sunflower', 0.08], ['dandelion', 0.05]];
+import * as X from './blooms2';
+import type { MixId } from './settings';
+export type BloomKind = Exclude<BloomId, MixId>;
+type Mix = [BloomKind, number][];
+const MIXES: Record<MixId, Mix> = {
+  mixed: [['rose', 0.3], ['daisy', 0.12], ['tulip', 0.1], ['aster', 0.1], ['cherry', 0.1], ['lily', 0.08], ['lotus', 0.07], ['sunflower', 0.08], ['dandelion', 0.05]],
+  'mix-spring': [['cherry', 0.3], ['tulip', 0.25], ['daisy', 0.25], ['lily', 0.1], ['dandelion', 0.1]],
+  'mix-forest': [['maple', 0.4], ['mushroom', 0.3], ['berry', 0.2], ['poppy', 0.1]],
+  'mix-winter': [['snowflake', 0.55], ['crystal', 0.25], ['berry', 0.2]],
+  'mix-sea': [['coral', 0.3], ['jellyfish', 0.25], ['shell', 0.2], ['starfish', 0.25]],
+  'mix-cosmos': [['star', 0.45], ['planet', 0.25], ['crystal', 0.3]],
+  'mix-sweet': [['heart', 0.4], ['lollipop', 0.35], ['cherry', 0.15], ['berry', 0.1]]
+};
 export function kindFor(style: BloomId, kr: number): BloomKind {
-  if (style !== 'mixed') return style;
-  let a = 0; for (const [k, w] of MIXED) { a += w; if (kr < a) return k; }
-  return 'rose';
+  const mix = Object.prototype.hasOwnProperty.call(MIXES, style) ? MIXES[style as MixId] : null;
+  if (!mix) return style as BloomKind;
+  let a = 0; for (const [k, w] of mix) { a += w; if (kr < a) return k; }
+  return mix[0][0];
 }
 const stroke = (B: Backend, P: Pt[], a: number, b: number, col: string, w: number) => { if (b > a) B.stroke(rangePts(P, a, b), col, w); };
 
@@ -131,6 +143,7 @@ export function drawBloom(B: Backend, C: Palette, kind: BloomKind, e: BloomEl, c
     case 'lotus': return lotus(B, C, e, cx, cy, R, rot, a);
     case 'sunflower': return sunflower(B, C, e, cx, cy, R, rot, a);
     case 'dandelion': return dandelion(B, C, e, cx, cy, R, rot, a);
-    default: return rose(B, C, e, cx, cy, R, rot, a, tl);
+    case 'rose': return rose(B, C, e, cx, cy, R, rot, a, tl);
+    default: return X[kind as keyof typeof X](B, C, e, cx, cy, R, rot, a);
   }
 }

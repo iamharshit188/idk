@@ -31,14 +31,15 @@ export class GardenApp {
   constructor(private canvas: HTMLCanvasElement, public fonts: FontStore, public s: Settings, private hooks: AppHooks = {}) {
     this.g = canvas.getContext('2d', { alpha: true })!; this.B = new CanvasBackend(this.g, fonts); this.scene = new Scene(fonts, s);
     this.reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.sound.on = s.sound;
+    this.applySound(s);
   }
+  private applySound(s: Settings) { this.sound.configure({ sound: s.sound, volume: s.volume, instrument: s.instrument, scale: s.scale, ambience: s.ambience, sfx: s.sfx }); }
   now() { return performance.now(); }
   text() { return this.scene.text(); }
   /** replace settings; regenerates plants when the seed/density/font changes (they are baked at birth) */
   update(next: Settings) {
     const prev = this.s, regrow = prev.seed !== next.seed || prev.density !== next.density || prev.font !== next.font;
-    this.s = next; this.scene.s = next; this.sound.on = next.sound;
+    this.s = next; this.scene.s = next; this.applySound(next);
     if (next.font !== prev.font) void loadFont(this.fonts, next.font).then(() => this.regrow(true));
     else if (regrow) this.regrow(true);
   }
@@ -55,7 +56,7 @@ export class GardenApp {
     this.scene.setSize(this.W, this.H);
   }
   start() { if (this.running) return; this.running = true; this.last = this.now(); const loop = (t: number) => { if (!this.running) return; this.frame(t); this.raf = requestAnimationFrame(loop); }; this.raf = requestAnimationFrame(loop); }
-  stop() { this.running = false; cancelAnimationFrame(this.raf); this.clearTimers(); this.live?.close(); }
+  stop() { this.running = false; cancelAnimationFrame(this.raf); this.clearTimers(); this.live?.close(); this.sound.dispose(); }
   private clearTimers() { this.replayTimers.forEach(clearTimeout); this.replayTimers = []; if (this.zenTimer) clearTimeout(this.zenTimer); this.zenTimer = null; }
 
   // ---- input ----
@@ -66,16 +67,16 @@ export class GardenApp {
     this.keyAt = now; if (!silent) this.record({ t: now, k: 'a', ch }); this.sound.note(ch);
     if (!remote && this.shareTyping) this.live?.send('t', { k: 'a', ch }); this.hooks.change?.();
   }
-  backspace(remote = false, silent = false) { const now = this.now(); if (!this.scene.active().length) return; this.scene.wither(now); this.keyAt = now; if (!silent) this.record({ t: now, k: 'b' }); this.sound.soft(); if (!remote && this.shareTyping) this.live?.send('t', { k: 'b' }); this.hooks.change?.(); }
-  clear(remote = false, silent = false) { const had = this.text(); if (had && !remote && !silent) this.undoText = had; this.scene.clear(); this.planted = []; this.fauna.clear(); if (!silent) this.record({ t: this.now(), k: 'x' }); if (!remote && this.shareTyping) this.live?.send('t', { k: 'x' }); this.hooks.change?.(); }
+  backspace(remote = false, silent = false) { const now = this.now(); if (!this.scene.active().length) return; this.scene.wither(now); this.keyAt = now; if (!silent) this.record({ t: now, k: 'b' }); this.sound.event('wither'); if (!remote && this.shareTyping) this.live?.send('t', { k: 'b' }); this.hooks.change?.(); }
+  clear(remote = false, silent = false) { if (!remote) this.sound.event('clear'); const had = this.text(); if (had && !remote && !silent) this.undoText = had; this.scene.clear(); this.planted = []; this.fauna.clear(); if (!silent) this.record({ t: this.now(), k: 'x' }); if (!remote && this.shareTyping) this.live?.send('t', { k: 'x' }); this.hooks.change?.(); }
   private record(e: RecEv) { if (this.replaying || this.zenOn) return; if (!this.rec.length) this.recT0 = e.t; this.rec.push({ ...e, t: e.t - this.recT0 }); if (this.rec.length > 600) this.rec.shift(); }
   point(x: number, y: number) {
     this.pointer = { x, y }; const n = this.now(); if (n - this.lastSend > 60) { this.lastSend = n; this.live?.send('p', { x: x / this.W, y: y / this.H }); }
   }
   leave() { if (this.pointer) { this.pointer = null; this.live?.send('p', { h: 1 }); } }
-  click(x: number, y: number) { this.fauna.spawn(this.s.critters, x, y, this.W, this.H, this.rend.perch, this.now()); }
+  click(x: number, y: number) { this.sound.event('visitor'); this.fauna.spawn(this.s.critters, x, y, this.W, this.H, this.rend.perch, this.now()); }
   plant(x: number, y: number, seed = (Math.random() * 1e9) | 0, remote = false) {
-    if (this.planted.length >= 40) this.planted.shift(); this.planted.push({ x, y, s: seed, born: this.now() });
+    this.sound.event('plant'); if (this.planted.length >= 40) this.planted.shift(); this.planted.push({ x, y, s: seed, born: this.now() });
     if (!remote) this.live?.send('r', { x: x / this.W, y: y / this.H, s: seed });
   }
   /** apply a relayed live message */

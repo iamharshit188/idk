@@ -13,6 +13,20 @@ export function Chips<T extends string>({ label, value, options, onChange }: { l
     </div>
   );
 }
+export function ChipGroups<T extends string>({ label, value, groups, onChange }: { label: string; value: T; groups: readonly { id: string; label: string; items: Record<string, string> }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="field">
+      <div className="lbl" id={'l-' + label}>{label}</div>
+      <div role="radiogroup" aria-labelledby={'l-' + label}>
+        {groups.map(g => (
+          <div key={g.id} className="cgroup"><div className="sub">{g.label}</div>
+            <div className="chips">{Object.keys(g.items).map(k => <button key={k} type="button" role="radio" aria-checked={value === k} className={'chip' + (value === k ? ' on' : '')} onClick={() => onChange(k as T)} data-testid={`${label.toLowerCase()}-${k}`}>{g.items[k]}</button>)}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 export function Slider({ label, value, min, max, step, onChange, fmt }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; fmt?: (v: number) => string }) {
   return (
     <label className="field slider">

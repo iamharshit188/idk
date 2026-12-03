@@ -12,13 +12,18 @@ export interface RenderOpts {
   letters: Letter[]; S: number; C: Palette; font: FontId; bloom: BloomId; stem: StemId; leaf: LeafId; typeStyle: TypeId;
   boil: boolean; recoil: number; speed: number; wither: number; face: boolean; wind: number; weight: number;
   textAll?: boolean; warp?: (x: number, y: number, l: Letter) => Pt; rotw?: (e: El) => number; perchOn?: boolean; noKick?: boolean;
-  near?: (x: number, y: number) => Pt | null;
+  near?: (x: number, y: number) => Pt | null; bloomSize?: number; leafSize?: number;
 }
+export const mixHex = (a: string, b: string, t: number) => { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), ch = (sh: number) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t); return '#' + [16, 8, 0].map(sh => ch(sh).toString(16).padStart(2, '0')).join(''); };
 export function drawBackground(B: Backend, kind: BgId, C: Palette, W: number, H: number, now: number, transparent: boolean) {
   if (transparent) return;
   const dark = lum(C.bg) < 0.45;
   B.rect(0, 0, W, H, C.bg);
   if (kind === 'gradient') B.gradient(W, H, C.bg2 || C.bg, C.bg);
+  else if (kind === 'sunrise') B.vgradient(W, H, C.bg, mixHex(C.bg, C.flower, dark ? 0.38 : 0.3));
+  else if (kind === 'waves') { B.alpha(dark ? 0.16 : 0.2); for (let k = 0; k < 9; k++) { const y0 = H * (0.38 + k * 0.075), pts: Pt[] = []; for (let x = -10; x <= W + 10; x += Math.max(8, W / 60)) pts.push([x, y0 + Math.sin(x / (W * 0.09) + now / 2200 + k * 0.8) * H * 0.012 * (1 + k * 0.25)]); B.stroke(pts, k % 2 ? C.stem : C.text, Math.max(1, H * 0.003)); } B.alpha(1); }
+  else if (kind === 'bokeh') { for (let i = 0; i < 16; i++) { const r = (0.04 + hash1(i * 7.7) * 0.1) * Math.min(W, H), x = (hash1(i * 3.1) * 1.2 - 0.1) * W + Math.sin(now / 5000 + i) * 14, y = (hash1(i * 5.9 + 2) * 1.2 - 0.1) * H + Math.cos(now / 6000 + i * 2) * 12; B.alpha(0.06 + hash1(i * 1.9) * 0.07); B.circle(x, y, r, i % 3 ? C.flower : C.stem); } B.alpha(1); }
+  else if (kind === 'paper') { const g = Math.max(26, Math.round(H / 20)); B.alpha(0.13); for (let y = g * 2; y < H; y += g) B.line([0, y], [W, y], C.text, 1); B.alpha(0.3); B.line([W * 0.08, 0], [W * 0.08, H], C.flower, 1.5); B.alpha(1); }
   else if (kind === 'grid') { const g = Math.max(24, Math.round(Math.min(W, H) / 22)); B.alpha(0.1); for (let x = g / 2; x < W; x += g) B.line([x, 0], [x, H], C.text, 1); for (let y = g / 2; y < H; y += g) B.line([0, y], [W, y], C.text, 1); B.alpha(1); }
   else if (kind === 'dots') { const g = Math.max(22, Math.round(Math.min(W, H) / 26)); B.alpha(0.18); for (let x = g / 2; x < W; x += g) for (let y = g / 2; y < H; y += g) B.circle(x, y, 1.6, C.text); B.alpha(1); }
   else if (kind === 'grain') B.grain(W, H, dark ? 0.1 : 0.16, dark);
@@ -61,6 +66,15 @@ export class Renderer {
     const C = st.C, ca = Math.cos(a), sa = Math.sin(a), px = -sa, py = ca;
     const ax = (u: number): Pt => { const b = Math.sin(Math.PI * u) * bend * 0.15 * L; return [bx + ca * u * L + px * b, by + sa * u * L + py * b]; };
     const N = 12, prof = (u: number) => (st.leaf === 'round' ? L * 0.27 * Math.sin(Math.PI * Math.pow(u, 0.68)) : st.leaf === 'heart' ? L * 0.34 * Math.sin(Math.PI * Math.pow(u, 0.45)) * (1 - u * 0.55) : L * 0.18 * Math.sin(Math.PI * Math.pow(u, 0.8)));
+    if (st.leaf === 'kelp') {
+      const c: Pt[] = []; for (let i = 0; i <= 14; i++) { const u = i / 14, q = ax(u), off = Math.sin(u * 8 + bend * 3 + this._now / 900) * L * 0.09 * u; c.push([q[0] + px * off, q[1] + py * off]); }
+      B.fill(ribbon(c, L * 0.09, L * 0.015), C.stem); return;
+    }
+    if (st.leaf === 'pine') {
+      const spine: Pt[] = []; for (let i = 0; i <= 8; i++) spine.push(ax(i / 8)); B.stroke(spine, C.stem, Math.max(0.8, L * 0.03));
+      for (let i = 1; i <= 9; i++) { const u = i / 10, q = ax(u), len = L * 0.3 * (1 - u * 0.6); for (const sd of [-1, 1]) B.line(q, [q[0] + Math.cos(a + sd * 0.9) * len, q[1] + Math.sin(a + sd * 0.9) * len], C.stem, Math.max(0.8, L * 0.028)); }
+      return;
+    }
     if (st.leaf === 'fern') {
       const spine: Pt[] = []; for (let i = 0; i <= 8; i++) spine.push(ax(i / 8));
       B.stroke(spine, C.stem, Math.max(0.8, L * 0.025));
@@ -80,12 +94,12 @@ export class Renderer {
   }
   private drawEl(B: Backend, e: El, l: Letter, age: number, kk: number, st: RenderOpts, f: number, amp: number) {
     const sz = st.S, jt = this.jit(e.id, f, amp), wx = (x: number, y: number) => this.wpt(st, l, l.x + x * sz + jt[0], l.y + y * sz + jt[1]), rw = st.rotw ? st.rotw(e) : 0;
-    if (e.k === 'leaf') { const le = e as LeafEl, sc = spring((age - le.d0) / 1000, 7, 15) * kk; if (sc <= 0) return; const p = wx(le.x, le.y); this.leaf(B, st, p[0], p[1], le.a + jt[2] + rw, le.L * sz * sc, le.bend); }
+    if (e.k === 'leaf') { const le = e as LeafEl, sc = spring((age - le.d0) / 1000, 7, 15) * kk; if (sc <= 0) return; const p = wx(le.x, le.y); this.leaf(B, st, p[0], p[1], le.a + jt[2] + rw, le.L * sz * sc * (st.leafSize || 1), le.bend); }
     else if (e.k === 'bloom') {
       const be = e as BloomEl, a = age - be.d0; if (a < 0 || kk <= 0.001) return;
       const kind = kindFor(st.bloom, be.kr), p = wx(be.x, be.y), tl = st.face && kind === 'rose' ? this.faceTurn(st, be, p[0], p[1]) : null;
-      if ((st.face || st.perchOn) && l.dead == null && a > 700) this.perch.push({ id: be.id, x: p[0], y: p[1], R: be.R * sz * kk, kind });
-      drawBloom(B, st.C, kind, be, p[0], p[1], be.R * sz * kk, be.rot + jt[2] + rw + (tl ? tl[0] * 0.22 : 0), a, tl);
+      if ((st.face || st.perchOn) && l.dead == null && a > 700) this.perch.push({ id: be.id, x: p[0], y: p[1], R: be.R * sz * kk * (st.bloomSize || 1), kind });
+      drawBloom(B, st.C, kind, be, p[0], p[1], be.R * sz * kk * (st.bloomSize || 1), be.rot + jt[2] + rw + (tl ? tl[0] * 0.22 : 0), a, tl);
     }
   }
   private typeGlyph(B: Backend, l: Letter, st: RenderOpts) {

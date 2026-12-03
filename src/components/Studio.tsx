@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { encodeGarden } from '@/engine/codec';
-import { PALETTES } from '@/engine/palettes';
+import { PALETTES, RANDOM_PALETTE } from '@/engine/palettes';
 import { renderGardenSvg } from '@/engine/svg';
 import { DEFAULTS, sanitize, type Settings } from '@/engine/settings';
 import { resolvePalette } from '@/engine/theme';
@@ -12,11 +12,12 @@ import { LiveClient, randomName, type Roster } from '@/lib/live';
 import { loadGallery, loadSettings, loadText, saveGallery, saveSettings, saveText, type GalleryItem } from '@/lib/storage';
 import { Drawer, type Tab } from './Drawer';
 import { PosterView } from './PosterView';
+import * as Ic from './icons';
 
 type Mode = 'garden' | 'poster' | 'zen';
 const SENT = '​', LIVE_DEFAULT = process.env.NEXT_PUBLIC_LIVE !== '0';
 const BAR_PALETTES = [0, 1, 2, 3, 4, 5, 6, 7];
-const ZEN_PALETTES = [0, 2, 5, 9, 12, 16, 20, 24];
+const ZEN_PALETTES = [0, 2, 5, 9, 12, 16, 20, 24, 33, 38, 44, 48];
 const download = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* blocked */ } };
@@ -26,8 +27,8 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const stage = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), ta = useRef<HTMLTextAreaElement>(null), appRef = useRef<GardenApp | null>(null);
   const [s, setS] = useState<Settings>(initial ? initial.settings : DEFAULTS), sRef = useRef(s);
   const [mode, setMode] = useState<Mode>('garden'), modeRef = useRef<Mode>('garden');
-  const [drawer, setDrawer] = useState(false), [tab, setTab] = useState<Tab>('style');
-  const [text, setText] = useState(''), [ready, setReady] = useState(false), [toastMsg, setToast] = useState(''), [canReplay, setCanReplay] = useState(false), [replaying, setReplaying] = useState(false);
+  const [drawer, setDrawer] = useState(false), [tab, setTab] = useState<Tab>('themes');
+  const [text, setText] = useState(''), [ready, setReady] = useState(false), [toastMsg, setToast] = useState(''), [canReplay, setCanReplay] = useState(false), [replaying, setReplaying] = useState(false), [coarse, setCoarse] = useState(false);
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
   const [live, setLiveState] = useState({ on: LIVE_DEFAULT, room: 'garden', name: 'Poppy', shareTyping: false }), [peers, setPeers] = useState<Roster>({}), [connected, setConnected] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null), persist = useRef(!initial), zenIdx = useRef(0);
@@ -47,12 +48,14 @@ export default function Studio({ initial }: { initial?: { text: string; settings
     const app = new GardenApp(canvas, clientFonts, base, { change: () => { setText(app.text()); setCanReplay(app.rec.length > 0); if (persist.current && modeRef.current === 'garden') saveText(app.text()); }, toast });
     appRef.current = app; window.__tg = { app, text: () => app.text(), settings: () => app.s };
     setGallery(loadGallery()); const nm = lsGet('tgn.name') || randomName(); setLiveState(l => ({ ...l, name: nm, room: lsGet('tgn.room') || 'garden', on: lsGet('tgn.live') ? lsGet('tgn.live') === '1' : LIVE_DEFAULT, shareTyping: lsGet('tgn.share') === '1' }));
-    const size = () => { const r = stage.current!.getBoundingClientRect(); app.resize(r.width, r.height, Math.min(2, window.devicePixelRatio || 1)); };
+    const size = () => { const st = stage.current!; app.resize(st.clientWidth, st.clientHeight, Math.min(2, window.devicePixelRatio || 1)); };
     size(); ro = new ResizeObserver(size); ro.observe(stage.current!);
     loadFont(clientFonts, base.font).then(() => { if (cancelled) return; size(); app.setText(initial ? initial.text : loadText(), true); app.start(); setReady(true); });
-    const vv = window.visualViewport; const onVv = () => { if (vv) { document.documentElement.style.setProperty('--vvh', vv.height + 'px'); } };
-    vv?.addEventListener('resize', onVv); onVv();
-    return () => { cancelled = true; ro?.disconnect(); vv?.removeEventListener('resize', onVv); app.stop(); appRef.current = null; };
+    const vv = window.visualViewport, root = document.documentElement; const onVv = () => { if (vv) { root.style.setProperty('--vvh', vv.height + 'px'); root.style.setProperty('--vvt', vv.offsetTop + 'px'); root.classList.toggle('kb', window.innerHeight - vv.height > 140); } };
+    vv?.addEventListener('resize', onVv); vv?.addEventListener('scroll', onVv); onVv();
+    const mq = window.matchMedia('(pointer:coarse)'); setCoarse(mq.matches);
+    const unlock = () => appRef.current?.sound.unlock(); window.addEventListener('pointerdown', unlock, { capture: true, once: true }); window.addEventListener('keydown', unlock, { capture: true, once: true });
+    return () => { cancelled = true; ro?.disconnect(); vv?.removeEventListener('resize', onVv); vv?.removeEventListener('scroll', onVv); root.classList.remove('kb'); window.removeEventListener('pointerdown', unlock, true); window.removeEventListener('keydown', unlock, true); app.stop(); appRef.current = null; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -78,6 +81,9 @@ export default function Studio({ initial }: { initial?: { text: string; settings
 
   // return focus to the typing sink when the panel closes, so keys keep working
   useEffect(() => { if (!drawer && ready) { const a = document.activeElement as HTMLElement | null; if (a && a !== document.body && a.closest?.('[data-notype]')) a.blur(); if (modeRef.current === 'garden') ta.current?.focus({ preventScroll: true }); } }, [drawer, ready]);
+
+  // on touch, opening the panel dismisses the on-screen keyboard so the sheet has room
+  useEffect(() => { if (drawer && coarse) ta.current?.blur(); }, [drawer, coarse]);
 
   // ---- keyboard ----
   useEffect(() => {
@@ -105,7 +111,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const onCompEnd = (e: React.CompositionEvent<HTMLTextAreaElement>) => { const app = appRef.current; if (app && modeRef.current === 'garden') for (const ch of [...e.data]) if (!/[\u0000-\u001f\u007f]/.test(ch)) app.type(ch); resetTa(); };
 
   // ---- pointer ----
-  const xy = (e: React.PointerEvent) => { const r = stage.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const; };
+  const xy = (e: React.PointerEvent) => { const st = stage.current!, r = st.getBoundingClientRect(), k = r.width ? st.clientWidth / r.width : 1; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k] as const; };
   const lastTap = useRef(0);
   const onPointerDown = (e: React.PointerEvent) => {
     if (modeRef.current === 'poster') return; const app = appRef.current; if (!app) return; const [x, y] = xy(e);
@@ -128,22 +134,25 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const doReplay = () => { const app = appRef.current; if (!app || app.replaying) return; setReplaying(true); app.replay(() => setReplaying(false)); };
   const exitZen = () => { appRef.current?.zen(false); setMode('garden'); const app = appRef.current; if (app) app.setText(loadText(), true); };
   const enterZen = () => { const app = appRef.current; if (!app) return; setDrawer(false); setMode('zen'); app.zen(true, i => { zenIdx.current = i; set({ palette: ZEN_PALETTES[i % ZEN_PALETTES.length] }, false); }); };
+  const preview = () => { const a = appRef.current; if (a && sRef.current.sound) { a.sound.unlock(); a.sound.event('preview'); } };
   const reseed = () => set({ seed: Math.floor(Math.random() * 1e6) });
+  const openTab = (t: Tab) => { if (drawer && tab === t) setDrawer(false); else { setTab(t); setDrawer(true); } };
+  const typeNow = () => { setDrawer(false); ta.current?.focus({ preventScroll: true }); };
   const switchMode = (m: Mode) => { if (m === modeRef.current) return; if (modeRef.current === 'zen') exitZen(); if (m === 'zen') { enterZen(); return; } setMode(m); if (m === 'garden') requestAnimationFrame(() => ta.current?.focus({ preventScroll: true })); };
-  const dice = () => set({ palette: PALETTES.length + 1, randomSeed: Math.floor(Math.random() * 1e6) });
+  const dice = () => set({ palette: RANDOM_PALETTE, randomSeed: Math.floor(Math.random() * 1e6) });
 
   return (
-    <div className={'studio mode-' + mode} style={cssVars} data-testid="studio" data-ready={ready ? '1' : '0'}>
+    <div className={'studio mode-' + mode + (drawer && mode !== 'zen' ? ' has-drawer' : '')} style={cssVars} data-testid="studio" data-ready={ready ? '1' : '0'}>
       <div className="stage" ref={stage} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerLeave={() => appRef.current?.leave()} style={{ visibility: mode === 'poster' ? 'hidden' : 'visible' }}>
         <canvas ref={cv} className="garden" data-testid="garden-canvas" aria-label="Garden canvas" role="img" data-text={text} />
         <textarea ref={ta} className="sink" defaultValue={SENT} onInput={onInput} onCompositionEnd={onCompEnd} aria-label="Type here to grow your garden" data-testid="input" autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={resetTa} enterKeyHint="done" />
-        {ready && !text && mode === 'garden' && s.hints && <div className="hint" data-testid="hint" aria-hidden="true"><b>type something</b><span>space cuts the stems · backspace withers · enter clears</span></div>}
+        {ready && !text && mode === 'garden' && s.hints && <div className="hint" data-testid="hint" aria-hidden="true"><b>{coarse ? 'tap and type' : 'type something'}</b><span>{coarse ? 'double-tap plants a rose' : 'space cuts the stems · backspace withers · enter clears'}</span></div>}
       </div>
       {mode === 'poster' && <PosterView s={s} set={set} toast={toast} />}
       <div className="sr" aria-live="polite" data-testid="live-text">{text}</div>
 
       <header className="top">
-        <span className="brand">Type Garden</span>
+        <span className="brand"><Ic.Mark /><span>Type Garden</span></span>
         <nav className="modes" aria-label="Mode">
           {(['garden', 'poster', 'zen'] as Mode[]).map(m => <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)} data-testid={`mode-${m}`}>{m[0].toUpperCase() + m.slice(1)}</button>)}
         </nav>
@@ -155,22 +164,25 @@ export default function Studio({ initial }: { initial?: { text: string; settings
         <footer className="bar" data-notype>
           <div className="swatches" role="radiogroup" aria-label="Palette">
             {BAR_PALETTES.map(i => <button key={i} role="radio" aria-checked={s.palette === i} className={'sw' + (s.palette === i ? ' on' : '')} title={PALETTES[i].n} aria-label={PALETTES[i].n} onClick={() => set({ palette: i })} style={{ background: `linear-gradient(135deg, ${PALETTES[i].bg} 0 50%, ${PALETTES[i].flower} 50%)` }} data-testid={`swatch-${i}`} />)}
-            <button className="sw dice" title="Random palette" aria-label="Random palette" onClick={dice} data-testid="dice">?</button>
+            <button className="sw dice" title="Random palette" aria-label="Random palette" onClick={dice} data-testid="dice"><Ic.Dice /></button>
           </div>
-          <div className="acts">
-            <button onClick={() => { set({ sound: !s.sound }); }} aria-pressed={s.sound} className={s.sound ? 'on' : ''} data-testid="act-sound">Sound</button>
-            <button onClick={doReplay} disabled={!canReplay || replaying} data-testid="act-replay">{replaying ? 'Replaying' : 'Replay'}</button>
-            <button onClick={share} data-testid="act-share">Share</button>
-            <button onClick={savePng} data-testid="act-png">PNG</button>
-            <button onClick={saveSvg} data-testid="act-svg">SVG</button>
-            <button onClick={() => { setTab('style'); setDrawer(d => !d); }} aria-expanded={drawer} className={drawer ? 'on' : ''} data-testid="act-settings">Settings</button>
+          <div className="dock" role="toolbar" aria-label="Tools">
+            <button onClick={() => openTab('themes')} aria-expanded={drawer && tab === 'themes'} className={'ic' + (drawer && tab === 'themes' ? ' on' : '')} aria-label="Themes" title="Themes" data-testid="act-themes"><Ic.Themes /><em>Themes</em></button>
+            <button onClick={() => openTab('style')} aria-expanded={drawer && tab !== 'themes'} className={'ic' + (drawer && tab !== 'themes' ? ' on' : '')} aria-label="Settings" title="Settings" data-testid="act-settings"><Ic.Sliders /><em>Style</em></button>
+            <button onClick={() => { set({ sound: !s.sound }); if (!s.sound) setTimeout(preview, 60); }} aria-pressed={s.sound} className={'ic' + (s.sound ? ' on' : '')} aria-label="Sound" title="Sound" data-testid="act-sound"><Ic.Speaker on={s.sound} /><em>Sound</em></button>
+            <button onClick={doReplay} disabled={!canReplay || replaying} className="ic" aria-label="Replay" title="Replay" data-testid="act-replay"><Ic.Replay /><em>{replaying ? 'Playing' : 'Replay'}</em></button>
+            <button onClick={share} className="ic" aria-label="Share link" title="Share link" data-testid="act-share"><Ic.Share /><em>Share</em></button>
+            <button onClick={savePng} className="ic" aria-label="Save PNG" title="Save PNG" data-testid="act-png"><Ic.Download /><em>PNG</em></button>
+            <button onClick={saveSvg} className="ic wide-only" aria-label="Save SVG" title="Save SVG" data-testid="act-svg"><Ic.Download /><em>SVG</em></button>
+            {coarse && <button onClick={typeNow} className="ic" aria-label="Open keyboard" title="Type" data-testid="act-type"><Ic.Keyboard /><em>Type</em></button>}
           </div>
         </footer>
       )}
       {mode === 'poster' && <button className="gear" onClick={() => { setTab('palette'); setDrawer(d => !d); }} data-testid="act-settings" aria-label="Settings">Style</button>}
+      <div className={'scrim' + (drawer && mode !== 'zen' ? ' on' : '')} onPointerDown={() => setDrawer(false)} aria-hidden="true" data-testid="scrim" />
 
-      <Drawer open={drawer && mode !== 'zen'} tab={tab} setTab={setTab} onClose={() => setDrawer(false)} s={s} set={set} reseed={reseed}
-        links={drawer && tab === 'share' && text.trim() ? (() => { const code = encodeGarden(text, s), o = location.origin; return { page: `${o}/g/${code}`, svg: `${o}/api/garden?code=${code}`, png: `${o}/api/og?code=${code}` }; })() : null} copy={u => void copy(u)}
+      <Drawer open={drawer && mode !== 'zen'} tab={tab} setTab={setTab} onClose={() => setDrawer(false)} s={s} set={set} reseed={reseed} preview={preview} exportPng={() => void savePng()} exportSvg={saveSvg}
+        links={drawer && tab === 'library' && text.trim() ? (() => { const code = encodeGarden(text, s), o = location.origin; return { page: `${o}/g/${code}`, svg: `${o}/api/garden?code=${code}`, png: `${o}/api/og?code=${code}` }; })() : null} copy={u => void copy(u)}
         gallery={gallery} saveCurrent={saveCurrent} openItem={openItem} removeItem={removeItem} copyItem={g => void copy(linkFor(g.text, g.settings))} canSave={!!text.trim()}
         live={{ ...live, connected, peers: Object.entries(peers).map(([id, v]) => ({ id, ...v })) }} setLive={setLive} />
       <div className={'toast' + (toastMsg ? ' show' : '')} role="status" aria-live="polite" data-testid="toast">{toastMsg}</div>
