@@ -16,7 +16,7 @@ export function renderGardenSvg(fonts: FontStore, text: string, s: Settings, o: 
   const B = new SvgBackend(fonts), rend = new Renderer(), C = resolvePalette(s);
   drawBackground(B, s.bg, C, o.width, o.height, 0, s.transparent);
   rend.render(B, 0, scene.opts({ face: false, wind: 0 }));
-  return B.done(o.width, o.height, o.title || text.slice(0, 60) || 'Type Garden');
+  return B.done(o.width, o.height, o.title || text.slice(0, 60) || 'Wildtype');
 }
 /** One frame of a poster loop as SVG. */
 export function renderPosterSvg(fonts: FontStore, s: Settings, t: number): string {

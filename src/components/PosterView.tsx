@@ -22,12 +22,12 @@ export function PosterView({ s, set, toast }: { s: Settings; set: (p: Partial<Se
     raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
   }, []);
   const frameAt = useCallback((c: HTMLCanvasElement, t: number) => { const p = P.current!, g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, p.W, p.H); drawPoster(new CanvasBackend(g, clientFonts), rend.current, p, sRef.current, t); }, []);
-  const png = async () => { const c = cv.current, p = P.current; if (!c || !p) return; busy.current = true; frameAt(c, (performance.now() - t0.current) % p.T); const b = await new Promise<Blob | null>(r => c.toBlob(r, 'image/png')); busy.current = false; if (b) download(b, 'type-garden-poster.png'); };
+  const png = async () => { const c = cv.current, p = P.current; if (!c || !p) return; busy.current = true; frameAt(c, (performance.now() - t0.current) % p.T); const b = await new Promise<Blob | null>(r => c.toBlob(r, 'image/png')); busy.current = false; if (b) download(b, 'wildtype-poster.png'); };
   const frames = async () => {
     const c = cv.current, p = P.current; if (!c || !p || busy.current) return; busy.current = true; const fps = 30, n = Math.round((p.T / 1000) * fps), files: { name: string; data: Uint8Array }[] = [];
     try {
       for (let i = 0; i < n; i++) { frameAt(c, (i * 1000) / fps); const b = await new Promise<Blob | null>(r => c.toBlob(r, 'image/png')); if (!b) throw new Error('encode'); files.push({ name: `frame-${String(i).padStart(4, '0')}.png`, data: new Uint8Array(await b.arrayBuffer()) }); setStatus(`Frames ${i + 1}/${n}`); }
-      download(zip(files), 'type-garden-frames.zip'); toast('PNG frames saved');
+      download(zip(files), 'wildtype-frames.zip'); toast('PNG frames saved');
     } catch { toast('Frame export failed'); } finally { busy.current = false; setStatus(''); }
   };
   const video = async () => {
@@ -38,7 +38,7 @@ export function PosterView({ s, set, toast }: { s: Settings; set: (p: Partial<Se
     rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     t0.current = performance.now(); setStatus('Recording one loop'); rec.start();
     await new Promise(r => setTimeout(r, p.T + 100)); const done = new Promise(r => { rec.onstop = r; }); rec.stop(); await done; setStatus('');
-    download(new Blob(chunks, { type: mime.split(';')[0] }), 'type-garden-poster.' + (mime.startsWith('video/mp4') ? 'mp4' : 'webm')); toast('Video saved');
+    download(new Blob(chunks, { type: mime.split(';')[0] }), 'wildtype-poster.' + (mime.startsWith('video/mp4') ? 'mp4' : 'webm')); toast('Video saved');
   };
   const [w, h] = ASPECTS[s.aspect];
   return (

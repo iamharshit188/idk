@@ -1,4 +1,6 @@
-# Type Garden (Next.js)
+# Wildtype
+
+By [Harshit Tiwari](https://github.com/iamharshit188), built with Claude.
 
 Type, and a garden grows from your letters. Space cuts the stems, backspace withers them.
 

@@ -124,8 +124,8 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const onPointerMove = (e: React.PointerEvent) => { const app = appRef.current; if (!app) return; const [x, y] = xy(e); app.point(x, y); };
 
   // ---- actions ----
-  const savePng = async () => { const app = appRef.current; if (!app) return; const b = await app.png(2); if (b) { download(b, 'type-garden.png'); toast('PNG saved'); } };
-  const saveSvg = () => { const app = appRef.current; if (!app || !app.text().trim()) { toast('Type something first'); return; } const svg = renderGardenSvg(clientFonts, app.text(), sRef.current, { width: Math.round(app.W), height: Math.round(app.H) }); download(new Blob([svg], { type: 'image/svg+xml' }), 'type-garden.svg'); toast('SVG saved'); };
+  const savePng = async () => { const app = appRef.current; if (!app) return; const b = await app.png(2); if (b) { download(b, 'wildtype.png'); toast('PNG saved'); } };
+  const saveSvg = () => { const app = appRef.current; if (!app || !app.text().trim()) { toast('Type something first'); return; } const svg = renderGardenSvg(clientFonts, app.text(), sRef.current, { width: Math.round(app.W), height: Math.round(app.H) }); download(new Blob([svg], { type: 'image/svg+xml' }), 'wildtype.svg'); toast('SVG saved'); };
   const linkFor = (t: string, st: Settings) => `${location.origin}/g/${encodeGarden(t, st)}`;
   const copy = async (url: string) => { try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { window.prompt('Copy this link', url); } };
   const share = () => { const t = appRef.current?.text() || ''; if (!t.trim()) { toast('Type something first'); return; } void copy(linkFor(t, sRef.current)); };
@@ -147,13 +147,13 @@ export default function Studio({ initial }: { initial?: { text: string; settings
       <div className="stage" ref={stage} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerLeave={() => appRef.current?.leave()} style={{ visibility: mode === 'poster' ? 'hidden' : 'visible' }}>
         <canvas ref={cv} className="garden" data-testid="garden-canvas" aria-label="Garden canvas" role="img" data-text={text} />
         <textarea ref={ta} className="sink" defaultValue={SENT} onInput={onInput} onCompositionEnd={onCompEnd} aria-label="Type here to grow your garden" data-testid="input" autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={resetTa} enterKeyHint="done" />
-        {ready && !text && mode === 'garden' && s.hints && <div className="hint" data-testid="hint" aria-hidden="true"><b>{coarse ? 'tap and type' : 'type something'}</b><span>{coarse ? 'double-tap plants a rose' : 'space cuts the stems · backspace withers · enter clears'}</span></div>}
+        {ready && !text && mode === 'garden' && s.hints && <div className="hint" data-testid="hint" aria-hidden="true"><b>{coarse ? 'tap and type' : 'type something'}</b><span>{coarse ? 'double-tap plants a rose' : 'space cuts the stems · backspace withers · enter clears'}</span><em className="made">made by Harshit Tiwari</em></div>}
       </div>
       {mode === 'poster' && <PosterView s={s} set={set} toast={toast} />}
       <div className="sr" aria-live="polite" data-testid="live-text">{text}</div>
 
       <header className="top">
-        <span className="brand"><Ic.Mark /><span>Type Garden</span></span>
+        <span className="brand"><Ic.Mark /><span>Wildtype</span></span>
         <nav className="modes" aria-label="Mode">
           {(['garden', 'poster', 'zen'] as Mode[]).map(m => <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)} data-testid={`mode-${m}`}>{m[0].toUpperCase() + m.slice(1)}</button>)}
         </nav>

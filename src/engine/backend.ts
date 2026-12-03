@@ -85,7 +85,7 @@ export class SvgBackend implements Backend {
     this.defs.push(`<filter id="gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix type="saturate" values="0"/></filter>`);
     this.parts.push(`<rect width="${n2(W)}" height="${n2(H)}" filter="url(#gr)" opacity="${n2(amount)}" style="mix-blend-mode:${dark ? 'screen' : 'multiply'}"/>`);
   }
-  done(W: number, H: number, title = 'Type Garden') {
+  done(W: number, H: number, title = 'Wildtype') {
     const esc = title.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${n2(W)}" height="${n2(H)}" viewBox="0 0 ${n2(W)} ${n2(H)}"><title>${esc}</title><defs>${this.defs.join('')}</defs>${this.parts.join('')}</svg>`;
   }

@@ -6,7 +6,7 @@ import { resolvePalette } from '@/engine/theme';
 import type { GalleryItem } from '@/lib/storage';
 import { Btn, ChipGroups, Chips, Slider, Toggle } from './ui';
 import { ThemePicker } from './ThemePicker';
-import { Close } from './icons';
+import { Close, GitHub, Spark } from './icons';
 
 export type Tab = 'themes' | 'style' | 'palette' | 'motion' | 'sound' | 'library' | 'live';
 const TABS: [Tab, string][] = [['themes', 'Themes'], ['style', 'Style'], ['palette', 'Colour'], ['motion', 'Motion'], ['sound', 'Sound'], ['library', 'Library'], ['live', 'Live']];
@@ -92,7 +92,7 @@ export function Drawer(p: DrawerProps) {
           <div className="row"><Btn onClick={p.exportPng} testid="lib-png" disabled={!p.canSave}>PNG</Btn><Btn onClick={p.exportSvg} testid="lib-svg" disabled={!p.canSave}>SVG</Btn></div>
           <div className="lbl" style={{ marginTop: 14 }}>Share</div>
           {p.links ? <>
-            {([['Page link', 'page', p.links.page], ['SVG image', 'svg', p.links.svg], ['PNG image (1200x630)', 'png', p.links.png], ['HTML embed', 'embed', `<img src="${p.links.svg}" alt="Type Garden" width="600">`]] as const).map(([l, k, v]) => (
+            {([['Page link', 'page', p.links.page], ['SVG image', 'svg', p.links.svg], ['PNG image (1200x630)', 'png', p.links.png], ['HTML embed', 'embed', `<img src="${p.links.svg}" alt="Wildtype" width="600">`]] as const).map(([l, k, v]) => (
               <div className="field" key={k}><div className="lbl">{l}</div><div className="copyrow"><input className="txt" readOnly value={v} onFocus={e => e.currentTarget.select()} aria-label={l} data-testid={`share-${k}`} /><Btn onClick={() => p.copy(v)} testid={`share-copy-${k}`}>Copy</Btn></div></div>
             ))}
             <p className="muted">Images are rendered by the server from the exact text and style, so they never go stale.</p>
@@ -124,6 +124,11 @@ export function Drawer(p: DrawerProps) {
           </tbody></table>
         </>}
       </div>
+      <footer className="about" data-testid="about">
+        <span>Made by <b>Harshit Tiwari</b></span>
+        <a href="https://github.com/iamharshit188" target="_blank" rel="noopener noreferrer" data-testid="about-github"><GitHub />iamharshit188</a>
+        <span className="claude"><Spark />Built with Claude</span>
+      </footer>
     </aside>
   );
 }
