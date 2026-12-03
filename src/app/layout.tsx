@@ -1,8 +1,16 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
+/** explicit override, else the Vercel production/preview host, else localhost */
+function siteUrl() {
+  const e = process.env;
+  if (e.NEXT_PUBLIC_SITE_URL) return e.NEXT_PUBLIC_SITE_URL;
+  const host = e.VERCEL_PROJECT_PRODUCTION_URL || e.VERCEL_URL;
+  return host ? `https://${host}` : 'http://localhost:3000';
+}
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
+  metadataBase: new URL(siteUrl()),
   title: { default: 'Grapotapy', template: '%s · Grapotapy' },
   authors: [{ name: 'Harshit Tiwari', url: 'https://github.com/iamharshit188' }],
   creator: 'Harshit Tiwari and Claude',

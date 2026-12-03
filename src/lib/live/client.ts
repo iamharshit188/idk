@@ -12,7 +12,8 @@ export class LiveClient {
   private local: Record<string, { n: string; c: string }> = {}; private remote: Roster = {};
   private pushRoster() { this.on.roster({ ...this.local, ...this.remote }); }
   private connect() {
-    if (typeof EventSource === 'undefined') return;
+    // the SSE relay keeps state in one process, so serverless hosts (Vercel) build with NEXT_PUBLIC_LIVE=0 and rely on BroadcastChannel only
+    if (process.env.NEXT_PUBLIC_LIVE === '0' || typeof EventSource === 'undefined') return;
     const u = `/api/events?room=${encodeURIComponent(this.room)}&id=${this.id}&n=${encodeURIComponent(this.name)}&c=${encodeURIComponent(this.color)}`;
     const es = new EventSource(u); this.es = es;
     es.onopen = () => { this.connected = true; this.on.status(true); };

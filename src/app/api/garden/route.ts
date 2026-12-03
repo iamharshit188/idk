@@ -2,6 +2,7 @@ import { renderGardenSvg } from '@/engine/garden/svg';
 import { serverFonts } from '@/lib/platform/fonts-server';
 import { dim, gardenFromParams } from '@/lib/app/garden-params';
 export const runtime = 'nodejs';
+export const maxDuration = 30;
 
 /** GET /api/garden?code=v2.xxx | ?t=hello&palette=3&bloom=cherry  ->  finished garden as SVG (w,h in 200..2400). */
 export function GET(req: Request) {

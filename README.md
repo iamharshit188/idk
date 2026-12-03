@@ -10,9 +10,14 @@ An independent, extended re-implementation of [Type Garden](https://type-garden.
 
 The Next.js app is the repo root. `legacy/static-build/` is the earlier single-file static build (own README, no build step).
 
-## Deploy on Netlify
+## Deploy on Vercel
 
-`netlify.toml` is included: connect the repo, no settings needed. Netlify's Next.js runtime serves the app, share pages and the `/api/og` / `/api/garden` renderers. The live relay is switched off there (`NEXT_PUBLIC_LIVE=0`) because serverless functions cannot hold rooms in memory; run `npm start` on a normal Node host to get it. Set `NEXT_PUBLIC_SITE_URL` to your Netlify URL so Open Graph images are absolute.
+Zero-config Next.js. Import the repo in Vercel and deploy; `vercel.json` sets the rest.
+
+- `NEXT_PUBLIC_LIVE=0` (set in `vercel.json`): the live-gardener relay keeps state in one server process, which serverless cannot share between requests. With it off, the Live tab still works across tabs of one browser (BroadcastChannel). Everything else works.
+- `/api/og` and `/api/garden` run on Node with the native `@resvg/resvg-js` binary and the bundled fonts, both included in the function bundle via `next.config.mjs`.
+- Optional `NEXT_PUBLIC_SITE_URL` fixes the canonical URL for share cards; otherwise Vercel's production or preview host is used.
+- Real cross-device live rooms need a shared store (Upstash Redis, Pusher, Ably) behind `src/lib/live/relay.ts`. It works as-is on a long-running host (`npm start`, Docker, Fly, Railway).
 
 ## Run
 
@@ -22,7 +27,7 @@ npm run dev            # http://localhost:3000
 npm run build && npm start
 ```
 
-Node 20+. Set `NEXT_PUBLIC_SITE_URL` in production so Open Graph URLs are absolute, and `NEXT_PUBLIC_LIVE=0` to turn the live relay off by default (already set in `netlify.toml`).
+Node 22. Set `NEXT_PUBLIC_SITE_URL` in production so Open Graph URLs are absolute, and `NEXT_PUBLIC_LIVE=0` to turn the live relay off (already set in `vercel.json`).
 
 ## What it does
 
