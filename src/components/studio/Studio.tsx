@@ -12,9 +12,10 @@ import { LiveClient, randomName, type Roster } from '@/lib/live/client';
 import { loadGallery, loadSettings, loadText, saveGallery, saveSettings, saveText, type GalleryItem } from '@/lib/platform/storage';
 import { Drawer, type Tab } from '@/components/studio/Drawer';
 import { PosterView } from '@/components/studio/PosterView';
+import { KineticView } from '@/components/studio/KineticView';
 import * as Ic from '@/components/ui/icons';
 
-type Mode = 'garden' | 'poster' | 'zen';
+type Mode = 'garden' | 'poster' | 'kinetic' | 'zen';
 const SENT = '​', LIVE_DEFAULT = process.env.NEXT_PUBLIC_LIVE !== '0';
 const BAR_PALETTES = [0, 1, 2, 3, 4, 5, 6, 7, 9, 12, 16, 20];
 const swBg = (p: { bg: string; flower: string; stem: string }): React.CSSProperties => ({ background: `radial-gradient(circle, ${p.flower} 0 36%, ${p.stem} 36% 56%, ${p.bg} 56%)` });
@@ -34,6 +35,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const [live, setLiveState] = useState({ on: LIVE_DEFAULT, room: 'garden', name: 'Poppy', shareTyping: false }), [peers, setPeers] = useState<Roster>({}), [connected, setConnected] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null), persist = useRef(!initial), zenIdx = useRef(0);
   sRef.current = s; modeRef.current = mode;
+  useEffect(() => { appRef.current?.sound.mute(mode === 'kinetic'); }, [mode]);
 
   const toast = useCallback((m: string) => { setToast(m); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 2600); }, []);
   const set = useCallback((p: Partial<Settings>, keep = true) => {
@@ -115,7 +117,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const xy = (e: React.PointerEvent) => { const st = stage.current!, r = st.getBoundingClientRect(), k = r.width ? st.clientWidth / r.width : 1; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k] as const; };
   const lastTap = useRef(0);
   const onPointerDown = (e: React.PointerEvent) => {
-    if (modeRef.current === 'poster') return; const app = appRef.current; if (!app) return; const [x, y] = xy(e);
+    if (modeRef.current === 'poster' || modeRef.current === 'kinetic') return; const app = appRef.current; if (!app) return; const [x, y] = xy(e);
     if (e.pointerType === 'touch') app.point(x, y);
     const now = performance.now(), dbl = now - lastTap.current < 320; lastTap.current = now;
     if (dbl) app.plant(x, y); else app.click(x, y);
@@ -139,23 +141,24 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const reseed = () => set({ seed: Math.floor(Math.random() * 1e6) });
   const openTab = (t: Tab) => { if (drawer && tab === t) setDrawer(false); else { setTab(t); setDrawer(true); } };
   const typeNow = () => { setDrawer(false); ta.current?.focus({ preventScroll: true }); };
-  const switchMode = (m: Mode) => { if (m === modeRef.current) return; if (modeRef.current === 'zen') exitZen(); if (m === 'zen') { enterZen(); return; } setMode(m); if (m === 'garden') requestAnimationFrame(() => ta.current?.focus({ preventScroll: true })); };
+  const switchMode = (m: Mode) => { if (m === modeRef.current) return; if (modeRef.current === 'zen') exitZen(); if (m === 'zen') { enterZen(); return; } if (m === 'kinetic') setDrawer(false); setMode(m); if (m === 'garden') requestAnimationFrame(() => ta.current?.focus({ preventScroll: true })); };
   const dice = () => set({ palette: RANDOM_PALETTE, randomSeed: Math.floor(Math.random() * 1e6) });
 
   return (
     <div className={'studio mode-' + mode + (drawer && mode !== 'zen' ? ' has-drawer' : '')} style={cssVars} data-testid="studio" data-ready={ready ? '1' : '0'}>
-      <div className="stage" ref={stage} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerLeave={() => appRef.current?.leave()} style={{ visibility: mode === 'poster' ? 'hidden' : 'visible' }}>
+      <div className="stage" ref={stage} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerLeave={() => appRef.current?.leave()} style={{ visibility: mode === 'poster' || mode === 'kinetic' ? 'hidden' : 'visible' }}>
         <canvas ref={cv} className="garden" data-testid="garden-canvas" aria-label="Garden canvas" role="img" data-text={text} />
         <textarea ref={ta} className="sink" defaultValue={SENT} onInput={onInput} onCompositionEnd={onCompEnd} aria-label="Type here to grow your garden" data-testid="input" autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={resetTa} enterKeyHint="done" />
         {ready && !text && mode === 'garden' && s.hints && <div className="hint" data-testid="hint" aria-hidden="true"><b>{coarse ? 'tap and type' : 'type something'}</b><span>{coarse ? 'double-tap plants a rose' : 'space cuts the stems · backspace withers · enter clears'}</span><em className="made">Harshit Tiwari × Claude</em></div>}
       </div>
       {mode === 'poster' && <PosterView s={s} set={set} toast={toast} />}
+      {mode === 'kinetic' && <KineticView toast={toast} />}
       <div className="sr" aria-live="polite" data-testid="live-text">{text}</div>
 
       <header className="top">
         <span className="brand"><Ic.Mark /><span>Grapotapy</span></span>
         <nav className="modes" aria-label="Mode">
-          {(['garden', 'poster', 'zen'] as Mode[]).map(m => <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)} data-testid={`mode-${m}`}>{m[0].toUpperCase() + m.slice(1)}</button>)}
+          {(['garden', 'poster', 'kinetic', 'zen'] as Mode[]).map(m => <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)} data-testid={`mode-${m}`}>{m[0].toUpperCase() + m.slice(1)}</button>)}
         </nav>
         {mode !== 'zen' && live.on && <span className="peers-badge" title={connected ? 'Relay connected' : 'Relay offline'} data-testid="peer-count" data-connected={connected ? '1' : '0'}>{Object.keys(peers).length + 1} here</span>}
         {mode === 'zen' && <button className="exit" onClick={exitZen} data-testid="zen-exit">Exit zen</button>}

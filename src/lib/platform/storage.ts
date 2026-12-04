@@ -1,6 +1,8 @@
 import { DEFAULTS, sanitize, type Settings } from '@/engine/config/settings';
 import { MAX_TEXT } from '@/engine/config/codec';
-const K = { settings: 'tgn.settings', text: 'tgn.text', gallery: 'tgn.gallery' };
+import { K_DEFAULTS, type KSettings } from '@/engine/kinetic/config';
+import { cleanK } from '@/engine/kinetic/render';
+const K = { settings: 'tgn.settings', text: 'tgn.text', gallery: 'tgn.gallery', kinetic: 'tgn.kinetic' };
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* quota or blocked */ } };
 export function loadSettings(): Settings { const r = get(K.settings); if (!r) return DEFAULTS; try { return sanitize(JSON.parse(r)); } catch { return DEFAULTS; } }
@@ -17,3 +19,6 @@ export function loadGallery(): GalleryItem[] {
   } catch { return []; }
 }
 export const saveGallery = (g: GalleryItem[]) => set(K.gallery, JSON.stringify(g.slice(0, 40)));
+
+export function loadKinetic(): KSettings { const r = get(K.kinetic); if (!r) return K_DEFAULTS; try { return cleanK(JSON.parse(r)); } catch { return K_DEFAULTS; } }
+export const saveKinetic = (k: KSettings) => set(K.kinetic, JSON.stringify(k));

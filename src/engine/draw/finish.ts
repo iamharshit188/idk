@@ -33,6 +33,7 @@ export class FinishBackend implements Backend {
   rect(x: number, y: number, w: number, h: number, col: string) { this.B.rect(x, y, w, h, col); }
   circle(x: number, y: number, r: number, col: string) { if (r < this.w * 2 || this.kind === 'wash') { this.B.circle(x, y, r, col); return; } this.fill(disc(x, y, r), col); }
   glyph(font: Parameters<Backend['glyph']>[0], ch: string, x: number, y: number, size: number, st: GlyphStyle) { this.B.glyph(font, ch, x, y, size, st); }
+  glyphM(font: Parameters<Backend['glyph']>[0], ch: string, m: readonly number[], st: GlyphStyle) { this.B.glyphM(font, ch, m, st); }
   alpha(a: number) { this.a = a; this.B.alpha(a); }
   gradient(W: number, H: number, i: string, o: string) { this.B.gradient(W, H, i, o); }
   vgradient(W: number, H: number, t: string, b: string) { this.B.vgradient(W, H, t, b); }

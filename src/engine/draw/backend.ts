@@ -9,6 +9,8 @@ export interface Backend {
   rect(x: number, y: number, w: number, h: number, col: string): void;
   circle(x: number, y: number, r: number, col: string): void;
   glyph(font: FontId, ch: string, x: number, y: number, size: number, st: GlyphStyle): void;
+  /** glyph under an affine matrix [a b c d e f] that maps glyph units (1000 per em, y down, origin at the left of the baseline) to the canvas */
+  glyphM(font: FontId, ch: string, m: readonly number[], st: GlyphStyle): void;
   alpha(a: number): void;
   gradient(W: number, H: number, inner: string, outer: string): void;
   vgradient(W: number, H: number, top: string, bottom: string): void;
@@ -33,6 +35,15 @@ export class CanvasBackend implements Backend {
     if (st.alpha != null) g.globalAlpha = prev * st.alpha;
     if (st.fill) { g.fillStyle = st.fill; g.fill(p); }
     if (st.stroke) { g.strokeStyle = st.stroke; g.lineWidth = (st.sw || 1) / k; g.lineJoin = 'round'; g.stroke(p); }
+    g.restore();
+  }
+  glyphM(font: FontId, ch: string, m: readonly number[], st: GlyphStyle) {
+    const gl = this.fonts.glyph(font, ch); if (!gl.d) return;
+    const key = font + ':' + ch; let p = this.paths.get(key); if (!p) { p = new Path2D(gl.d); this.paths.set(key, p); }
+    const g = this.g, prev = g.globalAlpha, sc = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
+    g.save(); g.transform(m[0], m[1], m[2], m[3], m[4], m[5]); if (st.alpha != null) g.globalAlpha = prev * st.alpha;
+    if (st.fill) { g.fillStyle = st.fill; g.fill(p); }
+    if (st.stroke) { g.strokeStyle = st.stroke; g.lineWidth = (st.sw || 1) / sc; g.lineJoin = 'round'; g.stroke(p); }
     g.restore();
   }
   gradient(W: number, H: number, inner: string, outer: string) {
@@ -72,6 +83,14 @@ export class SvgBackend implements Backend {
     const k = size / 1000, tx = x - (gl.adv * size) / 2 + (st.dx || 0), ty = y + (st.dy || 0), a = st.alpha != null ? this.op * st.alpha : this.op;
     const at = (a < 1 ? ` opacity="${n2(a)}"` : '') + (st.stroke ? ` stroke="${st.stroke}" stroke-width="${n2((st.sw || 1) / k)}" stroke-linejoin="round"` : '');
     this.parts.push(`<use href="#${id}" transform="translate(${n2(tx)} ${n2(ty)}) scale(${n2(k * 1e4) / 1e4})" fill="${st.fill || 'none'}"${at}/>`);
+  }
+  glyphM(font: FontId, ch: string, m: readonly number[], st: GlyphStyle) {
+    const gl = this.fonts.glyph(font, ch); if (!gl.d) return;
+    const key = font + ':' + ch; let id = this.gid.get(key);
+    if (!id) { id = 'g' + this.seq++; this.gid.set(key, id); this.defs.push(`<path id="${id}" d="${gl.d}"/>`); }
+    const sc = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1, a = st.alpha != null ? this.op * st.alpha : this.op, f = (v: number) => Math.round(v * 1e5) / 1e5;
+    const at = (a < 1 ? ` opacity="${n2(a)}"` : '') + (st.stroke ? ` stroke="${st.stroke}" stroke-width="${n2((st.sw || 1) / sc)}" stroke-linejoin="round"` : '');
+    this.parts.push(`<use href="#${id}" transform="matrix(${f(m[0])} ${f(m[1])} ${f(m[2])} ${f(m[3])} ${n2(m[4])} ${n2(m[5])})" fill="${st.fill || 'none'}"${at}/>`);
   }
   gradient(W: number, H: number, inner: string, outer: string) {
     this.defs.push(`<radialGradient id="vg" cx="50%" cy="50%" r="71%"><stop offset="0" stop-color="${inner}"/><stop offset="1" stop-color="${outer}"/></radialGradient>`);

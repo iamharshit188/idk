@@ -247,6 +247,47 @@ try {
     await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); const r = await settings(p); eq([r.bloom, r.instrument, r.bloomSize], ['snowflake', 'kalimba', 1.4]);
   });
 
+  console.log('kinetic mode');
+  await check('kinetic mode opens with 12 template thumbnails, canvas ready, no garden typing leaks', async () => {
+    await p.keyboard.press('Escape'); await p.click('[data-testid=mode-kinetic]'); await p.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); await p.waitForSelector('[data-testid=k-tpl-slam] img', { timeout: 15000 });
+    eq(await p.locator('.ktpl img').count(), 12); const before = await text(p); await p.click('[data-testid=k-text]'); await p.keyboard.type('zz'); eq(await text(p), before);
+  });
+  await check('kinetic: text, template, shape, colour, typeface, length controls apply and persist', async () => {
+    await p.fill('[data-testid=k-text]', 'feel the beat'); ok((await p.getAttribute('[data-testid=kinetic-canvas]', 'aria-label')).includes('feel the beat'), 'label');
+    await p.click('[data-testid=k-tpl-tunnel]'); eq(await p.getAttribute('[data-testid=k-tpl-tunnel]', 'aria-checked'), 'true'); eq(await p.inputValue('[data-testid=slider-tempo]'), '128');
+    await p.click('[data-testid="shape-16:9"]'); const d = await p.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'); return [c.width, c.height]; }); ok(d[0] > d[1], 'wide ' + d);
+    await p.click('[data-testid=k-pal-auto]'); await p.click('[data-testid=beat-house]'); await p.click('[data-testid=typeface-heavy]'); await p.click('[data-testid=length-4]'); await p.fill('[data-testid=slider-energy]', '1.3');
+    await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); await p.click('[data-testid=mode-kinetic]'); await p.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]');
+    eq(await p.inputValue('[data-testid=k-text]'), 'feel the beat'); eq(await p.getAttribute('[data-testid=k-tpl-tunnel]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid=beat-house]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid="shape-16:9"]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid=length-4]', 'aria-checked'), 'true');
+  });
+  await check('kinetic: every template draws something different on the canvas', async () => {
+    const seen = new Set(); for (const id of ['slam', 'stack', 'marquee', 'tunnel', 'wave', 'glitch', 'type', 'spin', 'echo', 'karaoke', 'drop', 'grid']) { await p.click(`[data-testid=k-tpl-${id}]`); await p.waitForTimeout(350); seen.add(await p.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) | 0; return h; })); }
+    ok(seen.size >= 10, 'distinct frames ' + seen.size);
+  });
+  await check('kinetic: play starts the beat clock, dots move, drums synthesise, tempo change keeps playing', async () => {
+    await p.click('[data-testid=k-tpl-slam]'); await p.evaluate(() => { const pr = AudioContext.prototype, o = pr.createOscillator; window.__ko = { n: 0, o }; pr.createOscillator = function () { window.__ko.n++; return o.call(this); }; });
+    await p.click('[data-testid=k-play]'); eq(await p.textContent('[data-testid=k-play]'), 'Stop beat');
+    const seen = new Set(); for (let i = 0; i < 16; i++) { seen.add(await p.evaluate(() => [...document.querySelectorAll('.kdots span')].findIndex(s => s.dataset.on === '1'))); await p.waitForTimeout(100); }
+    ok(seen.size >= 2, 'dots move ' + [...seen]); ok((await p.evaluate(() => window.__ko.n)) > 4, 'oscillators');
+    await p.fill('[data-testid=slider-tempo]', '150'); eq(await p.textContent('[data-testid=k-play]'), 'Stop beat'); await p.waitForTimeout(300);
+    await p.click('[data-testid=k-play]'); eq(await p.textContent('[data-testid=k-play]'), 'Play with beat'); await p.evaluate(() => { AudioContext.prototype.createOscillator = window.__ko.o; });
+  });
+  await check('kinetic: PNG export has the right size and signature, all aspects', async () => {
+    for (const [a, w, h] of [['9:16', 1080, 1920], ['1:1', 1080, 1080], ['4:5', 1080, 1350], ['16:9', 1920, 1080]]) {
+      await p.click(`[data-testid="shape-${a}"]`); const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('[data-testid=k-png]')]); const b = await readDownload(dl);
+      eq(b.subarray(1, 4).toString(), 'PNG'); eq([b.readUInt32BE(16), b.readUInt32BE(20)], [w, h]); ok(/grapotapy-kinetic-.*\.png$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+    }
+  });
+  await check('kinetic: video export records a playable webm with audio and returns to idle', async () => {
+    await p.click('[data-testid="shape-1:1"]'); await p.click('[data-testid=length-4]'); await p.fill('[data-testid=slider-tempo]', '180'); await p.click('[data-testid=beat-kick]');
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 40000 }), p.click('[data-testid=k-video]')]); const b = await readDownload(dl);
+    ok(b.length > 20000, 'size ' + b.length); eq(b.subarray(0, 4).toString('hex'), '1a45dfa3'); ok(b.includes(Buffer.from('opus')) || b.includes(Buffer.from('A_OPUS')), 'audio track'); ok(/\.webm$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+    await p.waitForFunction(() => document.querySelector('[data-testid=k-status]').textContent === '', null, { timeout: 5000 }); eq(await p.textContent('[data-testid=k-play]'), 'Play with beat');
+  });
+  await check('kinetic: shuffle and back to garden restores typing', async () => {
+    await p.click('[data-testid=k-shuffle]'); await p.click('[data-testid=mode-garden]'); await p.waitForTimeout(300); const before = await text(p); await p.keyboard.type('qx'); await waitText(p, before + 'qx');
+  });
+
   console.log('responsive, a11y, motion');
   await check('phone viewport: no horizontal scroll, controls inside the screen, typing works', async () => {
     const m = await browser.newContext({ viewport: { width: 360, height: 700 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }); const q = await open(m, '/');

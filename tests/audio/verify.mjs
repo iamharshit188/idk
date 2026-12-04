@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'grapo-audio-'));
 const entry = path.join(out, 'entry.ts');
-fs.writeFileSync(entry, `import { Sound } from '${root}/src/lib/audio/sound';\n(window as any).__Sound = Sound;`);
+fs.writeFileSync(entry, `import { Sound } from '${root}/src/lib/audio/sound';\nimport { Beat } from '${root}/src/lib/audio/beat';\n(window as any).__Sound = Sound; (window as any).__Beat = Beat;`);
 await build({ root, logLevel: 'error', resolve: { alias: { '@': path.join(root, 'src') } }, build: { outDir: out, emptyOutDir: false, minify: false, lib: { entry, name: 'G', formats: ['iife'], fileName: () => 'bundle.js' } } });
 const code = fs.readFileSync(path.join(out, 'bundle.js'), 'utf8');
 
@@ -23,6 +23,7 @@ const res = await page.evaluate(async ({ INST, SCORES }) => {
   const out = {};
   for (const inst of INST) { const ctx = new OfflineAudioContext(2, SR * 4, SR), s = new window.__Sound(() => ctx); s.configure(cfg({ instrument: inst })); [261.6, 329.6, 392, 523.3].forEach((f, i) => s.voice(f, inst, i * 0.3)); out['inst:' + inst] = stats(await ctx.startRendering()); }
   for (const sc of SCORES) { const ctx = new OfflineAudioContext(2, SR * 40, SR), s = new window.__Sound(() => ctx); s.configure(cfg({ score: sc })); s.schedulePlan(sc, 0, 8, 0.3); out['score:' + sc] = stats(await ctx.startRendering()); }
+  for (const pat of ['kick', 'lofi', 'house', 'trap', 'broken']) { const ctx = new OfflineAudioContext(2, SR * 8, SR), b = new window.__Beat(() => ctx); b.renderBars(pat, 120, 4, 0.7); out['beat:' + pat] = stats(await ctx.startRendering()); }
   { const ctx = new OfflineAudioContext(2, SR * 8, SR), s = new window.__Sound(() => ctx); s.configure(cfg({ score: 'drift', volume: 1 })); s.schedulePlan('drift', 0, 1, 0.1); for (const [i, ch] of [...'thequickbrownfox'].entries()) s.voice(300 + i * 40, 'keys', 0.5 + i * 0.12); for (const k of ['wither', 'clear', 'plant', 'visitor']) s.event(k); out['loud'] = stats(await ctx.startRendering()); }
   return out;
 }, { INST, SCORES });
@@ -31,6 +32,7 @@ await browser.close(); fs.rmSync(out, { recursive: true, force: true });
 let fail = 0; const f = (n) => n.toFixed(3);
 for (const [k, r] of Object.entries(res)) {
   const probs = []; if (r.bad) probs.push('NaN samples ' + r.bad); if (r.peak < 0.01) probs.push('silent'); if (r.peak > 0.98) probs.push('clipping ' + f(r.peak));
+  if (k.startsWith('beat:')) { if (r.rms < 0.02) probs.push('too quiet rms ' + f(r.rms)); if (r.rms > 0.3) probs.push('too loud rms ' + f(r.rms)); }
   if (k.startsWith('score:')) { if (r.rms < 0.004) probs.push('too quiet rms ' + f(r.rms)); if (r.rms > 0.12) probs.push('too loud rms ' + f(r.rms)); const w = r.windows.filter(x => x > 0); if (Math.max(...w) / Math.max(1e-6, Math.min(...w)) < 1.12) probs.push('no dynamics'); }
   console.log((probs.length ? 'FAIL ' : 'ok   ') + k.padEnd(14) + ' peak ' + f(r.peak) + ' rms ' + f(r.rms) + (probs.length ? '  ' + probs.join(', ') : '')); if (probs.length) fail++;
 }

@@ -16,10 +16,14 @@ export class Sound {
   on = false; volume = 0.6; instrument: InstrumentId = 'keys'; scale: ScaleId = 'penta'; ambience: AmbienceId = 'off'; sfx = true; score: ScoreId = 'off';
   private ctx: Ctx | null = null; private master!: GainNode; private send!: GainNode; private ambBus!: GainNode; private scoreBus!: GainNode; private echo!: GainNode; private noise: AudioBuffer | null = null;
   private amb: Running | null = null; private sc: ScoreRun | null = null; private last = 0; private seed = 1 + Math.floor(Math.random() * 9999);
+  private muted = false;
   constructor(private factory?: () => Ctx) {}
+  private get active() { return this.on && !this.muted; }
+  /** silence everything (used while another mode, like Kinetic, owns the speakers); settings are kept */
+  mute(m: boolean) { if (m === this.muted) return; this.muted = m; if (this.ctx) { this.master.gain.setTargetAtTime(this.active ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); this.syncAmbience(); this.syncScore(); } }
   configure(c: SoundCfg) {
     const was = this.on; this.on = c.sound; this.volume = c.volume; this.instrument = c.instrument; this.scale = c.scale; this.ambience = c.ambience; this.sfx = c.sfx; this.score = c.score;
-    if (this.ctx) { this.master.gain.setTargetAtTime(this.on ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); this.syncAmbience(); this.syncScore(); }
+    if (this.ctx) { this.master.gain.setTargetAtTime(this.active ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); this.syncAmbience(); this.syncScore(); }
     else if (this.on && !was) this.ensure();
   }
   private ensure(): Ctx | null {
@@ -31,7 +35,7 @@ export class Sound {
         const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!AC) return null;
         c = new AC();
       }
-      this.master = c.createGain(); this.master.gain.value = this.on ? 0.85 * this.volume : 0;
+      this.master = c.createGain(); this.master.gain.value = this.active ? 0.85 * this.volume : 0;
       const tone = c.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 8200; tone.Q.value = 0.4;
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -22; comp.knee.value = 18; comp.ratio.value = 6; comp.attack.value = 0.012; comp.release.value = 0.35;
       this.master.connect(tone).connect(comp).connect(c.destination);
@@ -61,7 +65,7 @@ export class Sound {
     return ir;
   }
   /** call from a user gesture so saved sound settings can start (browsers block audio before one) */
-  unlock() { if (this.on) { this.ensure(); this.syncAmbience(); this.syncScore(); } }
+  unlock() { if (this.active) { this.ensure(); this.syncAmbience(); this.syncScore(); } }
   private out(c: Ctx, g: AudioNode, wet = 1, bus: AudioNode = this.master) { g.connect(bus); if (wet) { const s = c.createGain(); s.gain.value = wet; g.connect(s).connect(this.send); } }
   private env(c: Ctx, t: number, a: number, peak: number, d: number) { const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); return g; }
   private osc(c: Ctx, type: OscillatorType, f: number, t: number, dur: number) { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.start(t); o.stop(t + dur); return o; }
@@ -74,7 +78,7 @@ export class Sound {
 
   /** one note of the chosen instrument; delay is seconds from now */
   voice(f: number, inst: InstrumentId = this.instrument, delay = 0, gain = 1, bus: AudioNode = this.master) {
-    const c = this.ensure(); if (!c || !this.on) return; this.voiceAt(c, f, inst, c.currentTime + delay, gain, bus);
+    const c = this.ensure(); if (!c || !this.active) return; this.voiceAt(c, f, inst, c.currentTime + delay, gain, bus);
   }
   private voiceAt(c: Ctx, f: number, inst: InstrumentId, t: number, gain: number, bus: AudioNode) {
     switch (inst) {
@@ -107,11 +111,11 @@ export class Sound {
   }
   private bassAt(c: Ctx, f: number, t: number, dur: number, gain: number, bus: AudioNode) { const g = this.env(c, t, 0.08, 0.11 * gain, dur); this.osc(c, 'sine', f, t, dur + 0.2).connect(g); this.out(c, g, 0.3, bus); }
 
-  private activeScore(): ScoreRun | null { return this.on && this.sc ? this.sc : null; }
+  private activeScore(): ScoreRun | null { return this.active && this.sc ? this.sc : null; }
   private barNow(): number { const s = this.sc, c = this.ctx; if (!s || !c) return 0; let b = s.chords.length ? s.chords[0].bar : 0; for (const k of s.chords) if (k.t <= c.currentTime + 0.05) b = k.bar; return b; }
   /** note for a typed character; fast typing is gently thinned so it stays musical */
   note(ch: string) {
-    if (!this.on) return; const now = performance.now(); if (now - this.last < 28) return; this.last = now;
+    if (!this.active) return; const now = performance.now(); if (now - this.last < 28) return; this.last = now;
     if (ch === ' ') { if (this.sfx) this.chime(); return; }
     const sc = this.activeScore();
     if (sc) this.voice(typedFreq(sc.id, this.barNow(), ch) * OCTAVE_MUL[this.instrument] / 2);
@@ -130,7 +134,7 @@ export class Sound {
   }
   /** event sounds: soft, short, never louder than the music */
   event(kind: 'wither' | 'clear' | 'plant' | 'visitor' | 'preview') {
-    if (!this.on) return; const c = this.ensure(); if (!c) return;
+    if (!this.active) return; const c = this.ensure(); if (!c) return;
     if (kind === 'preview') { const m = OCTAVE_MUL[this.instrument]; [0, 2, 4].forEach((d, i) => this.voice(freqFor(this.scale, d + 3) * m, this.instrument, i * 0.16)); return; }
     if (!this.sfx) return; const t = c.currentTime;
     if (kind === 'wither') { const g = this.env(c, t, 0.01, 0.1, 0.4), o = this.osc(c, 'sine', 392, t, 0.5); o.frequency.exponentialRampToValueAtTime(196, t + 0.35); o.connect(this.lp(c, 900)).connect(g); this.out(c, g, 0.7); }
@@ -156,7 +160,7 @@ export class Sound {
     return t;
   }
   private syncScore() {
-    const want: ScoreKey | null = this.on && isScore(this.score) ? this.score : null;
+    const want: ScoreKey | null = this.active && isScore(this.score) ? this.score : null;
     if (this.sc && this.sc.id === want) return;
     if (this.sc) { this.sc.stop(); this.sc = null; }
     if (!want || !this.ctx || (!this.factory && (this.ctx as AudioContext).state !== 'running')) return;
@@ -168,7 +172,7 @@ export class Sound {
 
   // ---- ambience ----
   private syncAmbience() {
-    const want = this.on ? this.ambience : 'off';
+    const want = this.active ? this.ambience : 'off';
     if (this.amb && this.amb.id === want) return;
     if (this.amb) { this.amb.stop(); this.amb = null; }
     if (want === 'off' || !this.ctx || (!this.factory && (this.ctx as AudioContext).state !== 'running')) return;

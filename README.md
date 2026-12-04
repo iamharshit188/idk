@@ -39,7 +39,8 @@ Node 22. Set `NEXT_PUBLIC_SITE_URL` in production so Open Graph URLs are absolut
 | Styles | 33 blooms in 6 groups plus 7 mixes, bloom and leaf size, 4 stems, 6 leaves, 12 fonts (Playfair, Cormorant, Fraunces, DM Serif, Cinzel, Pacifico, Caveat, Typewriter, DM Mono, Inter, Syne, Anton), 7 lettering styles, 17 backgrounds (hills, moonlit, wash, mist, halftone, linen, blueprint and more), 5 finishes (flat, ink line, watercolour, paper cut, line art), 71 muted palettes + custom + random |
 | Sound | Synthesised, no audio files: 9 instruments (felt piano, soft mallet, harp, glass bells, music box, kalimba, glass harmonica, warm pad, water drops), 8 generative scores in the calm, sparse spirit of Minecraft-era ambient piano, all original: Overworld (slow rolled chords, long melody notes), Meadow (soft arpeggios), Cavern (low notes, distant bell), Aurora (airy runs through a tape echo), plus Drift, Dusk, Hush, Tide; piano over a slow pad in a hall reverb, typed letters snap to the current chord so typing always sounds in tune, 6 scales, 6 ambience beds, soft event sounds, volume |
 | Life | Wind, hand-drawn boil, lean toward the pointer, 9 weather types, butterflies / bees / ladybugs / fish that perch on blooms, double-click or double-tap plants a rose |
-| Modes | Garden, Poster (10 motion presets, 4 aspect ratios, MP4/WebM and PNG-frame ZIP), Zen (types its own quotes) |
+| Modes | Garden, Poster (10 motion presets, 4 aspect ratios, MP4/WebM and PNG-frame ZIP), Kinetic, Zen (types its own quotes) |
+| Kinetic | 12 beat-synced typographic templates (Slam, Stack, Marquee, Tunnel, Wave, Glitch, Terminal, Spin, Echo, Karaoke, Drop, Grid), 4 aspect ratios (9:16, 1:1, 4:5, 16:9), 5 synthesised drum patterns (kick, lofi, house, trap, broken), tempo + tap, 4/8/16 bar loops, PNG and WebM export (with the beat as audio) |
 | Sharing | `/g/<code>` regrows the exact garden with an OG image; `/api/garden` (SVG) and `/api/og` (PNG) render server-side; Share tab gives link, SVG, PNG and HTML embed |
 | Library | Gallery (this browser), replay of your typing, Ctrl+Z after clear, autosave |
 | Live | Server-sent-events relay: cursors, planted roses, optional shared typing, rooms |
@@ -67,7 +68,7 @@ All inputs are validated and clamped; unknown values fall back to defaults.
 src/
   app/                routes only: / , /g/[code], /api/* , manifest, icons, global CSS
   components/
-    studio/           Studio (page shell), Drawer (settings sheet), ThemePicker, PosterView
+    studio/           Studio (page shell), Drawer (settings sheet), ThemePicker, PosterView, KineticView
     ui/               controls (chips, sliders, toggles), icons
   engine/             DOM-free, runs in browser and server
     core/             rng, geometry, shared types, font outlines, text layout
@@ -92,9 +93,9 @@ One renderer draws everything: the same code paints the canvas, the SVG exports 
 
 ```
 npm run typecheck
-npm test               # 174 unit tests: determinism, codec/sanitize hostile input, every style x font x finish x background, theme catalog, score planner, layout, relay, zip
+npm test               # 185 unit tests: determinism, codec/sanitize hostile input, every style x font x finish x background, theme catalog, score planner, layout, relay, zip
 npm run audio          # offline render of every instrument and score: fails on NaN, clipping, silence
-npm run build && npm run e2e   # 57 browser checks on a production server (Playwright)
+npm run build && npm run e2e   # 64 browser checks on a production server (Playwright)
 ```
 
 CI: copy `docs/ci.github-actions.yml` to `.github/workflows/` (needs a token with `workflow` scope to push).
