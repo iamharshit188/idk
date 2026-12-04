@@ -25,7 +25,7 @@ const slam: KTemplate = { id: 'slam', label: 'Slam', desc: 'One word per beat, h
 const stack: KTemplate = { id: 'stack', label: 'Stack', desc: 'Words pile up line by line, flush left', group: 'Punch', font: 'heavy', palette: 'Poppy field', bpm: 112, pattern: 'broken', caps: true, draw(f) {
   const { B, W, H, step, frac, pal } = f, rows = Math.max(3, Math.min(6, f.words.length)), cyc = rows + 1, ph = step % cyc, base = Math.floor(step / cyc) * rows;
   bgFill(f, pal.bg); const list = Array.from({ length: rows }, (_, i) => pick(f, base + i)), maxEm = Math.max(...list.map(x => wordEm(f, x))), rh = (H * 0.84) / rows, size = Math.min(rh * 1.12, (W * 0.88) / maxEm);
-  if (ph === 0) { B.alpha(0.5 * env(frac, 5)); B.rect(0, 0, W, H, pal.a); B.alpha(1); }
+  if (ph === 0) { const prev = Array.from({ length: rows }, (_, i) => pick(f, base - rows + i)); for (let i = 0; i < rows; i++) drawWord(f, prev[i], W * 0.06, H * 0.08 + rh * (i + 0.5), size, { align: 'l', fill: pal.fg, alpha: 0.4 * env(frac, 3) }); B.alpha(0.5 * env(frac, 5)); B.rect(0, 0, W, H, pal.a); B.alpha(1); }
   for (let i = 0; i < ph; i++) {
     const y = H * 0.08 + rh * (i + 0.5), cur = i === ph - 1, slide = cur ? (1 - easeOutExpo(frac * 3)) * W * 0.6 : 0;
     if (cur) { B.alpha(0.18); B.rect(0, y - rh / 2, W * easeOutExpo(frac * 4), rh, pal.b); B.alpha(1); }

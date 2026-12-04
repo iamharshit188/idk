@@ -52,3 +52,33 @@ describe('beat patterns', () => {
     expect(stepSeconds(120)).toBeCloseTo(0.125, 9);
   });
 });
+
+describe('kinetic engine under abuse', () => {
+  const TEXTS = ['', ' ', '\n\n\t', 'a', 'I', 'W'.repeat(120), 'word '.repeat(24).trim(), 'emoji 🎉🔥 test', '日本語のテキスト', 'مرحبا بالعالم', 'Z̷a̸l̶g̴o̵ ̷t̷e̸x̷t̸', '<img src=x onerror=alert(1)>', '"quoted" & <tags> \'single\'', '1234567890', '!!!???...', 'a\u0000b\u001fc', 'ÅÉÎÕÜ ñ ß ø'];
+  it('never throws or emits non-finite geometry for any template x text x time x energy x tempo', () => {
+    for (const t of TEMPLATES) for (const text of TEXTS) for (const [tm, bpm, e] of [[0, 60, 0.4], [0.013, 180, 1.6], [5.5, 97, 1], [123.456, 133, 1.3], [1e5 + 0.3, 120, 1]] as const) {
+      const svg = renderKineticSvg(F, S({ template: t.id, text, bpm, energy: e }), tm, 270, 480);
+      expect(svg, `${t.id} ${JSON.stringify(text)} t=${tm}`).not.toMatch(/NaN|Infinity|undefined|null/);
+    }
+  });
+  it('hostile text never reaches the SVG as markup', () => {
+    for (const t of TEMPLATES) { const svg = renderKineticSvg(F, S({ template: t.id, text: '<script>alert(1)</script><img src=x onerror=1>' }), 2.3, 270, 480); expect(svg).not.toMatch(/<script|<img/i); expect(svg).toContain('&lt;script&gt;'); }
+  });
+  it('every pattern, bar length and palette combo yields a valid loop length and frame', () => {
+    for (const p of Object.keys(K_PATTERNS)) for (const bars of [4, 8, 16] as const) { const s = S({ pattern: p, bars, palette: bars * 3 }); expect(loopSeconds(s)).toBeGreaterThan(0); expect(renderKineticSvg(F, s, 1.7, 160, 160)).toMatch(/^<svg/); }
+  });
+  it('frames stay inside a sane size budget so thumbnails and exports stay cheap', () => {
+    for (const t of TEMPLATES) { const svg = renderKineticSvg(F, S({ template: t.id, text: 'one two three four five six seven eight nine ten eleven twelve' }), 3.3, 200, 200); expect(svg.length, t.id).toBeLessThan(900_000); }
+  });
+});
+
+import { drawable, skipped } from '@/engine/kinetic/render';
+describe('glyph coverage', () => {
+  it('drops what the typeface cannot draw and reports it', () => {
+    expect(drawable(F, 'heavy', 'party 🎉🔥 time')).toBe('party  time'); expect(skipped(F, 'heavy', 'party 🎉🔥 time')).toBe(2);
+    expect(skipped(F, 'heavy', '日本語')).toBe(3); expect(drawable(F, 'heavy', 'a‍b')).toBe('ab'); expect(skipped(F, 'heavy', 'plain text')).toBe(0);
+  });
+  it('unsupported-only text falls back to the placeholder instead of a blank frame, in every template', () => {
+    for (const t of TEMPLATES) { const blank = renderKineticSvg(F, S({ template: t.id, text: '日本語 🎉' }), 2.4, 270, 480), ph = renderKineticSvg(F, S({ template: t.id, text: '' }), 2.4, 270, 480); expect(blank.replace(/<title>.*?<\/title>/, ''), t.id).toBe(ph.replace(/<title>.*?<\/title>/, '')); expect(blank, t.id).toContain('<rect'); }
+  });
+});

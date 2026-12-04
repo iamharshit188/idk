@@ -267,8 +267,8 @@ try {
   await check('kinetic: play starts the beat clock, dots move, drums synthesise, tempo change keeps playing', async () => {
     await p.click('[data-testid=k-tpl-slam]'); await p.evaluate(() => { const pr = AudioContext.prototype, o = pr.createOscillator; window.__ko = { n: 0, o }; pr.createOscillator = function () { window.__ko.n++; return o.call(this); }; });
     await p.click('[data-testid=k-play]'); eq(await p.textContent('[data-testid=k-play]'), 'Stop beat');
-    const seen = new Set(); for (let i = 0; i < 16; i++) { seen.add(await p.evaluate(() => [...document.querySelectorAll('.kdots span')].findIndex(s => s.dataset.on === '1'))); await p.waitForTimeout(100); }
-    ok(seen.size >= 2, 'dots move ' + [...seen]); ok((await p.evaluate(() => window.__ko.n)) > 4, 'oscillators');
+    const seen = new Set(); for (let i = 0; i < 12; i++) { seen.add(await p.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let j = 0; j < d.length; j += 61) h = (h * 31 + d[j]) | 0; return h; })); await p.waitForTimeout(110); }
+    ok(seen.size >= 3, 'frames move ' + seen.size); ok((await p.evaluate(() => window.__ko.n)) > 4, 'oscillators');
     await p.fill('[data-testid=slider-tempo]', '150'); eq(await p.textContent('[data-testid=k-play]'), 'Stop beat'); await p.waitForTimeout(300);
     await p.click('[data-testid=k-play]'); eq(await p.textContent('[data-testid=k-play]'), 'Play with beat'); await p.evaluate(() => { AudioContext.prototype.createOscillator = window.__ko.o; });
   });
@@ -286,6 +286,77 @@ try {
   });
   await check('kinetic: shuffle and back to garden restores typing', async () => {
     await p.click('[data-testid=k-shuffle]'); await p.click('[data-testid=mode-garden]'); await p.waitForTimeout(300); const before = await text(p); await p.keyboard.type('qx'); await waitText(p, before + 'qx');
+  });
+
+  console.log('kinetic stress');
+  const kHash = q => q.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let j = 0; j < d.length; j += 61) h = (h * 31 + d[j]) | 0; return h; });
+  const kOpen = async (c, init) => { if (init) await c.addInitScript(init); const q = await open(c, '/'); await q.click('[data-testid=mode-kinetic]'); await q.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); return q; };
+  await check('kinetic: hostile or corrupt stored settings fall back to safe defaults', async () => {
+    for (const raw of ['{"template":"__proto__","bpm":1e99,"aspect":"x","palette":"no","text":"a\u0000b","bars":3,"__proto__":{"x":1}}', 'not json', '[]', 'null', '{"text":' + JSON.stringify('x'.repeat(5000)) + '}']) {
+      const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2, `localStorage.setItem('tgn.kinetic', ${JSON.stringify(raw)})`);
+      const bpm = +(await q.inputValue('[data-testid=slider-tempo]')); ok(bpm >= 60 && bpm <= 180, 'bpm ' + bpm); ok((await q.inputValue('[data-testid=k-text]')).length <= 120, 'text'); ok(await q.evaluate(() => document.querySelectorAll('.ktpl [aria-checked=true]').length === 1), 'one template selected'); await c2.close();
+    }
+  });
+  await check('kinetic: awkward text (empty, blank, emoji, RTL, CJK, markup, 120 chars) never breaks the canvas', async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2);
+    for (const t of ['', '   ', 'hi 🎉🔥', 'مرحبا بالعالم', '日本語のテキスト', '<img src=x onerror=alert(1)>', 'W'.repeat(120), 'a b c d e f g h i j k l m n o p q r s t u v w x y z']) {
+      await q.fill('[data-testid=k-text]', t); for (const id of ['slam', 'marquee', 'tunnel', 'glitch', 'karaoke', 'grid']) { await q.click(`[data-testid=k-tpl-${id}]`); await q.waitForTimeout(60); }
+      ok((await q.getAttribute('[data-testid=kinetic-canvas]', 'aria-label')).startsWith('Kinetic typography'), 'label');
+    }
+    await q.waitForTimeout(300); ok(await q.evaluate(() => !document.querySelector('img[alt=""][src*="onerror"]') && !document.querySelector('[data-testid=kinetic] img[onerror]')), 'no injected markup'); await c2.close();
+  });
+  await check('kinetic: rapid template, shape and tempo changes while playing keep the beat running', async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2); await q.click('[data-testid=k-play]');
+    const ids = ['slam', 'stack', 'marquee', 'tunnel', 'wave', 'glitch', 'type', 'spin', 'echo', 'karaoke', 'drop', 'grid'];
+    for (let i = 0; i < 48; i++) { await q.click(`[data-testid=k-tpl-${ids[i % 12]}]`); if (i % 7 === 0) await q.click(`[data-testid="shape-${['9:16', '1:1', '4:5', '16:9'][i % 4]}"]`); if (i % 5 === 0) await q.fill('[data-testid=slider-tempo]', String(70 + i)); }
+    eq(await q.textContent('[data-testid=k-play]'), 'Stop beat'); const a = await kHash(q); await q.waitForTimeout(250); ok(a !== await kHash(q), 'still animating'); await q.click('[data-testid=k-play]'); await c2.close();
+  });
+  await check('kinetic: tap tempo sets the tempo from the tap interval', async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2); for (let i = 0; i < 5; i++) { await q.click('[data-testid=k-tap]'); await q.waitForTimeout(500); }
+    const bpm = +(await q.inputValue('[data-testid=slider-tempo]')); ok(bpm >= 105 && bpm <= 135, 'bpm ' + bpm); await c2.close();
+  });
+  await check('kinetic: reduced motion holds a still frame until play is pressed', async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 }, reducedMotion: 'reduce' }), q = await kOpen(c2); await q.waitForTimeout(300); const a = await kHash(q); await q.waitForTimeout(500); eq(await kHash(q), a, 'still');
+    await q.click('[data-testid=k-play]'); await q.waitForTimeout(300); const b = await kHash(q); await q.waitForTimeout(250); ok(b !== await kHash(q), 'animates on play'); await q.click('[data-testid=k-play]'); await c2.close();
+  });
+  await check('kinetic: video cancel discards the take, restores the controls and leaves no stuck state', async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 }, acceptDownloads: true }), q = await kOpen(c2); await q.click('[data-testid=length-16]'); await q.fill('[data-testid=slider-tempo]', '60');
+    let downloads = 0; q.on('download', () => downloads++); await q.click('[data-testid=k-video]'); await q.waitForSelector('[data-testid=k-progress]'); ok(await q.evaluate(() => document.querySelector('.kctl').hasAttribute('inert')), 'controls inert while recording'); await q.waitForTimeout(900);
+    await q.click('[data-testid=k-cancel]'); await q.waitForSelector('[data-testid=k-play]', { timeout: 6000 }); await q.waitForTimeout(400); eq(downloads, 0, 'no download'); ok(!(await q.evaluate(() => document.querySelector('.kctl').hasAttribute('inert'))), 'controls live again'); eq(await q.textContent('[data-testid=k-play]'), 'Play with beat');
+    await q.click('[data-testid=length-4]'); await q.fill('[data-testid=slider-tempo]', '180'); const [dl] = await Promise.all([q.waitForEvent('download', { timeout: 30000 }), q.click('[data-testid=k-video]')]); ok((await readDownload(dl)).length > 10000, 'second take works'); await c2.close();
+  });
+  await check('kinetic: leaving the mode mid-recording aborts cleanly, silences the beat and the app keeps working', async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 }, acceptDownloads: true }), q = await kOpen(c2); await q.click('[data-testid=length-16]'); await q.fill('[data-testid=slider-tempo]', '60');
+    let downloads = 0; q.on('download', () => downloads++); await q.click('[data-testid=k-video]'); await q.waitForSelector('[data-testid=k-progress]'); await q.waitForTimeout(700); await q.click('[data-testid=mode-garden]'); await q.waitForTimeout(1200);
+    eq(downloads, 0); await q.waitForFunction(() => !document.querySelector('[data-testid=kinetic]')); await q.keyboard.type('ok'); await q.waitForFunction(() => window.__tg.text().endsWith('ok'), null, { timeout: 4000 });
+    await q.click('[data-testid=mode-kinetic]'); await q.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); eq(await q.textContent('[data-testid=k-play]'), 'Play with beat'); await c2.close();
+  });
+  await check('kinetic: silent pattern records video without an audio track; double-click starts one take only', async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 }, acceptDownloads: true }), q = await kOpen(c2); await q.click('[data-testid=beat-off]'); await q.click('[data-testid=length-4]'); await q.fill('[data-testid=slider-tempo]', '180'); await q.click('[data-testid="shape-16:9"]');
+    let n = 0; q.on('download', () => n++); const [dl] = await Promise.all([q.waitForEvent('download', { timeout: 30000 }), q.dblclick('[data-testid=k-video]')]); const b = await readDownload(dl);
+    eq(b.subarray(0, 4).toString('hex'), '1a45dfa3'); ok(!b.includes(Buffer.from('A_OPUS')), 'no opus track'); await q.waitForTimeout(1500); eq(n, 1, 'one download'); await c2.close();
+  });
+  await check('kinetic: keyboard reaches template, colour and shape controls and activates them', async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2); await q.focus('[data-testid=k-tpl-wave]'); await q.keyboard.press('Enter'); eq(await q.getAttribute('[data-testid=k-tpl-wave]', 'aria-checked'), 'true');
+    await q.focus('[data-testid=k-tpl-glitch]'); await q.keyboard.press('Space'); eq(await q.getAttribute('[data-testid=k-tpl-glitch]', 'aria-checked'), 'true');
+    await q.focus('[data-testid=k-pal-auto]'); await q.keyboard.press('Enter'); eq(await q.getAttribute('[data-testid=k-pal-auto]', 'aria-checked'), 'true');
+    await q.focus('[data-testid="shape-1:1"]'); await q.keyboard.press('Enter'); eq(await q.getAttribute('[data-testid="shape-1:1"]', 'aria-checked'), 'true');
+    const nm = await q.evaluate(() => [...document.querySelectorAll('.pside button, .pside textarea, .pside input')].filter(e => !(e.getAttribute('aria-label') || e.textContent.trim() || e.title)).map(e => e.outerHTML.slice(0, 60))); eq(nm, [], 'every control has an accessible name'); await c2.close();
+  });
+  await check('kinetic: characters the typeface lacks are reported and skipped, never a blank canvas', async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2); await q.fill('[data-testid=k-text]', 'hello'); eq(await q.locator('[data-testid=k-skipped]').count(), 0);
+    await q.fill('[data-testid=k-text]', '日本語 hi'); await q.waitForSelector('[data-testid=k-skipped]'); ok(/^3 characters/.test(await q.textContent('[data-testid=k-skipped]')), 'count');
+    await q.fill('[data-testid=k-text]', '日本語'); await q.waitForTimeout(400); ok(await q.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const bg = [d[0], d[1], d[2]]; let diff = 0; for (let i = 0; i < d.length; i += 4 * 7) if (Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) > 90) diff++; return diff > 40; }), 'placeholder text is drawn'); await c2.close();
+  });
+  for (const [name, vp] of [['320x568', { width: 320, height: 568 }], ['360x640', { width: 360, height: 640 }], ['390x844', { width: 390, height: 844 }], ['844x390', { width: 844, height: 390 }], ['768x1024', { width: 768, height: 1024 }]]) await check(`kinetic: ${name} has no horizontal scroll, header fits, canvas and play are on screen`, async () => {
+    const c2 = await browser.newContext({ viewport: vp, isMobile: true, hasTouch: true }), q = await kOpen(c2);
+    for (const a of ['9:16', '16:9']) { await q.tap(`[data-testid="shape-${a}"]`); await q.waitForTimeout(150); const m = await q.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(), cv = r('[data-testid=kinetic-canvas]'), pl = r('[data-testid=k-play]'), modes = r('.modes'), badge = document.querySelector('.peers-badge'); return { hx: document.documentElement.scrollWidth > innerWidth, cv: [cv.left >= 0, cv.right <= innerWidth, cv.top >= 0, cv.bottom <= innerHeight, cv.width > 90], pl: [pl.top >= 0, pl.bottom <= innerHeight, pl.left >= 0, pl.right <= innerWidth], top: modes.right <= innerWidth && (!badge || badge.getBoundingClientRect().right <= innerWidth) }; }); ok(!m.hx, 'hx'); ok(m.cv.every(Boolean), 'canvas ' + m.cv); ok(m.pl.every(Boolean), 'play ' + m.pl); ok(m.top, 'header overflow'); }
+    const small = await q.evaluate(() => [...document.querySelectorAll('.pside button')].filter(e => { const b = e.getBoundingClientRect(); return b.height < 30; }).map(e => e.dataset.testid)); eq(small, [], 'touch targets'); await c2.close();
+  });
+  await check('kinetic: viewport resize while playing keeps rendering with no errors', async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1200, height: 800 } }), q = await kOpen(c2); await q.click('[data-testid=k-play]');
+    for (const [w, h] of [[800, 900], [360, 640], [1400, 700], [500, 500]]) { await q.setViewportSize({ width: w, height: h }); await q.waitForTimeout(150); ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no hx at ${w}x${h}`); }
+    const a = await kHash(q); await q.waitForTimeout(250); ok(a !== await kHash(q), 'animating'); await q.click('[data-testid=k-play]'); await c2.close();
   });
 
   console.log('responsive, a11y, motion');

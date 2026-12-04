@@ -160,7 +160,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
         <nav className="modes" aria-label="Mode">
           {(['garden', 'poster', 'kinetic', 'zen'] as Mode[]).map(m => <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)} data-testid={`mode-${m}`}>{m[0].toUpperCase() + m.slice(1)}</button>)}
         </nav>
-        {mode !== 'zen' && live.on && <span className="peers-badge" title={connected ? 'Relay connected' : 'Relay offline'} data-testid="peer-count" data-connected={connected ? '1' : '0'}>{Object.keys(peers).length + 1} here</span>}
+        {mode !== 'zen' && live.on && <span className="peers-badge" title={connected ? 'Relay connected' : 'Relay offline'} data-testid="peer-count" data-connected={connected ? '1' : '0'}>{Object.keys(peers).length + 1}<span className="here"> here</span></span>}
         {mode === 'zen' && <button className="exit" onClick={exitZen} data-testid="zen-exit">Exit zen</button>}
       </header>
 

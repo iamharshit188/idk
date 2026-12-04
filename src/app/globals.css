@@ -199,9 +199,6 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 @media (pointer:coarse){.sw{width:38px;height:38px}.sw.cur{width:44px;height:44px}.modes button{padding:11px 16px}.gtabs button{padding:10px 15px}.tabs button{min-height:40px}}
 
 .kinetic .pstage{position:relative}
-.kdots{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:6px;pointer-events:none}
-.kdots span{width:8px;height:8px;border-radius:2px;background:#fff;opacity:.28;mix-blend-mode:difference;transition:opacity .08s}
-.kdots span[data-on="1"]{opacity:1}
 .ktpl{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .kt{display:flex;flex-direction:column;gap:4px;padding:4px;border-radius:10px;border:1px solid var(--hair);background:none;text-align:center;font-size:11.5px;color:inherit}
 .kt img,.kt .kph{width:100%;aspect-ratio:1;border-radius:7px;object-fit:cover;background:var(--soft);display:block}
@@ -214,6 +211,12 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .kinetic textarea.txt{resize:none;font:inherit}
 @media (pointer:coarse){.ksw{width:38px;height:38px}.ksw.auto{width:auto}}
 
-.studio.mode-kinetic .peers-badge{display:none}
 .kinetic .pside>.kbar{position:sticky;top:-12px;z-index:2;background:var(--bg);padding:12px 0 10px;margin:-12px 0 4px}
-@media (max-width:720px){.kinetic{grid-template-rows:minmax(0,50%) 1fr}.modes button{padding:7px 11px}}
+@media (max-width:720px){.kinetic{grid-template-rows:minmax(0,60%) 1fr}}
+@media (max-width:420px){.peers-badge .here{display:none}.modes button{padding:7px 11px}}
+@media (max-width:350px){.top{gap:6px}.modes button{padding:7px 8px;font-size:12.5px}}
+.kctl[inert]{opacity:.45}
+.kprog{position:relative;flex:1;min-height:44px;border-radius:999px;border:1px solid var(--hair);background:var(--soft);overflow:hidden;display:grid;place-items:center;font-size:14px}
+.kprog i{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--accent) 55%,transparent);transition:width .25s linear}
+.kprog span{position:relative}
+.khint.warn{display:block;opacity:.85;color:var(--accent);margin:6px 0 0}

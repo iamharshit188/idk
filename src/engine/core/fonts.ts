@@ -7,6 +7,8 @@ export class FontStore {
   private cache = new Map<string, Glyph>();
   register(id: FontId, buf: ArrayBuffer) { this.fonts.set(id, opentype.parse(buf)); for (const k of [...this.cache.keys()]) if (k.startsWith(id + ':')) this.cache.delete(k); }
   has(id: string) { return this.fonts.has(id); }
+  /** true when the font can draw ch (whitespace counts); an unregistered font claims everything so nothing is dropped before it loads */
+  covers(id: string, ch: string) { const f = this.fonts.get(id); return !f || /\s/.test(ch) || f.charToGlyph(ch).index !== 0; }
   glyph(id: string, ch: string): Glyph {
     const key = id + ':' + ch, hit = this.cache.get(key); if (hit) return hit;
     const f = this.fonts.get(id); let g: Glyph = { adv: ch === ' ' ? 0.3 : 0.58, d: null };

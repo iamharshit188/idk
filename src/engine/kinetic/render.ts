@@ -16,12 +16,15 @@ export const kPattern = (s: KSettings, tpl: KTemplate): PatternId => (s.pattern 
 export const kSize = (s: KSettings): [number, number] => { const a = ASPECTS[s.aspect]; return [a[0], a[1]]; };
 /** length of one loop in seconds */
 export const loopSeconds = (s: KSettings) => (s.bars * 4 * 60) / s.bpm;
-const words = (text: string, caps: boolean) => { const w = text.split(/\s+/).filter(Boolean).slice(0, 40).map(x => (caps ? x.toUpperCase() : x)); return w.length ? w : [caps ? 'TYPE SOMETHING'.split(' ')[0] : 'type', caps ? 'SOMETHING' : 'something']; };
+/** the text a typeface can actually draw: invisible joiners and glyphs the font lacks (emoji, CJK in a Latin face) are dropped, so no word renders as a blank beat */
+export const drawable = (fonts: FontStore, font: string, text: string) => [...text.replace(/[\u200b-\u200d\u2060\ufe0e\ufe0f]/g, '')].filter(ch => fonts.covers(font, ch)).join('');
+export const skipped = (fonts: FontStore, font: string, text: string) => [...text.replace(/[\u200b-\u200d\u2060\ufe0e\ufe0f\s]/g, '')].filter(ch => !fonts.covers(font, ch)).length;
+const words = (text: string, caps: boolean) => { const w = text.split(/\s+/).filter(Boolean).slice(0, 40).map(x => (caps ? x.toUpperCase() : x)); return w.length ? w : [caps ? 'TYPE' : 'type', caps ? 'SOMETHING' : 'something']; };
 
 /** One frame of a kinetic edit at time t (seconds). Pure: same settings + time -> same picture, on canvas or as SVG. */
 export function renderKinetic(B: Backend, fonts: FontStore, s: KSettings, t: number, W: number, H: number): void {
   const tpl = templateById(s.template), spb = 60 / s.bpm, beat = Math.max(0, t) / spb, step = Math.floor(beat);
-  const f: KF = { B, fonts, font: kFont(s, tpl), W, H, S: Math.min(W, H), t, beat, step, frac: beat - step, bar: Math.floor(step / 4), inBar: step % 4, spb, words: words(s.text, tpl.caps), text: s.text, pal: kPalette(s, tpl), e: s.energy, seed: s.seed };
+  const f: KF = { B, fonts, font: kFont(s, tpl), W, H, S: Math.min(W, H), t, beat, step, frac: beat - step, bar: Math.floor(step / 4), inBar: step % 4, spb, words: words(drawable(fonts, kFont(s, tpl), tpl.caps ? s.text.toUpperCase() : s.text), tpl.caps), text: drawable(fonts, kFont(s, tpl), s.text), pal: kPalette(s, tpl), e: s.energy, seed: s.seed };
   B.alpha(1); tpl.draw(f); B.alpha(1);
 }
 export function renderKineticSvg(fonts: FontStore, s: KSettings, t: number, W?: number, H?: number): string {
