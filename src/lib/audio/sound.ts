@@ -14,7 +14,7 @@ interface ScoreRun extends Running { id: ScoreKey; bar: number; next: number; ch
  */
 export class Sound {
   on = false; volume = 0.6; instrument: InstrumentId = 'keys'; scale: ScaleId = 'penta'; ambience: AmbienceId = 'off'; sfx = true; score: ScoreId = 'off';
-  private ctx: Ctx | null = null; private master!: GainNode; private send!: GainNode; private ambBus!: GainNode; private scoreBus!: GainNode; private noise: AudioBuffer | null = null;
+  private ctx: Ctx | null = null; private master!: GainNode; private send!: GainNode; private ambBus!: GainNode; private scoreBus!: GainNode; private echo!: GainNode; private noise: AudioBuffer | null = null;
   private amb: Running | null = null; private sc: ScoreRun | null = null; private last = 0; private seed = 1 + Math.floor(Math.random() * 9999);
   constructor(private factory?: () => Ctx) {}
   configure(c: SoundCfg) {
@@ -40,6 +40,9 @@ export class Sound {
       this.send.connect(conv).connect(wetHp).connect(wet).connect(this.master);
       this.ambBus = c.createGain(); this.ambBus.gain.value = 0.5; this.ambBus.connect(this.master);
       this.scoreBus = c.createGain(); this.scoreBus.gain.value = 0.55; this.scoreBus.connect(this.master);
+      // slow tape-style echo for the score: delay -> dark filter -> feedback, returned to the mix and the hall
+      this.echo = c.createGain(); this.echo.gain.value = 0; const dl = c.createDelay(2), fb = c.createGain(), elp = this.lp(c, 2300, 0.3); dl.delayTime.value = 0.54; fb.gain.value = 0.38;
+      this.scoreBus.connect(this.echo).connect(dl).connect(elp); elp.connect(fb).connect(dl); elp.connect(this.master); elp.connect(this.send);
       this.ctx = c;
     }
     if (!this.factory && this.ctx instanceof AudioContext && this.ctx.state === 'suspended') void this.ctx.resume().then(() => { this.syncAmbience(); this.syncScore(); }, () => { /* blocked until a gesture */ });
@@ -157,8 +160,8 @@ export class Sound {
     if (this.sc && this.sc.id === want) return;
     if (this.sc) { this.sc.stop(); this.sc = null; }
     if (!want || !this.ctx || (!this.factory && (this.ctx as AudioContext).state !== 'running')) return;
-    const c = this.ctx, run: ScoreRun = { id: want, bar: 0, next: c.currentTime + 0.5, chords: [], stop: () => { clearInterval(timer); const t = c.currentTime; this.scoreBus.gain.cancelScheduledValues(t); this.scoreBus.gain.setTargetAtTime(0.0001, t, 0.5); } };
-    this.sc = run; this.scoreBus.gain.cancelScheduledValues(c.currentTime); this.scoreBus.gain.setValueAtTime(0.0001, c.currentTime); this.scoreBus.gain.setTargetAtTime(0.55, c.currentTime + 0.2, 1.2);
+    const c = this.ctx, run: ScoreRun = { id: want, bar: 0, next: c.currentTime + 0.5, chords: [], stop: () => { clearInterval(timer); const t = c.currentTime; this.scoreBus.gain.cancelScheduledValues(t); this.scoreBus.gain.setTargetAtTime(0.0001, t, 0.5); this.echo.gain.setTargetAtTime(0, t, 0.3); } };
+    this.sc = run; this.echo.gain.setTargetAtTime(SCORE_DEFS[want].echo, c.currentTime, 0.4); this.scoreBus.gain.cancelScheduledValues(c.currentTime); this.scoreBus.gain.setValueAtTime(0.0001, c.currentTime); this.scoreBus.gain.setTargetAtTime(0.55, c.currentTime + 0.2, 1.2);
     const pump = () => { if (this.sc !== run) return; while (run.next < c.currentTime + 2.5) { run.next = this.schedulePlan(run.id, run.bar, 1, run.next); run.bar++; } };
     const timer = setInterval(pump, 400); pump();
   }

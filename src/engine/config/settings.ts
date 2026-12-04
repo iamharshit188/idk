@@ -18,7 +18,7 @@ export const BACKGROUNDS = { flat: 'Flat', gradient: 'Vignette', sunrise: 'Horiz
 export const AMBIENTS = { none: 'None', petals: 'Petals', leaves: 'Leaves', snow: 'Snow', rain: 'Rain', fireflies: 'Fireflies', bubbles: 'Bubbles', embers: 'Embers', confetti: 'Confetti' } as const;
 export const CRITTERS = { butterfly: 'Butterflies', bee: 'Bees', ladybug: 'Ladybugs', fish: 'Fish', mixed: 'Mixed' } as const;
 export const INSTRUMENTS = { keys: 'Felt piano', marimba: 'Soft mallet', harp: 'Harp', bells: 'Glass bells', music: 'Music box', kalimba: 'Kalimba', glass: 'Glass harmonica', pad: 'Warm pad', drops: 'Water drops' } as const;
-export const SCORES = { off: 'Off', drift: 'Drift', dusk: 'Dusk', hush: 'Hush', tide: 'Tide' } as const;
+export const SCORES = { off: 'Off', overworld: 'Overworld', meadow: 'Meadow', cavern: 'Cavern', aurora: 'Aurora', drift: 'Drift', dusk: 'Dusk', hush: 'Hush', tide: 'Tide' } as const;
 export const SCALES = { penta: 'Pentatonic', major: 'Major', minor: 'Minor', dorian: 'Dorian', whole: 'Whole tone', hirajoshi: 'Hirajoshi' } as const;
 export const AMBIENCES = { off: 'Off', breeze: 'Breeze', rain: 'Rain', birds: 'Dawn birds', night: 'Night', sea: 'Ocean', drone: 'Warm drone' } as const;
 export const FONT_IDS = { serif: 'Playfair', cormorant: 'Cormorant', fraunces: 'Fraunces', dmserif: 'DM Serif', cinzel: 'Cinzel', script: 'Pacifico', caveat: 'Caveat', typewriter: 'Typewriter', mono: 'DM Mono', sans: 'Inter', syne: 'Syne', heavy: 'Anton' } as const;
@@ -38,7 +38,7 @@ export interface Settings {
   posterText: string; preset: PresetId; posterSeed: number; aspect: AspectId;
 }
 export const DEFAULTS: Settings = {
-  palette: 0, custom: { bg: '#101418', flower: '#FF5C8A', stem: '#58E6B0', line: '#FFE3EC', text: '#FFFFFF' }, randomSeed: 1,
+  palette: PALETTES.findIndex(q => q.n === 'Velvet'), custom: { bg: '#101418', flower: '#FF5C8A', stem: '#58E6B0', line: '#FFE3EC', text: '#FFFFFF' }, randomSeed: 1,
   bloom: 'mixed', stem: 'vine', leaf: 'lance', font: 'serif', typeStyle: 'solid', bg: 'flat', ambient: 'none', critters: 'butterfly',
   boil: true, recoil: 20, density: 1, speed: 1, wind: 0.2, weight: 1,
   lean: true, hints: true, sound: false, transparent: false, seed: 7,

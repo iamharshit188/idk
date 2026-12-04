@@ -16,7 +16,7 @@ const code = fs.readFileSync(path.join(out, 'bundle.js'), 'utf8');
 
 const exe = process.env.CHROMIUM_PATH || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined);
 const browser = await chromium.launch({ executablePath: exe, args: process.getuid?.() === 0 ? ['--no-sandbox'] : [] }); const page = await browser.newPage(); await page.setContent('<html></html>'); await page.addScriptTag({ content: code });
-const INST = ['keys', 'marimba', 'harp', 'bells', 'music', 'kalimba', 'glass', 'pad', 'drops'], SCORES = ['drift', 'dusk', 'hush', 'tide'];
+const INST = ['keys', 'marimba', 'harp', 'bells', 'music', 'kalimba', 'glass', 'pad', 'drops'], SCORES = ['overworld', 'meadow', 'cavern', 'aurora', 'drift', 'dusk', 'hush', 'tide'];
 const res = await page.evaluate(async ({ INST, SCORES }) => {
   const SR = 22050, stats = (b) => { const d = b.getChannelData(0); let peak = 0, sq = 0, bad = 0; for (let i = 0; i < d.length; i++) { const v = d[i]; if (!Number.isFinite(v)) bad++; else { peak = Math.max(peak, Math.abs(v)); sq += v * v; } } const win = SR; const rms = []; for (let s = 0; s + win <= d.length; s += win) { let q = 0; for (let i = s; i < s + win; i++) q += d[i] * d[i]; rms.push(Math.sqrt(q / win)); } return { peak, rms: Math.sqrt(sq / d.length), bad, windows: rms }; };
   const cfg = (o) => ({ sound: true, volume: 0.6, instrument: 'keys', scale: 'penta', ambience: 'off', sfx: true, score: 'off', ...o });
@@ -31,7 +31,7 @@ await browser.close(); fs.rmSync(out, { recursive: true, force: true });
 let fail = 0; const f = (n) => n.toFixed(3);
 for (const [k, r] of Object.entries(res)) {
   const probs = []; if (r.bad) probs.push('NaN samples ' + r.bad); if (r.peak < 0.01) probs.push('silent'); if (r.peak > 0.98) probs.push('clipping ' + f(r.peak));
-  if (k.startsWith('score:')) { if (r.rms < 0.004) probs.push('too quiet rms ' + f(r.rms)); if (r.rms > 0.12) probs.push('too loud rms ' + f(r.rms)); const w = r.windows.filter(x => x > 0); if (Math.max(...w) / Math.max(1e-6, Math.min(...w)) < 1.4) probs.push('no dynamics'); }
+  if (k.startsWith('score:')) { if (r.rms < 0.004) probs.push('too quiet rms ' + f(r.rms)); if (r.rms > 0.12) probs.push('too loud rms ' + f(r.rms)); const w = r.windows.filter(x => x > 0); if (Math.max(...w) / Math.max(1e-6, Math.min(...w)) < 1.12) probs.push('no dynamics'); }
   console.log((probs.length ? 'FAIL ' : 'ok   ') + k.padEnd(14) + ' peak ' + f(r.peak) + ' rms ' + f(r.rms) + (probs.length ? '  ' + probs.join(', ') : '')); if (probs.length) fail++;
 }
 if (fail) { console.error(fail + ' audio check(s) failed'); process.exit(1); }

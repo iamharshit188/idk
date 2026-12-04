@@ -186,7 +186,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
         </footer>
       )}
       {mode === 'poster' && <button className="gear" onClick={() => { setTab('palette'); setDrawer(d => !d); }} data-testid="act-settings" aria-label="Settings">Style</button>}
-      <div className={'scrim' + (drawer && mode !== 'zen' ? ' on' : '')} onPointerDown={() => setDrawer(false)} aria-hidden="true" data-testid="scrim" />
+      <div className={'scrim' + (drawer && mode !== 'zen' ? ' on' : '')} onClick={() => setDrawer(false)} aria-hidden="true" data-testid="scrim" />
 
       <Drawer open={drawer && mode !== 'zen'} tab={tab} setTab={setTab} onClose={() => setDrawer(false)} s={s} set={set} reseed={reseed} preview={preview} exportPng={() => void savePng()} exportSvg={saveSvg}
         links={drawer && tab === 'library' && text.trim() ? (() => { const code = encodeGarden(text, s), o = location.origin; return { page: `${o}/g/${code}`, svg: `${o}/api/garden?code=${code}`, png: `${o}/api/og?code=${code}` }; })() : null} copy={u => void copy(u)}

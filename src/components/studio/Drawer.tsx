@@ -22,7 +22,7 @@ const sw = (i: number, s: Settings) => { const p = i === CUSTOM_PALETTE ? { ...s
 
 export function Drawer(p: DrawerProps) {
   const { s, set } = p; const [room, setRoom] = useState(p.live.room), [name, setName] = useState(p.live.name);
-  const el = useRef<HTMLElement>(null), drag = useRef<{ y: number; id: number } | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null), el = useRef<HTMLElement>(null), drag = useRef<{ y: number; id: number } | null>(null);
   const rnd = resolvePalette({ ...s, palette: RANDOM_PALETTE });
   // bottom-sheet drag: pull the handle down to dismiss
   const down = (e: React.PointerEvent) => { drag.current = { y: e.clientY, id: e.pointerId }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); el.current?.classList.add('dragging'); };
@@ -33,10 +33,10 @@ export function Drawer(p: DrawerProps) {
     <aside ref={el} className={'drawer' + (p.open ? ' open' : '')} role="dialog" aria-label="Settings" aria-hidden={!p.open} data-testid="drawer" data-notype inert={!p.open}>
       <div className="grab" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} aria-hidden="true"><i /></div>
       <header>
-        <div className="tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={p.tab === k} className={p.tab === k ? 'on' : ''} onClick={() => p.setTab(k)} data-testid={`tab-${k}`}>{l}</button>)}</div>
+        <div className="tabs" role="tablist">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={p.tab === k} className={p.tab === k ? 'on' : ''} onClick={() => { p.setTab(k); bodyRef.current?.scrollTo({ top: 0 }); }} data-testid={`tab-${k}`}>{l}</button>)}</div>
         <button className="x" onClick={p.onClose} aria-label="Close settings" data-testid="drawer-close"><Close /></button>
       </header>
-      <div className="body">
+      <div className="body" ref={bodyRef}>
         {p.tab === 'themes' && <ThemePicker s={s} set={pick} active={p.open && p.tab === 'themes'} />}
         {p.tab === 'style' && <>
           <ChipGroups label="Blooms" value={s.bloom} groups={BLOOM_GROUPS} onChange={v => set({ bloom: v })} />

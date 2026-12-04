@@ -57,7 +57,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .studio.mode-poster .peers-badge{display:none}
 
 .stage{transform-origin:50% 0;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
-.has-drawer .stage{transform:translateX(-15%) scale(.84);transform-origin:50% 45%}
+.has-drawer .stage{transform:translateX(-17%) scale(.78);transform-origin:50% 45%}
 .has-drawer .bar{right:464px}
 .scrim{display:none}
 .drawer{position:absolute;top:12px;right:12px;bottom:12px;width:min(420px,calc(100% - 24px));background:var(--panel);color:var(--fg);border:1px solid var(--hair);border-radius:24px;backdrop-filter:blur(22px) saturate(1.2);-webkit-backdrop-filter:blur(22px) saturate(1.2);box-shadow:0 20px 60px rgba(0,0,0,.35);transform:translateX(112%);transition:transform .32s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;z-index:5;overflow:hidden}
@@ -129,8 +129,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .about .by i{font-style:normal;opacity:.5}
 .about .claude{display:inline-flex;align-items:center;gap:4px;color:var(--fg);font-weight:600}
 .trow{display:flex;gap:8px;align-items:center;margin-bottom:12px}
-.gtabs{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none;padding:1px}
-.gtabs::-webkit-scrollbar{display:none}
+.gtabs{display:flex;flex-wrap:wrap;gap:6px;flex:1;padding:1px}
 .gtabs button{flex:none;border:1px solid var(--hair);background:none;padding:6px 13px;border-radius:999px;font-size:13px;transition:background .15s}
 .gtabs button.on{background:var(--accent);color:var(--accent-fg);border-color:transparent}
 .shuffle{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--hair);background:var(--soft)}
@@ -176,7 +175,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
   .kb .swatches{display:none}
   .kb .ic em{display:none}
   .kb .ic{height:44px}
-  .has-drawer .stage{transform:translateY(34px) scale(.58);transform-origin:50% 0}
+  .has-drawer .stage{transform:translateY(-27%) scale(.5);transform-origin:50% 50%}
   .has-drawer .bar{right:0}
   .scrim{display:block;position:absolute;inset:0;background:rgba(0,0,0,.42);opacity:0;pointer-events:none;transition:opacity .28s;z-index:4;touch-action:none}
   .scrim.on{opacity:1;pointer-events:auto}
@@ -196,3 +195,5 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 @media (max-width:360px){.ic em{font-size:9.5px}.modes button{padding:7px 11px}}
 @media (max-height:520px) and (max-width:900px){.drawer{height:92%}.hint b{font-size:26px}}
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+
+@media (pointer:coarse){.sw{width:38px;height:38px}.sw.cur{width:44px;height:44px}.modes button{padding:11px 16px}.gtabs button{padding:10px 15px}.tabs button{min-height:40px}}

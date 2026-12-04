@@ -78,7 +78,7 @@ try {
   await check('font switch loads the new font and keeps text', async () => { await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-style]'); await p.click('[data-testid="font-script"]'); await p.waitForTimeout(600); eq(await text(p), 'styles'); await p.keyboard.press('Escape'); });
   await check('hostile localStorage falls back to defaults', async () => {
     const c2 = await browser.newContext(); const q = await c2.newPage(); await q.addInitScript(() => { localStorage.setItem('tgn.settings', '{"bloom":"__proto__","palette":"x","wind":1e99,"__proto__":{"x":1}}'); localStorage.setItem('tgn.gallery', '[{"id":1},{"id":"a","text":"t","thumb":"javascript:alert(1)"},"x"]'); localStorage.setItem('tgn.text', 'a\u0000b'); });
-    q.on('pageerror', e => errors.push('hostile pageerror ' + e.message)); await q.goto(BASE); await q.waitForSelector('[data-testid=studio][data-ready="1"]'); const s = await settings(q); eq([s.bloom, s.palette, s.wind], ['mixed', 0, 1]); eq(await text(q), 'ab'); await c2.close();
+    q.on('pageerror', e => errors.push('hostile pageerror ' + e.message)); await q.goto(BASE); await q.waitForSelector('[data-testid=studio][data-ready="1"]'); const s = await settings(q); eq([s.bloom, s.palette, s.wind], ['mixed', 69, 1]); eq(await text(q), 'ab'); await c2.close();
   });
 
   console.log('share, export, gallery, replay');
