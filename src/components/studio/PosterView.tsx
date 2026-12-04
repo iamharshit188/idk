@@ -17,8 +17,8 @@ export function PosterView({ s, set, toast }: { s: Settings; set: (p: Partial<Se
   const key = [s.posterText, s.aspect, s.preset, s.font, s.posterSeed, s.density].join('|');
   useEffect(() => { let off = false; loadFont(clientFonts, s.font).then(() => { if (off) return; P.current = buildPoster(clientFonts, sRef.current); const c = cv.current; if (c && P.current) { c.width = P.current.W; c.height = P.current.H; } t0.current = performance.now(); setReady(true); }); return () => { off = true; }; }, [key, s.font]);
   useEffect(() => {
-    let raf = 0; const c = cv.current; if (!c) return; const g = c.getContext('2d')!, B = new CanvasBackend(g, clientFonts);
-    const loop = (now: number) => { raf = requestAnimationFrame(loop); const p = P.current; if (!p || busy.current) return; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, p.W, p.H); drawPoster(B, rend.current, p, sRef.current, now - t0.current); };
+    let raf = 0, last = 0; const c = cv.current; if (!c) return; const g = c.getContext('2d')!, B = new CanvasBackend(g, clientFonts);
+    const loop = (now: number) => { raf = requestAnimationFrame(loop); const p = P.current; if (!p || busy.current || document.hidden || now - last < 30) return; last = now; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, p.W, p.H); drawPoster(B, rend.current, p, sRef.current, now - t0.current); };
     raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
   }, []);
   const frameAt = useCallback((c: HTMLCanvasElement, t: number) => { const p = P.current!, g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, p.W, p.H); drawPoster(new CanvasBackend(g, clientFonts), rend.current, p, sRef.current, t); }, []);

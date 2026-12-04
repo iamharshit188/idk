@@ -25,7 +25,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <head><link rel="preload" href="/fonts/serif.woff" as="font" type="font/woff" crossOrigin="anonymous" /></head>
+      <head><link rel="preload" href="/fonts/serif.woff" as="fetch" crossOrigin="anonymous" /></head>
       <body>{children}</body>
     </html>
   );

@@ -4,6 +4,7 @@ import type { FontId } from '@/engine/config/settings';
 export interface GlyphStyle { fill?: string; stroke?: string; sw?: number; dx?: number; dy?: number; alpha?: number }
 /** A scoped layer: transform, rectangular clip (both in the local space), opacity, blend with what is below, gaussian blur. Plain transform/clip groups cost nothing; opacity, blend and blur render the group on its own layer first. */
 export interface GroupOpts { m?: readonly number[]; clip?: readonly [number, number, number, number]; alpha?: number; blend?: 'screen' | 'multiply'; blur?: number }
+type Rect = [number, number, number, number];
 export interface Backend {
   group(o: GroupOpts, fn: (B: Backend) => void): void;
   /** horizontal scanlines: 1 px of colour every `gap` px */
@@ -22,41 +23,60 @@ export interface Backend {
   grain(W: number, H: number, amount: number, dark: boolean, seed?: number): void;
 }
 export class CanvasBackend implements Backend {
+  /** test switch: composite whole layers instead of tracked boxes, to prove both give identical pixels */
+  static fullLayers = false;
   private paths = new Map<string, Path2D>();
-  private child: { c: HTMLCanvasElement; B: CanvasBackend } | null = null;
+  private child: { c: HTMLCanvasElement; B: CanvasBackend; /** device rect the last use drew into: the only part that needs clearing next time */ prev: Rect | null } | null = null;
+  /** layer backends track the device-space box of everything drawn, so compositing and clearing touch only that box, not the whole canvas */
+  private d: Rect | null = null;
+  private markDev(x0: number, y0: number, x1: number, y1: number) { const d = this.d; if (!d) this.d = [x0, y0, x1, y1]; else { if (x0 < d[0]) d[0] = x0; if (y0 < d[1]) d[1] = y0; if (x1 > d[2]) d[2] = x1; if (y1 > d[3]) d[3] = y1; } }
+  /** mark a box given in the current local space */
+  private mark(x0: number, y0: number, x1: number, y1: number) {
+    if (!this.tr) return; const m = this.g.getTransform(); let a = Infinity, b = Infinity, c = -Infinity, e = -Infinity;
+    for (let i = 0; i < 4; i++) { const x = i & 1 ? x1 : x0, y = i & 2 ? y1 : y0, X = m.a * x + m.c * y + m.e, Y = m.b * x + m.d * y + m.f; if (X < a) a = X; if (X > c) c = X; if (Y < b) b = Y; if (Y > e) e = Y; }
+    this.markDev(a, b, c, e);
+  }
+  private markAll() { if (this.tr) this.markDev(0, 0, this.g.canvas.width, this.g.canvas.height); }
+  private markPts(p: Pt[], pad: number) { if (!this.tr || !p.length) return; let a = Infinity, b = Infinity, c = -Infinity, e = -Infinity; for (const q of p) { if (q[0] < a) a = q[0]; if (q[0] > c) c = q[0]; if (q[1] < b) b = q[1]; if (q[1] > e) e = q[1]; } this.mark(a - pad, b - pad, c + pad, e + pad); }
   /** patterns and gradients are built once per distinct key, not once per frame */
   private pats = new Map<string, CanvasPattern>(); private grads = new Map<string, CanvasGradient>();
   private cached<T>(m: Map<string, T>, key: string, make: () => T | null): T | null { let v = m.get(key); if (!v) { v = make() ?? undefined; if (!v) return null; if (m.size > 24) m.clear(); m.set(key, v); } return v; }
-  constructor(public g: CanvasRenderingContext2D, private fonts: FontStore, private shared?: Map<string, Path2D>) { if (shared) this.paths = shared; }
+  constructor(public g: CanvasRenderingContext2D, private fonts: FontStore, private shared?: Map<string, Path2D>, private tr = false) { if (shared) this.paths = shared; }
   private layer() {
     const c0 = this.g.canvas as HTMLCanvasElement;
-    if (!this.child) { const c = document.createElement('canvas'); this.child = { c, B: new CanvasBackend(c.getContext('2d')!, this.fonts, this.paths) }; }
-    const { c } = this.child; if (c.width !== c0.width || c.height !== c0.height) { c.width = c0.width; c.height = c0.height; } return this.child;
+    if (!this.child) { const c = document.createElement('canvas'); this.child = { c, B: new CanvasBackend(c.getContext('2d')!, this.fonts, this.paths, true), prev: null }; }
+    const { c } = this.child; if (c.width !== c0.width || c.height !== c0.height) { c.width = c0.width; c.height = c0.height; this.child.prev = null; } return this.child;
   }
   group(o: GroupOpts, fn: (B: Backend) => void) {
     const g = this.g, layered = (o.alpha != null && o.alpha < 1) || !!o.blend || !!o.blur;
     const enter = (x: CanvasRenderingContext2D) => { if (o.m) x.transform(o.m[0], o.m[1], o.m[2], o.m[3], o.m[4], o.m[5]); if (o.clip) { x.beginPath(); x.rect(o.clip[0], o.clip[1], o.clip[2], o.clip[3]); x.clip(); } };
     if (!layered) { g.save(); enter(g); fn(this); g.restore(); return; }
-    const L = this.layer(), lg = L.B.g; lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalAlpha = 1; lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, L.c.width, L.c.height);
-    lg.save(); lg.setTransform(g.getTransform()); enter(lg); fn(L.B); lg.restore();
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= o.alpha ?? 1; if (o.blend) g.globalCompositeOperation = o.blend; if (o.blur && 'filter' in g) g.filter = `blur(${o.blur}px)`; g.drawImage(L.c, 0, 0); g.restore();
+    const L = this.layer(), Lb = L.B, lg = Lb.g; lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalAlpha = 1; lg.globalCompositeOperation = 'source-over';
+    if (L.prev) lg.clearRect(L.prev[0], L.prev[1], L.prev[2] - L.prev[0], L.prev[3] - L.prev[1]);
+    Lb.d = null; lg.save(); lg.setTransform(g.getTransform()); enter(lg); fn(Lb); lg.restore();
+    const d = (CanvasBackend.fullLayers ? ([0, 0, L.c.width, L.c.height] as Rect) : (Lb.d as Rect | null)); if (!d) { L.prev = null; return; }
+    const pad = o.blur ? Math.ceil(o.blur * 3) : 0, cw = L.c.width, ch = L.c.height, x0 = Math.max(0, Math.floor(d[0]) - 2), y0 = Math.max(0, Math.floor(d[1]) - 2), x1 = Math.min(cw, Math.ceil(d[2]) + 2), y1 = Math.min(ch, Math.ceil(d[3]) + 2);
+    L.prev = [x0, y0, x1, y1]; if (x1 <= x0 || y1 <= y0) return;
+    const sx = Math.max(0, x0 - pad), sy = Math.max(0, y0 - pad), ex = Math.min(cw, x1 + pad), ey = Math.min(ch, y1 + pad);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= o.alpha ?? 1; if (o.blend) g.globalCompositeOperation = o.blend; if (o.blur && 'filter' in g) g.filter = `blur(${o.blur}px)`; g.drawImage(L.c, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy); g.restore();
+    this.markDev(sx, sy, ex, ey);
   }
   scan(W: number, H: number, gap: number, amount: number, col: string) {
-    if (typeof document === 'undefined') return; const g = this.g;
+    if (typeof document === 'undefined') return; const g = this.g; this.markAll();
     const pat = this.cached(this.pats, 's' + gap + col, () => { const t = document.createElement('canvas'); t.width = 1; t.height = Math.max(2, Math.round(gap)); const x = t.getContext('2d')!; x.fillStyle = col; x.fillRect(0, 0, 1, 1); return g.createPattern(t, 'repeat'); });
     if (!pat) return; g.save(); g.globalAlpha *= amount; g.fillStyle = pat; g.fillRect(0, 0, W, H); g.restore();
   }
   private sink(): PathSink { return this.g; }
-  fill(p: Pt[], col: string) { const g = this.g; g.beginPath(); trace(this.sink(), p, true); g.fillStyle = col; g.fill(); }
-  stroke(p: Pt[], col: string, w: number) { const g = this.g; g.beginPath(); trace(this.sink(), p, false); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); }
-  line(a: Pt, b: Pt, col: string, w: number) { const g = this.g; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); }
-  rect(x: number, y: number, w: number, h: number, col: string) { this.g.fillStyle = col; this.g.fillRect(x, y, w, h); }
-  circle(x: number, y: number, r: number, col: string) { const g = this.g; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, Math.PI * 2); g.fillStyle = col; g.fill(); }
+  fill(p: Pt[], col: string) { const g = this.g; this.markPts(p, 1); g.beginPath(); trace(this.sink(), p, true); g.fillStyle = col; g.fill(); }
+  stroke(p: Pt[], col: string, w: number) { const g = this.g; this.markPts(p, w + 1); g.beginPath(); trace(this.sink(), p, false); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); }
+  line(a: Pt, b: Pt, col: string, w: number) { const g = this.g; this.mark(Math.min(a[0], b[0]) - w - 1, Math.min(a[1], b[1]) - w - 1, Math.max(a[0], b[0]) + w + 1, Math.max(a[1], b[1]) + w + 1); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); }
+  rect(x: number, y: number, w: number, h: number, col: string) { this.mark(x - 1, y - 1, x + w + 1, y + h + 1); this.g.fillStyle = col; this.g.fillRect(x, y, w, h); }
+  circle(x: number, y: number, r: number, col: string) { const g = this.g; this.mark(x - r - 1, y - r - 1, x + r + 1, y + r + 1); g.beginPath(); g.arc(x, y, Math.max(0, r), 0, Math.PI * 2); g.fillStyle = col; g.fill(); }
   alpha(a: number) { this.g.globalAlpha = a; }
   glyph(font: FontId, ch: string, x: number, y: number, size: number, st: GlyphStyle) {
     const gl = this.fonts.glyph(font, ch); if (!gl.d) return;
     const key = font + ':' + ch; let p = this.paths.get(key); if (!p) { p = new Path2D(gl.d); this.paths.set(key, p); }
-    const g = this.g, k = size / 1000, prev = g.globalAlpha;
+    const g = this.g, k = size / 1000, prev = g.globalAlpha; { const x0 = x - (gl.adv * size) / 2 + (st.dx || 0) - 300 * k, y0 = y + (st.dy || 0), sw = (st.sw || 0) + 2; this.mark(x0 - sw, y0 - 1200 * k - sw, x0 + (gl.adv + 600) * k + sw, y0 + 600 * k + sw); }
     g.save(); g.translate(x - (gl.adv * size) / 2 + (st.dx || 0), y + (st.dy || 0)); g.scale(k, k);
     if (st.alpha != null) g.globalAlpha = prev * st.alpha;
     if (st.fill) { g.fillStyle = st.fill; g.fill(p); }
@@ -67,27 +87,28 @@ export class CanvasBackend implements Backend {
     const gl = this.fonts.glyph(font, ch); if (!gl.d) return;
     const key = font + ':' + ch; let p = this.paths.get(key); if (!p) { p = new Path2D(gl.d); this.paths.set(key, p); }
     const g = this.g, prev = g.globalAlpha, sc = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
+    if (this.tr) { g.save(); g.transform(m[0], m[1], m[2], m[3], m[4], m[5]); const sw = (st.sw || 0) / sc + 20; this.mark(-300 - sw, -1200 - sw, gl.adv * 1000 + 300 + sw, 600 + sw); g.restore(); }
     g.save(); g.transform(m[0], m[1], m[2], m[3], m[4], m[5]); if (st.alpha != null) g.globalAlpha = prev * st.alpha;
     if (st.fill) { g.fillStyle = st.fill; g.fill(p); }
     if (st.stroke) { g.strokeStyle = st.stroke; g.lineWidth = (st.sw || 1) / sc; g.lineJoin = 'round'; g.stroke(p); }
     g.restore();
   }
   gradient(W: number, H: number, inner: string, outer: string) {
-    const g = this.g, gr = this.cached(this.grads, `r|${W}|${H}|${inner}|${outer}`, () => { const r = Math.hypot(W, H) / 2, x = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, r); x.addColorStop(0, inner); x.addColorStop(1, outer); return x; });
+    this.markAll(); const g = this.g, gr = this.cached(this.grads, `r|${W}|${H}|${inner}|${outer}`, () => { const r = Math.hypot(W, H) / 2, x = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, r); x.addColorStop(0, inner); x.addColorStop(1, outer); return x; });
     if (gr) { g.fillStyle = gr; g.fillRect(0, 0, W, H); }
   }
   vgradient(W: number, H: number, top: string, bottom: string) {
-    const g = this.g, gr = this.cached(this.grads, `v|${H}|${top}|${bottom}`, () => { const x = g.createLinearGradient(0, 0, 0, H); x.addColorStop(0, top); x.addColorStop(1, bottom); return x; });
+    this.markAll(); const g = this.g, gr = this.cached(this.grads, `v|${H}|${top}|${bottom}`, () => { const x = g.createLinearGradient(0, 0, 0, H); x.addColorStop(0, top); x.addColorStop(1, bottom); return x; });
     if (gr) { g.fillStyle = gr; g.fillRect(0, 0, W, H); }
   }
   grain(W: number, H: number, amount: number, dark: boolean, seed = 0) {
     if (typeof document === 'undefined') return;
-    const g = this.g, pat = this.cached(this.pats, 'grain', () => {
+    this.markAll(); const g = this.g, pat = this.cached(this.pats, 'grain', () => {
       const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!, d = x.createImageData(128, 128); let s = 12345;
       for (let i = 0; i < d.data.length; i += 4) { s = (Math.imul(s, 1664525) + 1013904223) | 0; const v = 70 + (((s >>> 24) & 255) * 116 >> 8); d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
       x.putImageData(d, 0, 0); return g.createPattern(c, 'repeat');
     }); if (!pat) return;
-    g.save(); g.globalAlpha = amount; g.globalCompositeOperation = dark ? 'screen' : 'multiply'; if (seed) g.translate((seed * 37) % 128, (seed * 91) % 128); g.fillStyle = pat; g.fillRect(-128, -128, W + 256, H + 256); g.restore();
+    pat.setTransform(new DOMMatrix([1, 0, 0, 1, seed ? (seed * 37) % 128 : 0, seed ? (seed * 91) % 128 : 0])); g.save(); g.globalAlpha = amount; g.globalCompositeOperation = dark ? 'screen' : 'multiply'; g.fillStyle = pat; g.fillRect(0, 0, W, H); g.restore();
   }
 }
 const n2 = (v: number) => Math.round(v * 100) / 100;

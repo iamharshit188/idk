@@ -16,14 +16,16 @@ export class Sound {
   on = false; volume = 0.6; instrument: InstrumentId = 'keys'; scale: ScaleId = 'penta'; ambience: AmbienceId = 'off'; sfx = true; score: ScoreId = 'off'; typing = true; music = true;
   private ctx: Ctx | null = null; private master!: GainNode; private send!: GainNode; private ambBus!: GainNode; private scoreBus!: GainNode; private echo!: GainNode; private noise: AudioBuffer | null = null;
   private amb: Running | null = null; private sc: ScoreRun | null = null; private last = 0; private seed = 1 + Math.floor(Math.random() * 9999);
-  private muted = false;
+  private muted = false; private nap: ReturnType<typeof setTimeout> | null = null;
+  /** a context that has nothing to play is suspended after its reverb tail has died, and woken by ensure() */
+  private rest() { if (this.nap) { clearTimeout(this.nap); this.nap = null; } if (this.active || !this.ctx || this.factory) return; this.nap = setTimeout(() => { if (!this.active && this.ctx instanceof AudioContext && this.ctx.state === 'running') void this.ctx.suspend(); }, 4500); }
   constructor(private factory?: () => Ctx) {}
   private get active() { return this.on && !this.muted; }
   /** silence everything (used while another mode, like Kinetic, owns the speakers); settings are kept */
-  mute(m: boolean) { if (m === this.muted) return; this.muted = m; if (this.ctx) { this.master.gain.setTargetAtTime(this.active ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); this.syncAmbience(); this.syncScore(); } }
+  mute(m: boolean) { if (m === this.muted) return; this.muted = m; if (this.ctx) { this.master.gain.setTargetAtTime(this.active ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); this.syncAmbience(); this.syncScore(); this.rest(); } }
   configure(c: SoundCfg) {
     const was = this.on; this.on = c.sound; this.volume = c.volume; this.instrument = c.instrument; this.scale = c.scale; this.ambience = c.ambience; this.sfx = c.sfx; this.score = c.score; this.typing = c.typing ?? true; this.music = c.music ?? true;
-    if (this.ctx) { this.master.gain.setTargetAtTime(this.active ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); this.syncAmbience(); this.syncScore(); }
+    if (this.ctx) { this.master.gain.setTargetAtTime(this.active ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); if (this.active) this.ensure(); this.syncAmbience(); this.syncScore(); this.rest(); }
     else if (this.on && !was) this.ensure();
   }
   private ensure(): Ctx | null {

@@ -31,7 +31,7 @@ export class GardenApp {
   rec: RecEv[] = []; private recT0 = 0; replaying = false; private replayTimers: ReturnType<typeof setTimeout>[] = [];
   private keyAt = -1e9; private lastSend = 0; zenOn = false; private zenTimer: ReturnType<typeof setTimeout> | null = null; private zenQ = 0;
   reduced = false; frames = 0; shareTyping = false; undoText = '';
-  mouse: MouseMode = 'play'; saver = false; private scale = 1; private ema = 0; private lastAct = 0; private tick = 0; private drawLast: [number, number] | null = null;
+  mouse: MouseMode = 'play'; saver = false; private scale = 1; private ema = 0; private lastAct = 0; private lastDraw = 0; private drawLast: [number, number] | null = null;
   constructor(private canvas: HTMLCanvasElement, public fonts: FontStore, public s: Settings, private hooks: AppHooks = {}) {
     this.g = canvas.getContext('2d', { alpha: true })!; this.B = new CanvasBackend(this.g, fonts); this.scene = new Scene(fonts, s);
     this.reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -64,7 +64,7 @@ export class GardenApp {
   wake() { this.lastAct = this.now(); }
   start() {
     if (this.running) return; this.running = true; this.last = this.now(); this.lastAct = this.last;
-    const loop = (t: number) => { if (!this.running) return; this.raf = requestAnimationFrame(loop); if (this.relaxed(t)) { this.tick = (this.tick + 1) % (t - this.lastAct > 20000 ? 3 : 2); if (this.tick) return; } const c0 = performance.now(); this.frame(t); this.tune(performance.now() - c0); };
+    const loop = (t: number) => { if (!this.running) return; this.raf = requestAnimationFrame(loop); if (t - this.lastDraw < (this.relaxed(t) ? (t - this.lastAct > 20000 ? 46 : 30) : 12)) return; this.lastDraw = t; const c0 = performance.now(); this.frame(t); this.tune(performance.now() - c0); };
     this.raf = requestAnimationFrame(loop);
   }
   /** stop drawing without tearing anything down (another mode is on screen); start() resumes */
