@@ -12,8 +12,11 @@ import type { Settings } from '@/engine/config/settings';
 import { Sound } from '@/lib/audio/sound';
 import { loadFont } from '@/lib/platform/fonts-client';
 import type { LiveClient, LiveMsg } from '@/lib/live/client';
+import type { ZenQuote } from '@/engine/zen/quotes';
 
-export interface Planted { x: number; y: number; s: number; born: number }
+export interface Planted { x: number; y: number; s: number; born: number; /** size factor, 1 = a full rose, smaller for drawn flowers */ k?: number }
+/** what the mouse does on the canvas: summon visitors and plant roses, draw a trail of flowers, or nothing at all */
+export type MouseMode = 'play' | 'draw' | 'off';
 export interface Peer { x: number; y: number; hidden: boolean; seen: number; ox: number; oy: number }
 export interface RecEv { t: number; k: 'a' | 'b' | 'x'; ch?: string }
 export interface AppHooks { change?: () => void; toast?: (m: string) => void }
@@ -28,12 +31,13 @@ export class GardenApp {
   rec: RecEv[] = []; private recT0 = 0; replaying = false; private replayTimers: ReturnType<typeof setTimeout>[] = [];
   private keyAt = -1e9; private lastSend = 0; zenOn = false; private zenTimer: ReturnType<typeof setTimeout> | null = null; private zenQ = 0;
   reduced = false; frames = 0; shareTyping = false; undoText = '';
+  mouse: MouseMode = 'play'; saver = false; private scale = 1; private ema = 0; private lastAct = 0; private odd = false; private drawLast: [number, number] | null = null;
   constructor(private canvas: HTMLCanvasElement, public fonts: FontStore, public s: Settings, private hooks: AppHooks = {}) {
     this.g = canvas.getContext('2d', { alpha: true })!; this.B = new CanvasBackend(this.g, fonts); this.scene = new Scene(fonts, s);
     this.reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.applySound(s);
   }
-  private applySound(s: Settings) { this.sound.configure({ sound: s.sound, volume: s.volume, instrument: s.instrument, scale: s.scale, ambience: s.ambience, sfx: s.sfx, score: s.score }); }
+  private applySound(s: Settings) { this.sound.configure({ sound: s.sound, volume: s.volume, instrument: s.instrument, scale: s.scale, ambience: s.ambience, sfx: s.sfx, score: s.score, typing: s.typing, music: s.music }); }
   now() { return performance.now(); }
   text() { return this.scene.text(); }
   /** replace settings; regenerates plants when the seed/density/font changes (they are baked at birth) */
@@ -51,32 +55,61 @@ export class GardenApp {
   }
   setText(t: string, instant = true) { this.scene.clear(); const now = this.now(); for (const ch of [...t].slice(0, 120)) this.scene.add(ch, instant ? now - 4000 : now); this.scene.relayout(true); this.hooks.change?.(); }
   resize(w: number, h: number, dpr: number) {
-    this.W = Math.max(1, Math.floor(w)); this.H = Math.max(1, Math.floor(h)); this.dpr = dpr;
-    this.canvas.width = Math.round(this.W * dpr); this.canvas.height = Math.round(this.H * dpr);
+    this.W = Math.max(1, Math.floor(w)); this.H = Math.max(1, Math.floor(h)); this.dpr = dpr; this.fit();
     this.scene.setSize(this.W, this.H);
   }
-  start() { if (this.running) return; this.running = true; this.last = this.now(); const loop = (t: number) => { if (!this.running) return; this.frame(t); this.raf = requestAnimationFrame(loop); }; this.raf = requestAnimationFrame(loop); }
+  /** backing-store size: device pixel ratio times the adaptive scale (drops when frames run slow, recovers when they get cheap) */
+  private fit() { const e = this.dpr * this.scale, w = Math.round(this.W * e), h = Math.round(this.H * e); if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }
+  /** call on any input: the loop runs at full rate for a few seconds after, then relaxes to 30 fps while nothing happens */
+  wake() { this.lastAct = this.now(); }
+  start() {
+    if (this.running) return; this.running = true; this.last = this.now(); this.lastAct = this.last;
+    const loop = (t: number) => { if (!this.running) return; this.raf = requestAnimationFrame(loop); if (this.relaxed(t) && (this.odd = !this.odd)) return; const c0 = performance.now(); this.frame(t); this.tune(performance.now() - c0); };
+    this.raf = requestAnimationFrame(loop);
+  }
+  /** stop drawing without tearing anything down (another mode is on screen); start() resumes */
+  suspend() { this.running = false; cancelAnimationFrame(this.raf); }
+  get active() { return this.running; }
+  private relaxed(t: number) { return this.saver || (t - this.lastAct > 3000 && !this.fauna.critters.length && !this.replaying && !this.zenOn && !this.peers.size && !this.planted.some(p => t - p.born < 2600)); }
+  private tune(ms: number) {
+    this.ema = this.ema ? this.ema * 0.92 + ms * 0.08 : ms; if (this.frames % 30) return;
+    const min = Math.min(1, 1 / this.dpr);
+    if (this.ema > 11 && this.scale > min + 1e-6) { this.scale = Math.max(min, this.scale - 0.25); this.fit(); }
+    else if (this.ema < 4.5 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.125); this.fit(); }
+  }
   stop() { this.running = false; cancelAnimationFrame(this.raf); this.clearTimers(); this.live?.close(); this.sound.dispose(); }
   private clearTimers() { this.replayTimers.forEach(clearTimeout); this.replayTimers = []; if (this.zenTimer) clearTimeout(this.zenTimer); this.zenTimer = null; }
 
   // ---- input ----
   type(ch: string, remote = false, silent = false) {
     if (!ch) return; const now = this.now();
-    if (ch === ' ' && !this.text().trim()) return;
+    if (ch === ' ' && !this.text().trim()) return; this.wake();
     if (!this.scene.add(ch, now)) { if (!remote) this.hooks.toast?.('Garden is full (160 characters)'); return; }
     this.keyAt = now; if (!silent) this.record({ t: now, k: 'a', ch }); this.sound.note(ch);
     if (!remote && this.shareTyping) this.live?.send('t', { k: 'a', ch }); this.hooks.change?.();
   }
-  backspace(remote = false, silent = false) { const now = this.now(); if (!this.scene.active().length) return; this.scene.wither(now); this.keyAt = now; if (!silent) this.record({ t: now, k: 'b' }); this.sound.event('wither'); if (!remote && this.shareTyping) this.live?.send('t', { k: 'b' }); this.hooks.change?.(); }
+  backspace(remote = false, silent = false) { this.wake(); const now = this.now(); if (!this.scene.active().length) return; this.scene.wither(now); this.keyAt = now; if (!silent) this.record({ t: now, k: 'b' }); this.sound.event('wither'); if (!remote && this.shareTyping) this.live?.send('t', { k: 'b' }); this.hooks.change?.(); }
   clear(remote = false, silent = false) { if (!remote) this.sound.event('clear'); const had = this.text(); if (had && !remote && !silent) this.undoText = had; this.scene.clear(); this.planted = []; this.fauna.clear(); if (!silent) this.record({ t: this.now(), k: 'x' }); if (!remote && this.shareTyping) this.live?.send('t', { k: 'x' }); this.hooks.change?.(); }
   private record(e: RecEv) { if (this.replaying || this.zenOn) return; if (!this.rec.length) this.recT0 = e.t; this.rec.push({ ...e, t: e.t - this.recT0 }); if (this.rec.length > 600) this.rec.shift(); }
   point(x: number, y: number) {
+    if (this.mouse === 'off') { this.leave(); return; } this.wake();
     this.pointer = { x, y }; const n = this.now(); if (n - this.lastSend > 60) { this.lastSend = n; this.live?.send('p', { x: x / this.W, y: y / this.H }); }
+    if (this.drawLast) this.drawTo(x, y);
   }
-  leave() { if (this.pointer) { this.pointer = null; this.live?.send('p', { h: 1 }); } }
-  click(x: number, y: number) { this.sound.event('visitor'); this.fauna.spawn(this.s.critters, x, y, this.W, this.H, this.rend.perch, this.now()); }
+  leave() { this.drawLast = null; if (this.pointer) { this.pointer = null; this.live?.send('p', { h: 1 }); } }
+  click(x: number, y: number) { if (this.mouse !== 'play') return; this.wake(); this.sound.event('visitor'); this.fauna.spawn(this.s.critters, x, y, this.W, this.H, this.rend.perch, this.now()); }
+  /** primary press: in draw mode it starts a trail, in play mode a double press plants a rose */
+  press(x: number, y: number, double: boolean) {
+    this.wake(); if (this.mouse === 'off') return;
+    if (this.mouse === 'draw') { this.drawLast = [x, y]; this.sprout(x, y); return; }
+    if (double) this.plant(x, y); else this.click(x, y);
+  }
+  release() { this.drawLast = null; }
+  /** drawing: a small flower every few pixels along the drag */
+  private drawTo(x: number, y: number) { const l = this.drawLast; if (!l) return; if (Math.hypot(x - l[0], y - l[1]) < Math.max(26, (this.scene.Sd || 100) * 0.11)) return; this.drawLast = [x, y]; this.sprout(x, y); }
+  private sprout(x: number, y: number) { this.sound.event('plant'); if (this.planted.length >= 48) this.planted.shift(); const seed = (Math.random() * 1e9) | 0; this.planted.push({ x, y, s: seed, born: this.now(), k: 0.42 + (seed % 100) / 100 * 0.18 }); }
   plant(x: number, y: number, seed = (Math.random() * 1e9) | 0, remote = false) {
-    this.sound.event('plant'); if (this.planted.length >= 40) this.planted.shift(); this.planted.push({ x, y, s: seed, born: this.now() });
+    this.wake(); this.sound.event('plant'); if (this.planted.length >= 40) this.planted.shift(); this.planted.push({ x, y, s: seed, born: this.now() });
     if (!remote) this.live?.send('r', { x: x / this.W, y: y / this.H, s: seed });
   }
   /** apply a relayed live message */
@@ -94,17 +127,17 @@ export class GardenApp {
     this.replayTimers.push(setTimeout(() => { this.replaying = false; onDone?.(); }, ev[ev.length - 1].t + 1800));
   }
   undo() { if (!this.undoText) return false; const t = this.undoText; this.undoText = ''; this.setText(t, false); return true; }
-  zen(on: boolean, onQuote?: (i: number) => void) {
+  zen(on: boolean, onQuote?: (i: number, q: ZenQuote) => void, o: { quotes?: ZenQuote[]; pace?: number } = {}) {
     this.zenOn = on; if (this.zenTimer) clearTimeout(this.zenTimer); this.zenTimer = null; if (!on) return;
-    this.scene.clear(); this.planted = [];
+    this.scene.clear(); this.planted = []; this.zenQ = 0; const list = o.quotes?.length ? o.quotes : [{ text: QUOTES[0] }], pace = Math.max(0.4, Math.min(3, o.pace ?? 1));
     const run = () => {
-      if (!this.zenOn) return; const q = [...QUOTES[this.zenQ % QUOTES.length]]; onQuote?.(this.zenQ++); let i = 0;
+      if (!this.zenOn) return; const quote = list[this.zenQ % list.length], q = [...quote.text]; onQuote?.(this.zenQ++, quote); let i = 0;
       const typeNext = () => {
         if (!this.zenOn) return;
-        if (i < q.length) { this.type(q[i++], false, true); this.zenTimer = setTimeout(typeNext, 150 + Math.random() * 120); }
-        else this.zenTimer = setTimeout(() => { this.fauna.spawn(this.s.critters, this.W * (0.3 + Math.random() * 0.4), this.H * 0.4, this.W, this.H, this.rend.perch, this.now()); this.zenTimer = setTimeout(eraseNext, 6500); }, 700);
+        if (i < q.length) { this.type(q[i++], false, true); this.zenTimer = setTimeout(typeNext, (150 + Math.random() * 120) / pace); }
+        else this.zenTimer = setTimeout(() => { this.fauna.spawn(this.s.critters, this.W * (0.3 + Math.random() * 0.4), this.H * 0.4, this.W, this.H, this.rend.perch, this.now()); this.zenTimer = setTimeout(eraseNext, 6500 / pace); }, 700 / pace);
       };
-      const eraseNext = () => { if (!this.zenOn) return; if (this.scene.active().length) { this.backspace(false, true); this.zenTimer = setTimeout(eraseNext, 55); } else this.zenTimer = setTimeout(run, 600); };
+      const eraseNext = () => { if (!this.zenOn) return; if (this.scene.active().length) { this.backspace(false, true); this.zenTimer = setTimeout(eraseNext, 55 / pace); } else this.zenTimer = setTimeout(run, 600 / pace); };
       typeNext();
     };
     run();
@@ -114,10 +147,10 @@ export class GardenApp {
   private drawPlanted(now: number, C: ReturnType<typeof resolvePalette>) {
     const B = this.B, S = this.scene.Sd || 100;
     for (const p of this.planted) {
-      const age = now - p.born, r = rng(mix(p.s, 91)), R = S * (0.15 + r() * 0.08), len = S * (0.55 + r() * 0.35), sway = (r() - 0.5) * R * 1.6, rot = (r() - 0.5);
+      const age = now - p.born, r = rng(mix(p.s, 91)), k = p.k ?? 1, R = S * (0.15 + r() * 0.08) * k, len = S * (0.55 + r() * 0.35) * k, sway = (r() - 0.5) * R * 1.6, rot = (r() - 0.5);
       const grow = easeOut(age / 900), pts: [number, number][] = [];
       for (let i = 0; i <= 14; i++) { const u = (i / 14) * grow; pts.push([p.x + Math.sin(u * 2.4) * sway * u, p.y + len * (1 - u)]); }
-      if (pts.length > 1) B.stroke(pts, C.stem, Math.max(1.5, S * 0.022 * this.s.weight));
+      if (pts.length > 1) B.stroke(pts, C.stem, Math.max(1.2, S * 0.022 * this.s.weight * Math.sqrt(k)));
       if (grow > 0.5) { const q = pts[Math.floor(pts.length * 0.55)]; if (q) { const sc = spring((age - 450) / 1000, 7, 15); if (sc > 0) B.fill(petal(q[0], q[1], rot - 1.2, len * 0.4 * sc, len * 0.11 * sc, 12), C.stem); } }
       const tip = pts[pts.length - 1], a = age - 650;
       if (a > 0) { const be: BloomEl = { k: 'bloom', id: p.s, kr: r(), x: 0, y: 0, R: 1, rot, ph1: r() * 6.28, ph2: r() * 6.28, turns: 2.2, n: 11, layer: 1, d0: 0 }; drawBloom(B, C, kindFor(this.s.bloom === 'mixed' ? 'rose' : this.s.bloom, be.kr), be, tip[0], tip[1], R, rot, a, null); }
@@ -135,10 +168,10 @@ export class GardenApp {
   frame(t: number) {
     const dt = Math.min(64, t - (this.last || t)); this.last = t; this.frames++;
     const s = this.s, g = this.g, B = this.B, sc = this.scene; if (!this.W) return;
-    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, this.W, this.H);
+    const e = this.dpr * this.scale; g.setTransform(e, 0, 0, e, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, this.W, this.H);
     sc.step(t, dt); const C = resolvePalette(s);
     drawBackground(B, s.bg, C, this.W, this.H, t, s.transparent);
-    const near = s.lean && !this.reduced && this.pointer ? (() => { const p = this.pointer!; return [p.x, p.y] as [number, number]; }) : undefined;
+    const near = s.lean && this.mouse !== 'off' && !this.reduced && this.pointer ? (() => { const p = this.pointer!; return [p.x, p.y] as [number, number]; }) : undefined;
     this.rend.render(B, t, sc.opts({ face: s.lean && !this.reduced, wind: this.reduced ? 0 : s.wind, boil: s.boil && !this.reduced, near, perchOn: true }));
     this.drawPlanted(t, C);
     this.fauna.draw(B, t, sc.Sd, C, this.W, this.H, this.rend.perch);

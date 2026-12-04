@@ -1,7 +1,7 @@
 import { chordDegrees, degFreq, degreeFor, freqFor, isScore, OCTAVE_MUL, planBar, ROOT_HZ, SCALE_STEPS, SCORE_DEFS, typedFreq, type ScoreKey } from '@/lib/audio/music';
 import type { AmbienceId, InstrumentId, ScaleId, ScoreId } from '@/engine/config/settings';
 
-export interface SoundCfg { sound: boolean; volume: number; instrument: InstrumentId; scale: ScaleId; ambience: AmbienceId; sfx: boolean; score: ScoreId }
+export interface SoundCfg { sound: boolean; volume: number; instrument: InstrumentId; scale: ScaleId; ambience: AmbienceId; sfx: boolean; score: ScoreId; /** a note for every key (default on) */ typing?: boolean; /** the score plays (default on); false pauses it without losing the choice */ music?: boolean }
 type Ctx = BaseAudioContext;
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 interface Running { id: string; stop: () => void }
@@ -13,7 +13,7 @@ interface ScoreRun extends Running { id: ScoreKey; bar: number; next: number; ch
  * Pass a context factory to drive it from an OfflineAudioContext (used by the audio verification script).
  */
 export class Sound {
-  on = false; volume = 0.6; instrument: InstrumentId = 'keys'; scale: ScaleId = 'penta'; ambience: AmbienceId = 'off'; sfx = true; score: ScoreId = 'off';
+  on = false; volume = 0.6; instrument: InstrumentId = 'keys'; scale: ScaleId = 'penta'; ambience: AmbienceId = 'off'; sfx = true; score: ScoreId = 'off'; typing = true; music = true;
   private ctx: Ctx | null = null; private master!: GainNode; private send!: GainNode; private ambBus!: GainNode; private scoreBus!: GainNode; private echo!: GainNode; private noise: AudioBuffer | null = null;
   private amb: Running | null = null; private sc: ScoreRun | null = null; private last = 0; private seed = 1 + Math.floor(Math.random() * 9999);
   private muted = false;
@@ -22,7 +22,7 @@ export class Sound {
   /** silence everything (used while another mode, like Kinetic, owns the speakers); settings are kept */
   mute(m: boolean) { if (m === this.muted) return; this.muted = m; if (this.ctx) { this.master.gain.setTargetAtTime(this.active ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); this.syncAmbience(); this.syncScore(); } }
   configure(c: SoundCfg) {
-    const was = this.on; this.on = c.sound; this.volume = c.volume; this.instrument = c.instrument; this.scale = c.scale; this.ambience = c.ambience; this.sfx = c.sfx; this.score = c.score;
+    const was = this.on; this.on = c.sound; this.volume = c.volume; this.instrument = c.instrument; this.scale = c.scale; this.ambience = c.ambience; this.sfx = c.sfx; this.score = c.score; this.typing = c.typing ?? true; this.music = c.music ?? true;
     if (this.ctx) { this.master.gain.setTargetAtTime(this.active ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); this.syncAmbience(); this.syncScore(); }
     else if (this.on && !was) this.ensure();
   }
@@ -115,7 +115,7 @@ export class Sound {
   private barNow(): number { const s = this.sc, c = this.ctx; if (!s || !c) return 0; let b = s.chords.length ? s.chords[0].bar : 0; for (const k of s.chords) if (k.t <= c.currentTime + 0.05) b = k.bar; return b; }
   /** note for a typed character; fast typing is gently thinned so it stays musical */
   note(ch: string) {
-    if (!this.active) return; const now = performance.now(); if (now - this.last < 28) return; this.last = now;
+    if (!this.active || !this.typing) return; const now = performance.now(); if (now - this.last < 28) return; this.last = now;
     if (ch === ' ') { if (this.sfx) this.chime(); return; }
     const sc = this.activeScore();
     if (sc) this.voice(typedFreq(sc.id, this.barNow(), ch) * OCTAVE_MUL[this.instrument] / 2);
@@ -160,7 +160,7 @@ export class Sound {
     return t;
   }
   private syncScore() {
-    const want: ScoreKey | null = this.active && isScore(this.score) ? this.score : null;
+    const want: ScoreKey | null = this.active && this.music && isScore(this.score) ? this.score : null;
     if (this.sc && this.sc.id === want) return;
     if (this.sc) { this.sc.stop(); this.sc = null; }
     if (!want || !this.ctx || (!this.factory && (this.ctx as AudioContext).state !== 'running')) return;

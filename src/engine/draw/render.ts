@@ -71,6 +71,7 @@ export function drawBackground(B: Backend, kind: BgId, C: Palette, W: number, H:
     B.alpha(0.05); for (let x = 0; x < W; x += g * 7) B.line([x, 0], [x, H], C.text, 1.4); for (let y = 0; y < H; y += g * 7) B.line([0, y], [W, y], C.text, 1.4);
     B.alpha(1); B.grain(W, H, dark ? 0.05 : 0.08, dark);
   }
+  else if (kind === 'voxel') drawVoxelSky(B, C, W, H, now);
   else if (kind === 'blueprint') {
     const g = Math.max(30, Math.round(Math.min(W, H) / 12));
     B.alpha(0.07); for (let x = 0; x < W; x += g / 5) B.line([x, 0], [x, H], C.text, 0.8); for (let y = 0; y < H; y += g / 5) B.line([0, y], [W, y], C.text, 0.8);
@@ -194,4 +195,27 @@ export class Renderer {
     for (const l of L) if (l.ch !== ' ' && (st.textAll || l.dead == null)) this.typeGlyph(B, l, st);
     pass(1);
   }
+}
+
+/**
+ * A blocky pixel sky with a slow day and night cycle (about 3 minutes): a square sun and moon cross the sky, stars blink in as squares at night,
+ * square clouds drift, and stepped hills sit in front. Everything is axis-aligned rectangles on a coarse grid, so it is cheap and crisp.
+ */
+function drawVoxelSky(B: Backend, C: Palette, W: number, H: number, now: number) {
+  const u = Math.max(6, Math.round(Math.min(W, H) / 52)), cyc = ((now / 1000) / 180) % 1, ang = cyc * Math.PI * 2, day = Math.max(0, Math.sin(ang)), night = 1 - Math.min(1, day * 2.2);
+  B.vgradient(W, H, C.bg2 || C.bg, mixHex(C.bg, C.flower, 0.22 * day));
+  const sx = (c: number) => Math.round(((c % 1) * (W + u * 8) - u * 4) / u) * u, sunX = sx(0.5 - Math.cos(ang) * 0.5), sunY = Math.round((H * 0.62 - Math.abs(Math.sin(ang)) * H * 0.46) / u) * u;
+  if (day > 0.02) { B.alpha(0.18 * day); B.rect(sunX - u * 3, sunY - u * 3, u * 10, u * 10, C.flower); B.alpha(0.9); B.rect(sunX, sunY, u * 4, u * 4, mixHex(C.flower, C.text, 0.4)); }
+  const moonX = sx(0.5 + Math.cos(ang) * 0.5), moonY = Math.round((H * 0.62 - Math.abs(Math.sin(ang + Math.PI)) * H * 0.4) / u) * u;
+  if (night > 0.05) { B.alpha(0.9 * night); B.rect(moonX, moonY, u * 3, u * 3, C.text); B.alpha(0.25 * night); B.rect(moonX + u, moonY, u, u, C.bg); B.rect(moonX, moonY + u * 2, u, u, C.bg); }
+  for (let i = 0; i < 44; i++) { const x = Math.floor(hash1(i * 12.9) * (W / u)) * u, y = Math.floor(hash1(i * 78.2 + 5) * (H * 0.55 / u)) * u, tw = 0.5 + 0.5 * Math.sin(now / 900 + i * 2.3); B.alpha(night * (0.25 + 0.6 * tw)); B.rect(x, y, u * (i % 7 === 0 ? 2 : 1), u * (i % 7 === 0 ? 2 : 1), C.text); }
+  for (let i = 0; i < 5; i++) {
+    const x = Math.round((((hash1(i * 3.7) + now / (95000 + i * 22000)) % 1) * (W + u * 20) - u * 10) / u) * u, y = Math.round((H * (0.14 + hash1(i * 9.1) * 0.3)) / u) * u, w = u * (6 + (i % 3) * 3);
+    B.alpha(0.12 + 0.1 * day); B.rect(x, y, w, u * 2, C.text); B.rect(x + u * 2, y - u, w - u * 4, u, C.text); B.rect(x + u, y + u * 2, w - u * 2, u, C.text);
+  }
+  for (let l = 0; l < 3; l++) {
+    const col = mixHex(mixHex(C.bg, C.stem, 0.16 + l * 0.12), '#000000', 0.12 + 0.18 * l + 0.25 * night), base = H * (0.7 + l * 0.08), cw = u * 2;
+    B.alpha(1); for (let x = 0, k = 0; x < W + cw; x += cw, k++) { const hgt = Math.round((Math.sin(k * 0.21 + l * 2.1) * 3 + Math.sin(k * 0.07 + l) * 5 + hash1(k * 1.7 + l * 11) * 2) / 1) * u * 0.5, y = Math.round((base - hgt) / u) * u; B.rect(x, y, cw + 1, H - y + 2, col); }
+  }
+  B.alpha(0.5 * night); B.rect(0, 0, W, H, '#05060F'); B.alpha(1);
 }

@@ -46,3 +46,13 @@ export function Toggle({ label, value, onChange, hint }: { label: string; value:
 export function Btn({ children, onClick, title, on, testid, disabled, wide }: { children: ReactNode; onClick: () => void; title?: string; on?: boolean; testid?: string; disabled?: boolean; wide?: boolean }) {
   return <button type="button" className={'btn' + (on ? ' on' : '') + (wide ? ' wide' : '')} onClick={onClick} title={title} aria-label={title} data-testid={testid} disabled={disabled}>{children}</button>;
 }
+
+/** A collapsible group of controls: keeps a long panel scannable. Stays in the DOM when closed so state and tests keep working. */
+export function Section({ id, title, hint, open, children }: { id: string; title: string; hint?: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="sec" open={open} data-testid={`sec-${id}`}>
+      <summary><span>{title}</span>{hint ? <small>{hint}</small> : null}</summary>
+      <div className="secbody">{children}</div>
+    </details>
+  );
+}
