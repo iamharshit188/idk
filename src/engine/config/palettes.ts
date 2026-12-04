@@ -50,7 +50,29 @@ export const PALETTES: Palette[] = [
   P('Sunset', '#2A0F2E', '#FF7A59', '#FFC857', '#FFE3C2', '#FFF4E8', '#4A1A3A'),
   P('Retro print', '#F4E7C8', '#E4572E', '#2E86AB', '#FFD166', '#2B2B2B', '#E8D6AE'),
   P('Monsoon', '#0F2A2A', '#F2C14E', '#4FB286', '#FFF0C2', '#EAF7F0', '#071818'),
-  P('Peony', '#2A0E1C', '#FF8FB1', '#7DB07A', '#FFE0EA', '#FFF2F6', '#1A0711')
+  P('Peony', '#2A0E1C', '#FF8FB1', '#7DB07A', '#FFE0EA', '#FFF2F6', '#1A0711'),
+  P('Botanical plate', '#EFE6D2', '#B5483A', '#5C6B3C', '#3B2F22', '#2E2418', '#E2D5B8'),
+  P('Cyanotype', '#12356B', '#EAF2FF', '#8FB6E8', '#CFE2FF', '#F2F7FF', '#0A2550'),
+  P('Woodblock', '#EFE5D0', '#C8463B', '#1F3A5F', '#D9A441', '#1B2A41', '#E1D3B6'),
+  P('Cut-out', '#F4EBDD', '#F26B3A', '#1F4FA3', '#F4B6C2', '#1C1C1C', '#EADFCB'),
+  P('Art nouveau', '#D9CBA3', '#B65C5C', '#5E6F4B', '#E9D8A6', '#3A2D1E', '#CBBB8E'),
+  P('Dark academia', '#1E1A17', '#A63D40', '#5E7352', '#C9A96E', '#E8DCC5', '#2A231E'),
+  P('Pastel hotel', '#F6D9C8', '#E58C8A', '#4E8D8C', '#F3E3B3', '#3B2A32', '#F0C9B5'),
+  P('Spirit meadow', '#CFE4D1', '#F2A7A0', '#3E7A4F', '#FFF4C7', '#2B4C3B', '#BBD8BF'),
+  P('Sumi', '#F2EFE6', '#1A1A1A', '#4A4A4A', '#9A9A9A', '#141414', '#E7E3D7'),
+  P('Clay', '#E8D2BC', '#C4553A', '#7A8F6A', '#F1E1CF', '#3A2418', '#DCC2A8'),
+  P('Moon garden', '#141B2D', '#E6E1CF', '#5F7A9A', '#F4EFD9', '#E9E6DA', '#0B101D'),
+  P('Dusty rose', '#F0DCD6', '#C9737C', '#7A8B6F', '#FFF1EA', '#4A2E33', '#E6CAC3'),
+  P('Riso', '#F3EDE0', '#FF5F8F', '#3255A4', '#FFD36B', '#243B8C', '#EAE2D1'),
+  P('Lichen', '#C9D3BC', '#E8A76C', '#4D5E3F', '#F1EAD2', '#2A3323', '#B9C5AA'),
+  P('Plum wine', '#2B1620', '#E7A8B2', '#8C9A6A', '#E8C5A0', '#F1E3E0', '#1C0D14'),
+  P('Fog', '#DDE2E1', '#6F8F9B', '#4C6360', '#F3F6F5', '#26363A', '#CDD5D4'),
+  P('Evergreen', '#17261F', '#D6B26A', '#6E9A7D', '#EBDDB4', '#EEE9D6', '#0F1A15'),
+  P('Wisteria', '#E3DCEF', '#8C6BB1', '#6E8F6A', '#F6F1FB', '#35244A', '#D3C8E3'),
+  P('Linen', '#EDE6D8', '#D98C6B', '#7C8C6C', '#FAF4E6', '#3D3328', '#DFD6C3'),
+  P('Night market', '#1D1B2F', '#F0A07C', '#7B8FBF', '#F7DCC9', '#F3EBE3', '#13121F'),
+  P('Velvet', '#120A0C', '#B8433F', '#566F4F', '#E9C9BF', '#F2E6DE', '#1F1014'),
+  P('Aster', '#2A2140', '#C9A0DC', '#7C8FB0', '#EBD9F2', '#F4ECF8', '#3D2F5C')
 ];
 export const PALETTE_COUNT = PALETTES.length;
 export const CUSTOM_PALETTE = 100; // index of the user palette (kept clear of the preset range)
@@ -66,5 +88,5 @@ export function randomPalette(seed: number): Palette {
   const r = rng(seed * 2654435761 + 17), h = r() * 360, dark = r() < 0.6, mode = Math.floor(r() * 3);
   const fh = h, sh = (h + (mode === 0 ? 180 : mode === 1 ? 150 : 90) + (r() - 0.5) * 30 + 360) % 360;
   const bg = dark ? hsl(h + 200, 35 + r() * 25, 5 + r() * 10) : hsl(h + 30, 25 + r() * 25, 88 + r() * 7);
-  return { n: 'Random', bg, bg2: dark ? hsl(h + 200, 40, 14) : hsl(h + 30, 30, 80), flower: hsl(fh, 80 + r() * 20, dark ? 58 : 48), stem: hsl(sh, 55 + r() * 30, dark ? 62 : 32), line: hsl(fh, 90, dark ? 85 : 90), text: dark ? '#FFFFFF' : '#111111' };
+  return { n: 'Random', bg, bg2: dark ? hsl(h + 200, 40, 14) : hsl(h + 30, 30, 80), flower: hsl(fh, 46 + r() * 26, dark ? 66 : 52), stem: hsl(sh, 26 + r() * 24, dark ? 62 : 36), line: hsl(fh, 90, dark ? 85 : 90), text: dark ? '#FFFFFF' : '#111111' };
 }

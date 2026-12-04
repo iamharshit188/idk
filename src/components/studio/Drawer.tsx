@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { AMBIENTS, AMBIENCES, BACKGROUNDS, BLOOM_GROUPS, CRITTERS, FONT_IDS, INSTRUMENTS, LEAVES, SCALES, STEMS, TYPES, type Settings } from '@/engine/config/settings';
+import { AMBIENTS, AMBIENCES, BACKGROUNDS, BLOOM_GROUPS, CRITTERS, FINISHES, FONT_IDS, INSTRUMENTS, LEAVES, SCALES, SCORES, STEMS, TYPES, type Settings } from '@/engine/config/settings';
 import { CUSTOM_PALETTE, PALETTES, RANDOM_PALETTE } from '@/engine/config/palettes';
 import { resolvePalette } from '@/engine/config/theme';
 import type { GalleryItem } from '@/lib/platform/storage';
@@ -47,6 +47,7 @@ export function Drawer(p: DrawerProps) {
           <Chips label="Font" value={s.font} options={FONT_IDS} onChange={v => set({ font: v })} />
           <Chips label="Lettering" value={s.typeStyle} options={TYPES} onChange={v => set({ typeStyle: v })} />
           <Chips label="Background" value={s.bg} options={BACKGROUNDS} onChange={v => set({ bg: v })} />
+          <Chips label="Finish" value={s.finish} options={FINISHES} onChange={v => set({ finish: v })} />
           <Chips label="Weather" value={s.ambient} options={AMBIENTS} onChange={v => set({ ambient: v })} />
           <Chips label="Visitors" value={s.critters} options={CRITTERS} onChange={v => set({ critters: v })} />
         </>}
@@ -80,6 +81,7 @@ export function Drawer(p: DrawerProps) {
           <Toggle label="Sound" value={s.sound} onChange={v => { set({ sound: v }); if (v) setTimeout(p.preview, 60); }} hint="every letter plays a note" />
           <div className={'soundset' + (s.sound ? '' : ' dim')}>
             <Slider label="Volume" value={s.volume} min={0} max={1} step={0.05} onChange={v => set({ volume: v })} fmt={v => Math.round(v * 100) + '%'} />
+            <Chips label="Music" value={s.score} options={SCORES} onChange={v => set({ score: v, sound: true })} />
             <Chips label="Instrument" value={s.instrument} options={INSTRUMENTS} onChange={v => pick({ instrument: v, sound: true })} />
             <Chips label="Scale" value={s.scale} options={SCALES} onChange={v => pick({ scale: v, sound: true })} />
             <Chips label="Ambience" value={s.ambience} options={AMBIENCES} onChange={v => set({ ambience: v, sound: true })} />

@@ -74,7 +74,7 @@ function flyPath(B: Backend, rend: Renderer, tt: number, P: Poster, C: RenderOpt
 export function drawPoster(B: Backend, rend: Renderer, P: Poster, s: Settings, t: number) {
   const { W, H } = P, C = resolvePalette(s), tt = ((t % P.T) + P.T) % P.T, L = P.letters, sz = P.S;
   drawBackground(B, s.bg, C, W, H, tt, s.transparent);
-  const st: RenderOpts = { letters: L, S: sz, C, font: s.font, bloom: s.bloom, stem: s.stem, leaf: s.leaf, typeStyle: s.typeStyle, boil: s.boil, recoil: s.recoil, speed: 1, wither: 600, face: false, wind: 0, weight: s.weight, bloomSize: s.bloomSize, leafSize: s.leafSize, textAll: true };
+  const st: RenderOpts = { letters: L, S: sz, C, font: s.font, bloom: s.bloom, stem: s.stem, leaf: s.leaf, typeStyle: s.typeStyle, boil: s.boil, recoil: s.recoil, speed: 1, wither: 600, face: false, wind: 0, weight: s.weight, bloomSize: s.bloomSize, finish: s.finish, leafSize: s.leafSize, textAll: true };
   L.forEach(l => { l.x = l.tx; l.y = l.ty; l.dead = null; });
   const set = (base: number) => L.forEach(l => { l.birth = base + (l.b || 0); l.tb = l.birth; l.cut = l.cutRel != null ? l.birth + l.cutRel : null; });
   const id = P.preset; let light: Pt | null = null;

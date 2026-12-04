@@ -172,7 +172,7 @@ try {
   });
   await check('security headers are set', async () => { const r = await fetch(BASE + '/'); eq(r.headers.get('x-content-type-options'), 'nosniff'); eq(r.headers.get('x-frame-options'), 'SAMEORIGIN'); ok(!r.headers.get('x-powered-by'), 'powered-by'); });
   await check('manifest and icon are served', async () => { const m = await (await fetch(BASE + '/manifest.webmanifest')).json(); eq(m.name, 'Grapotapy'); eq((await fetch(BASE + '/icon.svg')).status, 200); });
-  await check('bundled fonts are served for every family', async () => { for (const f of ['serif', 'sans', 'mono', 'script', 'heavy']) { const r = await fetch(`${BASE}/fonts/${f}.woff`); eq(r.status, 200); const b = Buffer.from(await r.arrayBuffer()); eq(b.subarray(0, 4).toString(), 'wOFF'); } });
+  await check('bundled fonts are served for every family', async () => { for (const f of ['serif', 'sans', 'mono', 'script', 'heavy', 'cormorant', 'fraunces', 'caveat', 'cinzel', 'typewriter', 'dmserif', 'syne']) { const r = await fetch(`${BASE}/fonts/${f}.woff`); eq(r.status, 200); const b = Buffer.from(await r.arrayBuffer()); eq(b.subarray(0, 4).toString(), 'wOFF'); } });
 
   console.log('live relay across browsers');
   const room = 'e2e-' + Math.random().toString(36).slice(2, 8), inRoom = async r => { const c = await browser.newContext({ viewport: { width: 1000, height: 700 } }); await c.addInitScript(x => { try { if (!localStorage.getItem('tgn.room')) localStorage.setItem('tgn.room', x); } catch { /* blocked */ } }, r); return c; };
@@ -221,6 +221,22 @@ try {
     });
     eq(r, { on: true, inst: 'marimba', amb: 'rain', typed: true, many: true }); await p.click('[data-testid=ambience-off]'); eq((await settings(p)).ambience, 'off');
   });
+  await check('music score plays on its own, follows the setting, and every instrument incl. kalimba/glass sounds', async () => {
+    await p.click('[data-testid=tab-sound]'); await p.click('[data-testid=instrument-kalimba]'); await p.click('[data-testid=music-off]');
+    await p.evaluate(() => { const proto = AudioContext.prototype, orig = proto.createOscillator; window.__osc = { n: 0, orig }; proto.createOscillator = function () { window.__osc.n++; return orig.call(this); }; });
+    await p.click('[data-testid=music-dusk]'); eq((await settings(p)).score, 'dusk'); await p.waitForTimeout(900);
+    const r = await p.evaluate(async () => {
+      const a = window.__tg.app, scored = window.__osc.n; a.sound.unlock(); a.type('h'); a.type('i'); a.type(' '); a.sound.voice(440, 'kalimba'); a.sound.voice(440, 'glass'); await new Promise(r => setTimeout(r, 150));
+      const typed = window.__osc.n; AudioContext.prototype.createOscillator = window.__osc.orig; return { score: a.sound.score, scored: scored > 6, typed: typed > scored };
+    });
+    eq(r, { score: 'dusk', scored: true, typed: true }); await p.click('[data-testid=music-off]'); eq((await settings(p)).score, 'off'); await p.click('[data-testid=instrument-marimba]');
+  });
+  await check('finish chips, new fonts and art themes apply', async () => {
+    await p.click('[data-testid=tab-style]'); for (const id of ['finish-wash', 'font-cormorant', 'background-moonlit', 'lettering-ink']) await p.click(`[data-testid="${id}"]`);
+    let s = await settings(p); eq([s.finish, s.font, s.bg, s.typeStyle], ['wash', 'cormorant', 'moonlit', 'ink']); await p.waitForTimeout(500); ok((await text(p)).length > 0, 'text kept');
+    await p.click('[data-testid=tab-themes]'); await p.click('[data-testid=tgroup-art]'); await p.waitForSelector('[data-testid=theme-woodblock] img', { timeout: 15000 }); await p.click('[data-testid=theme-woodblock]');
+    s = await settings(p); eq([s.theme, s.finish, s.bg, s.score], ['woodblock', 'ink', 'wash', 'hush']);
+  });
   await check('bloom groups, size sliders and new options apply', async () => {
     await p.click('[data-testid=tab-style]'); for (const id of ['blooms-coral', 'blooms-mix-cosmos', 'blooms-snowflake', 'leaves-kelp', 'background-waves', 'weather-bubbles', 'visitors-fish']) await p.click(`[data-testid="${id}"]`);
     await p.fill('[data-testid=slider-bloom-size]', '1.4'); await p.fill('[data-testid=slider-leaf-size]', '0.8');
@@ -228,7 +244,7 @@ try {
     await p.waitForTimeout(600); await p.keyboard.press('Escape');
   });
   await check('new options persist across reload', async () => {
-    await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); const r = await settings(p); eq([r.bloom, r.instrument, r.bloomSize], ['snowflake', 'marimba', 1.4]);
+    await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); const r = await settings(p); eq([r.bloom, r.instrument, r.bloomSize], ['snowflake', 'kalimba', 1.4]);
   });
 
   console.log('responsive, a11y, motion');

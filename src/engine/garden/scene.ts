@@ -53,6 +53,6 @@ export class Scene {
   }
   opts(over: Partial<RenderOpts> = {}): RenderOpts {
     const s = this.s;
-    return { letters: this.letters, S: this.Sd, C: resolvePalette(s), font: s.font, bloom: s.bloom, stem: s.stem, leaf: s.leaf, typeStyle: s.typeStyle, boil: s.boil, recoil: s.recoil, speed: s.speed, wither: 260, face: s.lean, wind: s.wind, weight: s.weight, bloomSize: s.bloomSize, leafSize: s.leafSize, ...over };
+    return { letters: this.letters, S: this.Sd, C: resolvePalette(s), font: s.font, bloom: s.bloom, stem: s.stem, leaf: s.leaf, typeStyle: s.typeStyle, boil: s.boil, recoil: s.recoil, speed: s.speed, wither: 260, face: s.lean, wind: s.wind, weight: s.weight, bloomSize: s.bloomSize, leafSize: s.leafSize, finish: s.finish, ...over };
   }
 }

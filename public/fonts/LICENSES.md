@@ -9,3 +9,10 @@ All fonts are licensed under the SIL Open Font License 1.1 (https://openfontlice
 | mono.woff | DM Mono | 500 |
 | script.woff | Pacifico | 400 |
 | heavy.woff | Anton | 400 |
+| cormorant.woff | Cormorant Garamond (italic) | 600 |
+| fraunces.woff | Fraunces | 600 |
+| caveat.woff | Caveat | 700 |
+| cinzel.woff | Cinzel | 600 |
+| typewriter.woff | Special Elite | 400 |
+| dmserif.woff | DM Serif Display (italic) | 400 |
+| syne.woff | Syne | 700 |

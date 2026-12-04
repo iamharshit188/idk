@@ -1,6 +1,7 @@
 import { clamp, TAU } from '@/engine/core/rng';
 import { ellipse, petal, type Pt } from '@/engine/core/geom';
-import { lum, type Perch } from '@/engine/draw/render';
+import { lum } from '@/engine/core/color';
+import type { Perch } from '@/engine/draw/render';
 import type { Backend } from '@/engine/draw/backend';
 import type { Palette } from '@/engine/config/palettes';
 import type { AmbientId, CritterId } from '@/engine/config/settings';

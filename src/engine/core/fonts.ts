@@ -21,4 +21,4 @@ export class FontStore {
   /** width of a character in em (spaces are widened 1.4x like the original look) */
   width(id: string, ch: string) { const g = this.glyph(id, ch); return ch === ' ' ? g.adv * 1.4 : g.adv; }
 }
-export const FONT_FILES: Record<FontId, string> = { serif: 'serif.woff', sans: 'sans.woff', mono: 'mono.woff', script: 'script.woff', heavy: 'heavy.woff' };
+export const FONT_FILES: Record<FontId, string> = { serif: 'serif.woff', sans: 'sans.woff', mono: 'mono.woff', script: 'script.woff', heavy: 'heavy.woff', cormorant: 'cormorant.woff', fraunces: 'fraunces.woff', caveat: 'caveat.woff', cinzel: 'cinzel.woff', typewriter: 'typewriter.woff', dmserif: 'dmserif.woff', syne: 'syne.woff' };

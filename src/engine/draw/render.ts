@@ -2,9 +2,11 @@ import { clamp, easeOut, hash1, spring } from '@/engine/core/rng';
 import { petal, pointAt, rangePts, ribbon, type Pt } from '@/engine/core/geom';
 import { drawBloom, kindFor } from '@/engine/draw/blooms';
 import { layerAt } from '@/engine/garden/plant';
+import { lum, mixHex } from '@/engine/core/color';
+import { FinishBackend } from '@/engine/draw/finish';
 import type { Backend } from '@/engine/draw/backend';
 import type { Palette } from '@/engine/config/palettes';
-import type { BgId, BloomId, FontId, LeafId, StemId, TypeId } from '@/engine/config/settings';
+import type { BgId, BloomId, FinishId, FontId, LeafId, StemId, TypeId } from '@/engine/config/settings';
 import type { BloomEl, El, LeafEl, Letter, StemEl } from '@/engine/core/types';
 
 export interface Perch { id: number; x: number; y: number; R: number; kind: string }
@@ -12,9 +14,9 @@ export interface RenderOpts {
   letters: Letter[]; S: number; C: Palette; font: FontId; bloom: BloomId; stem: StemId; leaf: LeafId; typeStyle: TypeId;
   boil: boolean; recoil: number; speed: number; wither: number; face: boolean; wind: number; weight: number;
   textAll?: boolean; warp?: (x: number, y: number, l: Letter) => Pt; rotw?: (e: El) => number; perchOn?: boolean; noKick?: boolean;
-  near?: (x: number, y: number) => Pt | null; bloomSize?: number; leafSize?: number;
+  near?: (x: number, y: number) => Pt | null; bloomSize?: number; leafSize?: number; finish?: FinishId;
 }
-export const mixHex = (a: string, b: string, t: number) => { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), ch = (sh: number) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t); return '#' + [16, 8, 0].map(sh => ch(sh).toString(16).padStart(2, '0')).join(''); };
+export { mixHex, lum };
 export function drawBackground(B: Backend, kind: BgId, C: Palette, W: number, H: number, now: number, transparent: boolean) {
   if (transparent) return;
   const dark = lum(C.bg) < 0.45;
@@ -27,12 +29,61 @@ export function drawBackground(B: Backend, kind: BgId, C: Palette, W: number, H:
   else if (kind === 'grid') { const g = Math.max(24, Math.round(Math.min(W, H) / 22)); B.alpha(0.1); for (let x = g / 2; x < W; x += g) B.line([x, 0], [x, H], C.text, 1); for (let y = g / 2; y < H; y += g) B.line([0, y], [W, y], C.text, 1); B.alpha(1); }
   else if (kind === 'dots') { const g = Math.max(22, Math.round(Math.min(W, H) / 26)); B.alpha(0.18); for (let x = g / 2; x < W; x += g) for (let y = g / 2; y < H; y += g) B.circle(x, y, 1.6, C.text); B.alpha(1); }
   else if (kind === 'grain') B.grain(W, H, dark ? 0.1 : 0.16, dark);
+  else if (kind === 'hills' || kind === 'moonlit') {
+    const night = kind === 'moonlit', S0 = Math.min(W, H), horizon = night ? C.bg : mixHex(C.bg, C.flower, dark ? 0.26 : 0.2);
+    B.vgradient(W, H, night ? C.bg2 || C.bg : C.bg2 || C.bg, horizon);
+    if (night) for (let i = 0; i < 70; i++) { const tw = 0.45 + 0.55 * Math.sin(now / 1300 + i * 2.3); B.alpha(0.1 + 0.45 * tw * hash1(i * 9.1 + 2)); B.circle(hash1(i * 12.9) * W, hash1(i * 78.2 + 5) * H * 0.62, 0.5 + hash1(i * 3.3) * 1.2, C.text); }
+    const cx = W * (night ? 0.78 : 0.72), cy = H * (night ? 0.24 : 0.36), r = S0 * (night ? 0.07 : 0.085), sun = night ? mixHex(C.text, C.bg, 0.08) : mixHex(C.flower, C.line, 0.25);
+    for (let k = 9; k >= 1; k--) { B.alpha(night ? 0.028 : 0.035); B.circle(cx, cy, r * (1 + k * 0.42), night ? sun : C.flower); }
+    B.alpha(night ? 0.95 : 0.88); B.circle(cx, cy, r, sun);
+    if (night) { B.alpha(0.13); for (const [dx, dy, k] of [[-0.3, -0.2, 0.22], [0.25, 0.15, 0.17], [-0.05, 0.4, 0.12]]) B.circle(cx + dx * r, cy + dy * r, r * k, mixHex(sun, C.bg, 0.5)); }
+    const layers = night ? 3 : 4, t = now / 1000;
+    for (let i = 0; i < layers; i++) {
+      const base = H * (0.66 + i * 0.085), amp = H * (0.032 + i * 0.006), ph = i * 1.9 + 0.6, pts: Pt[] = [[-80, H + 80]];
+      for (let x = -80; x <= W + 80; x += Math.max(24, W / 14)) pts.push([x, base - Math.sin((x / W) * (2.6 + i * 0.5) + ph + t * 0.01) * amp - Math.sin((x / W) * 7.3 + ph * 2) * amp * 0.28]);
+      pts.push([W + 80, H + 80]);
+      const k = (i + 1) / layers; B.alpha(1); B.fill(pts, night ? mixHex(mixHex(C.bg, C.stem, 0.18), '#000000', 0.15 + 0.5 * k) : mixHex(horizon, mixHex(C.stem, C.bg, 0.42), 0.22 + 0.55 * k));
+    }
+    B.alpha(1);
+  }
+  else if (kind === 'wash') {
+    for (let i = 0; i < 11; i++) {
+      const col = mixHex(C.bg, [C.flower, C.stem, C.line][i % 3], dark ? 0.32 : 0.4), x = hash1(i * 5.1 + 1) * W, y = hash1(i * 8.3 + 3) * H, r = (0.18 + hash1(i * 2.2) * 0.3) * Math.min(W, H);
+      for (let k = 0; k < 7; k++) { B.alpha(0.032); B.circle(x + Math.sin(now / 9000 + i) * 6, y + Math.cos(now / 11000 + i) * 6, r * (1 - k * 0.1), col); }
+    }
+    B.alpha(1); B.grain(W, H, dark ? 0.07 : 0.12, dark);
+  }
+  else if (kind === 'mist') {
+    B.vgradient(W, H, C.bg2 || C.bg, C.bg);
+    const fog = mixHex(C.bg, C.text, dark ? 0.55 : 0.2);
+    for (let i = 0; i < 4; i++) { const y = H * (0.28 + 0.17 * i) + Math.sin(now / 7000 + i * 2.1) * H * 0.016; for (let j = -24; j <= 24; j++) { B.alpha(0.0085 * Math.exp(-Math.pow(j / 9, 2))); B.rect(0, y + j * H * 0.0055, W, H * 0.0058, fog); } }
+    B.alpha(1);
+  }
+  else if (kind === 'halftone') {
+    const g = Math.max(14, Math.round(Math.min(W, H) / 34));
+    B.alpha(dark ? 0.2 : 0.26);
+    for (let y = g / 2, row = 0; y < H + g; y += g * 0.866, row++) for (let x = (row % 2) * g * 0.5; x < W + g; x += g) { const u = Math.pow(Math.min(1, Math.max(0, y / H)), 1.7), r = g * 0.52 * u; if (r > 0.7) B.circle(x, y, r, C.flower); }
+    B.alpha(1);
+  }
+  else if (kind === 'linen') {
+    const g = Math.max(3, Math.round(Math.min(W, H) / 220));
+    B.alpha(0.06); for (let x = 0; x < W; x += g) B.line([x, 0], [x, H], C.text, 0.7); for (let y = 0; y < H; y += g) B.line([0, y], [W, y], C.text, 0.7);
+    B.alpha(0.05); for (let x = 0; x < W; x += g * 7) B.line([x, 0], [x, H], C.text, 1.4); for (let y = 0; y < H; y += g * 7) B.line([0, y], [W, y], C.text, 1.4);
+    B.alpha(1); B.grain(W, H, dark ? 0.05 : 0.08, dark);
+  }
+  else if (kind === 'blueprint') {
+    const g = Math.max(30, Math.round(Math.min(W, H) / 12));
+    B.alpha(0.07); for (let x = 0; x < W; x += g / 5) B.line([x, 0], [x, H], C.text, 0.8); for (let y = 0; y < H; y += g / 5) B.line([0, y], [W, y], C.text, 0.8);
+    B.alpha(0.16); for (let x = 0; x < W; x += g) B.line([x, 0], [x, H], C.text, 1.1); for (let y = 0; y < H; y += g) B.line([0, y], [W, y], C.text, 1.1);
+    const m = Math.min(W, H) * 0.035; B.alpha(0.4); B.stroke([[m, m], [W - m, m], [W - m, H - m], [m, H - m], [m, m]].map(q => q as Pt), C.text, 1.3);
+    for (const [x, y, sx, sy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) { B.line([x, y], [x + sx * m * 0.9, y], C.text, 1.3); B.line([x, y], [x, y + sy * m * 0.9], C.text, 1.3); }
+    B.alpha(1);
+  }
   else if (kind === 'stars') {
     for (let i = 0; i < 140; i++) { const x = hash1(i * 12.9) * W, y = hash1(i * 78.2 + 5) * H, r = 0.5 + hash1(i * 3.3) * 1.5, tw = 0.5 + 0.5 * Math.sin(now / 900 + i * 1.7); B.alpha(0.25 + 0.6 * tw * hash1(i * 9.1 + 2)); B.circle(x, y, r, C.text); }
     B.alpha(1);
   }
 }
-export const lum = (hex: string) => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
 
 export class Renderer {
   perch: Perch[] = []; fa = new Map<number, [number, number]>(); private _now = 0;
@@ -108,6 +159,9 @@ export class Renderer {
       case 'outline': B.glyph(f, l.ch, l.x, l.y, S, { stroke: C.text, sw: Math.max(1.5, S * 0.022) }); break;
       case 'shadow': B.glyph(f, l.ch, l.x, l.y, S, { fill: C.stem, dx: S * 0.03, dy: S * 0.035, alpha: 0.5 }); B.glyph(f, l.ch, l.x, l.y, S, { fill: C.text }); break;
       case 'duo': B.glyph(f, l.ch, l.x, l.y, S, { fill: C.flower, dx: S * 0.028, dy: S * 0.02 }); B.glyph(f, l.ch, l.x, l.y, S, { fill: C.text }); break;
+      case 'soft': for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.glyph(f, l.ch, l.x, l.y, S, { fill: C.flower, dx: dx * S * 0.018, dy: dy * S * 0.018, alpha: 0.1 }); B.glyph(f, l.ch, l.x, l.y, S, { fill: C.stem, dy: S * 0.035, alpha: 0.16 }); B.glyph(f, l.ch, l.x, l.y, S, { fill: C.text, alpha: 0.97 }); break;
+      case 'riso': B.glyph(f, l.ch, l.x, l.y, S, { fill: C.flower, dx: -S * 0.014, dy: S * 0.01, alpha: 0.88 }); B.glyph(f, l.ch, l.x, l.y, S, { fill: C.stem, dx: S * 0.014, dy: -S * 0.008, alpha: 0.72 }); B.glyph(f, l.ch, l.x, l.y, S, { fill: C.text, alpha: 0.9 }); break;
+      case 'ink': B.glyph(f, l.ch, l.x, l.y, S, { fill: C.text, dx: S * 0.012, dy: S * 0.016, alpha: 0.16 }); B.glyph(f, l.ch, l.x, l.y, S, { fill: C.text, stroke: lum(C.text) > 0.5 ? '#FFFFFF' : '#000000', sw: Math.max(0.8, S * 0.004) }); break;
       default: B.glyph(f, l.ch, l.x, l.y, S, { fill: C.text });
     }
   }
@@ -121,17 +175,18 @@ export class Renderer {
     }
     const f = st.boil ? Math.floor(now / 120) : 0, amp = st.boil ? Math.max(0.8, sz * 0.01) : 0, sp = st.speed;
     const kd = (l: Letter) => (l.dead != null ? 1 - easeOut((now - l.dead) / st.wither) : 1);
+    const FB: Backend = st.finish && st.finish !== 'flat' ? new FinishBackend(B, st.finish, st.C.bg, sz) : B;
     const pass = (layer: number) => {
       for (const l of L) {
         if (l.ch === ' ') continue;
         const age = (now - l.birth) * sp, kk = kd(l);
-        const each = (e: El) => { if (e.k === 'stem') this.drawStem(B, e, l, age, kk, st, f, amp, layer); else if (e.layer === layer) this.drawEl(B, e, l, age, kk, st, f, amp); };
+        const each = (e: El) => { if (e.k === 'stem') this.drawStem(FB, e, l, age, kk, st, f, amp, layer); else if (e.layer === layer) this.drawEl(FB, e, l, age, kk, st, f, amp); };
         l.els.forEach(each); if (l.endEls) l.endEls.forEach(each);
         const i = act.indexOf(l), nx = i >= 0 ? act[i + 1] : null;
         if (l.tend.length && (l.dead != null || !nx || nx.ch === ' ')) {
           let fr = easeOut(((now - l.tb) * sp - 150) / 450);
           if (l.cut != null) fr *= 1 - easeOut(((now - l.cut) * sp) / 150) * Math.min(0.85, st.recoil / (0.6 * sz));
-          for (const e of l.tend) this.drawStem(B, e, l, age, kk, st, f, amp, layer, fr * kk);
+          for (const e of l.tend) this.drawStem(FB, e, l, age, kk, st, f, amp, layer, fr * kk);
         }
       }
     };

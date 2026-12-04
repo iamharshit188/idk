@@ -35,9 +35,9 @@ Node 22. Set `NEXT_PUBLIC_SITE_URL` in production so Open Graph URLs are absolut
 |---|---|
 | Plants | Seeded procedural vines, leaves and blooms per letter. Same text + seed = same garden, regardless of backspace history |
 | Blooms | Mixed, rose, daisy, tulip, aster, cherry, lily, lotus, sunflower, dandelion (chosen at render time, so switching is instant) |
-| Themes | 32 one-tap looks in 7 categories: Flowers (13 types), Forest, Winter, Ocean, Cosmos, Sweet, Retro. Each sets bloom, palette, stems, leaves, font, background, weather, visitors and sound; thumbnails are rendered live |
-| Styles | 33 blooms in 6 groups (flowers, forest, winter, ocean, cosmos, sweet) plus 7 mixes, bloom and leaf size, 4 stems, 6 leaves, 5 fonts, 4 lettering styles, 10 backgrounds, 49 palettes + custom + random |
-| Sound | Synthesised, no audio files: 7 instruments, 6 scales, 6 ambience beds, event sounds, reverb, volume. Letters climb the scale so words become melodies |
+| Themes | 43 one-tap looks in 8 categories: Flowers (14), Art (9: woodblock, cyanotype, risograph, paper cut-out, art nouveau, sumi ink, dark academia, pastel hotel, botanical plate), Forest, Winter, Ocean, Cosmos, Sweet, Retro. Each sets bloom, palette, stems, leaves, font, lettering, background, finish, weather, visitors, instrument, scale, ambience and music; thumbnails are rendered live |
+| Styles | 33 blooms in 6 groups plus 7 mixes, bloom and leaf size, 4 stems, 6 leaves, 12 fonts (Playfair, Cormorant, Fraunces, DM Serif, Cinzel, Pacifico, Caveat, Typewriter, DM Mono, Inter, Syne, Anton), 7 lettering styles, 17 backgrounds (hills, moonlit, wash, mist, halftone, linen, blueprint and more), 5 finishes (flat, ink line, watercolour, paper cut, line art), 71 muted palettes + custom + random |
+| Sound | Synthesised, no audio files: 9 instruments (felt piano, soft mallet, harp, glass bells, music box, kalimba, glass harmonica, warm pad, water drops), 4 generative scores (Drift, Dusk, Hush, Tide: sparse piano over a slow pad in a hall reverb, original, in the calm minimalist spirit of ambient game music), typed letters snap to the current chord so typing always sounds in tune, 6 scales, 6 ambience beds, soft event sounds, volume |
 | Life | Wind, hand-drawn boil, lean toward the pointer, 9 weather types, butterflies / bees / ladybugs / fish that perch on blooms, double-click or double-tap plants a rose |
 | Modes | Garden, Poster (10 motion presets, 4 aspect ratios, MP4/WebM and PNG-frame ZIP), Zen (types its own quotes) |
 | Sharing | `/g/<code>` regrows the exact garden with an OG image; `/api/garden` (SVG) and `/api/og` (PNG) render server-side; Share tab gives link, SVG, PNG and HTML embed |
@@ -92,8 +92,9 @@ One renderer draws everything: the same code paints the canvas, the SVG exports 
 
 ```
 npm run typecheck
-npm test               # 113 unit tests: determinism, codec/sanitize hostile input, every style x font, 40 poster combos, layout, relay, zip
-npm run build && npm run e2e   # 47 browser checks on a production server (Playwright)
+npm test               # 174 unit tests: determinism, codec/sanitize hostile input, every style x font x finish x background, theme catalog, score planner, layout, relay, zip
+npm run audio          # offline render of every instrument and score: fails on NaN, clipping, silence
+npm run build && npm run e2e   # 57 browser checks on a production server (Playwright)
 ```
 
 CI: copy `docs/ci.github-actions.yml` to `.github/workflows/` (needs a token with `workflow` scope to push).

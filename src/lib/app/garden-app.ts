@@ -33,7 +33,7 @@ export class GardenApp {
     this.reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.applySound(s);
   }
-  private applySound(s: Settings) { this.sound.configure({ sound: s.sound, volume: s.volume, instrument: s.instrument, scale: s.scale, ambience: s.ambience, sfx: s.sfx }); }
+  private applySound(s: Settings) { this.sound.configure({ sound: s.sound, volume: s.volume, instrument: s.instrument, scale: s.scale, ambience: s.ambience, sfx: s.sfx, score: s.score }); }
   now() { return performance.now(); }
   text() { return this.scene.text(); }
   /** replace settings; regenerates plants when the seed/density/font changes (they are baked at birth) */

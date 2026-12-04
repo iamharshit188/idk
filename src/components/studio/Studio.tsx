@@ -5,7 +5,7 @@ import { PALETTES, RANDOM_PALETTE } from '@/engine/config/palettes';
 import { renderGardenSvg } from '@/engine/garden/svg';
 import { DEFAULTS, sanitize, type Settings } from '@/engine/config/settings';
 import { resolvePalette } from '@/engine/config/theme';
-import { lum } from '@/engine/draw/render';
+import { lum } from '@/engine/core/color';
 import { GardenApp, QUOTES } from '@/lib/app/garden-app';
 import { clientFonts, loadFont } from '@/lib/platform/fonts-client';
 import { LiveClient, randomName, type Roster } from '@/lib/live/client';

@@ -1,7 +1,7 @@
 import { DEFAULTS, sanitize, type Settings } from '@/engine/config/settings';
 import { CUSTOM_PALETTE } from '@/engine/config/palettes';
 /** Share codes: `v2.` + base64url(JSON). Only visual settings travel; every field is re-validated on decode. */
-const VISUAL = ['palette', 'randomSeed', 'bloom', 'stem', 'leaf', 'font', 'typeStyle', 'bg', 'density', 'wind', 'weight', 'seed', 'boil', 'ambient', 'bloomSize', 'leafSize', 'critters'] as const;
+const VISUAL = ['palette', 'randomSeed', 'bloom', 'stem', 'leaf', 'font', 'typeStyle', 'bg', 'density', 'wind', 'weight', 'seed', 'boil', 'ambient', 'bloomSize', 'leafSize', 'critters', 'finish'] as const;
 export const MAX_TEXT = 120;
 const b64u = (s: string) => { const bytes = new TextEncoder().encode(s); let bin = ''; bytes.forEach(b => (bin += String.fromCharCode(b))); return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64u = (s: string) => { const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/')); const bytes = Uint8Array.from(bin, c => c.charCodeAt(0)); return new TextDecoder().decode(bytes); };
