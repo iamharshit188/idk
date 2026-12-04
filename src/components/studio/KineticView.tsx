@@ -2,8 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CanvasBackend } from '@/engine/draw/backend';
 import { ASPECTS, FONT_IDS, type AspectId } from '@/engine/config/settings';
-import { PALETTES } from '@/engine/config/palettes';
-import { K_BARS, K_DEFAULTS, K_MAX_TEXT, K_PATTERNS, type KSettings } from '@/engine/kinetic/config';
+import { K_BARS, K_BLUR, K_DEFAULTS, K_MAX_TEXT, K_PALETTES, K_PATTERNS, type KSettings } from '@/engine/kinetic/config';
 import { TEMPLATES, cleanK, kFont, skipped, kPattern, kSize, loopSeconds, renderKinetic, renderKineticSvg, templateById } from '@/engine/kinetic/render';
 import { Beat } from '@/lib/audio/beat';
 import { clientFonts, loadFont } from '@/lib/platform/fonts-client';
@@ -11,7 +10,7 @@ import { loadKinetic, saveKinetic } from '@/lib/platform/storage';
 import { Btn, Chips, Slider } from '@/components/ui/controls';
 
 const download = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-const SWATCHES = ['Rose noir', 'Riso', 'Cut-out', 'Night market', 'Cyanotype', 'Nebula', 'Sunset', 'Poppy field', 'Retro print', 'Cotton', 'Moon garden', 'Sunflower', 'Velvet', 'Aster'];
+const BLUR_OPTS = K_BLUR as unknown as Record<string, string>;
 const PATTERN_OPTS = { auto: 'Template', ...K_PATTERNS } as Record<string, string>;
 const FONT_OPTS = { auto: 'Template', ...FONT_IDS } as Record<string, string>;
 const BAR_OPTS = Object.fromEntries(K_BARS.map(b => [String(b), `${b} bars`])) as Record<string, string>;
@@ -25,13 +24,13 @@ const fitSize = (w: number, h: number, max: number): [number, number] => { const
 export function KineticView({ toast }: { toast: (m: string) => void }) {
   const cv = useRef<HTMLCanvasElement>(null), beat = useRef<Beat | null>(null), idle0 = useRef(0), busy = useRef(false), taps = useRef<number[]>([]), alive = useRef(true), cancelRec = useRef(false), reduced = useRef(false);
   const [k, setK] = useState<KSettings>(K_DEFAULTS), [playing, setPlaying] = useState(false), [thumbs, setThumbs] = useState<Record<string, string>>({}), [ready, setReady] = useState(false), [recording, setRecording] = useState(false), [prog, setProg] = useState(0);
-  const kRef = useRef(k); kRef.current = k; const recRef = useRef(recording); recRef.current = recording; const playRef = useRef(playing); playRef.current = playing;
+  const kRef = useRef(k), qRef = useRef(1); kRef.current = k; const recRef = useRef(recording); recRef.current = recording; const playRef = useRef(playing); playRef.current = playing;
   const tpl = templateById(k.template), set = useCallback((p: Partial<KSettings>) => setK(prev => { const n = cleanK({ ...prev, ...p }, prev); saveKinetic(n); return n; }), []);
   const font = kFont(k, tpl);
 
   useEffect(() => { alive.current = true; reduced.current = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches; setK(loadKinetic()); beat.current = new Beat(); idle0.current = performance.now(); return () => { alive.current = false; beat.current?.dispose(); beat.current = null; }; }, []);
-  useEffect(() => { let off = false; Promise.all([...new Set(TEMPLATES.map(t => t.font))].map(f => loadFont(clientFonts, f))).then(() => { if (!off) setReady(true); }); return () => { off = true; }; }, []);
-  useEffect(() => { let off = false; loadFont(clientFonts, font).then(() => { if (!off) setReady(true); }); return () => { off = true; }; }, [font]);
+  useEffect(() => { let off = false; Promise.all([...new Set(TEMPLATES.flatMap(t => [t.font, ...(t.extra ?? [])]))].map(f => loadFont(clientFonts, f))).then(() => { if (!off) setReady(true); }); return () => { off = true; }; }, []);
+  useEffect(() => { let off = false; Promise.all([font, ...(tpl.extra ?? [])].map(f => loadFont(clientFonts, f))).then(() => { if (!off) setReady(true); }); return () => { off = true; }; }, [font, tpl]);
 
   const now = useCallback(() => { const b = beat.current; if (playRef.current && b?.playing) return b.time() ?? 0; if (reduced.current) return (STILL * 60) / kRef.current.bpm; return (performance.now() - idle0.current) / 1000; }, []);
   /** keep the beat position when tempo changes, so the edit does not jump */
@@ -43,17 +42,18 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   // preview loop
   const size = useMemo(() => kSize(k), [k]), [pw, ph] = fitSize(size[0], size[1], PREVIEW_MAX);
   useEffect(() => {
-    let raf = 0, skip = 0; const c = cv.current; if (!c) return; const g = c.getContext('2d')!, B = new CanvasBackend(g, clientFonts);
+    let raf = 0, skip = 0, ema = 0, n = 0; const c = cv.current; if (!c) return; const g = c.getContext('2d')!, B = new CanvasBackend(g, clientFonts);
     const loop = () => {
       raf = requestAnimationFrame(loop); if (recRef.current && (skip++ & 1)) return; const s = kRef.current, t = now(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, c.width, c.height);
-      renderKinetic(B, clientFonts, s, t, c.width, c.height);
+      const t0 = performance.now(); renderKinetic(B, clientFonts, s, t, c.width, c.height, qRef.current); const ms = performance.now() - t0; ema = ema ? ema * 0.9 + ms * 0.1 : ms;
+      if (++n % 6 === 0) { const q0 = qRef.current; qRef.current = ema > 17 ? Math.max(0.2, q0 - 0.35) : ema < 8 ? Math.min(1, q0 + 0.05) : q0; if (qRef.current !== q0) ema = 0; }
     };
     raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
   }, [now, pw, ph]);
 
   // template thumbnails follow the text (debounced)
   useEffect(() => {
-    if (!ready) return; const id = setTimeout(() => { const o: Record<string, string> = {}; for (const t of TEMPLATES) { try { const s = cleanK({ ...kRef.current, template: t.id, bpm: t.bpm, palette: -1, font: 'auto', aspect: '1:1' }); o[t.id] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderKineticSvg(clientFonts, s, (2.3 * 60) / t.bpm, 200, 200)); } catch { /* skip */ } } setThumbs(o); }, 220);
+    if (!ready) return; const id = setTimeout(() => { const o: Record<string, string> = {}; for (const t of TEMPLATES) { try { const s = cleanK({ ...kRef.current, template: t.id, bpm: t.bpm, palette: -1, font: 'auto', aspect: '1:1', mblur: 'off' }); o[t.id] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderKineticSvg(clientFonts, s, (3.5 * 60) / t.bpm, 200, 200)); } catch { /* skip */ } } setThumbs(o); }, 220);
     return () => clearTimeout(id);
   }, [k.text, k.energy, k.seed, ready]);
 
@@ -68,7 +68,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   useEffect(() => { const cur = kRef.current; if (playRef.current && beat.current) beat.current.start(cur.bpm, kPattern(cur, templateById(cur.template)), cur.volume, now()); }, [restartKey, now]);
 
   const tap = () => { const t = performance.now(), a = taps.current; if (a.length && t - a[a.length - 1] > 2200) a.length = 0; a.push(t); if (a.length > 6) a.shift(); if (a.length >= 3) { const iv = (a[a.length - 1] - a[0]) / (a.length - 1), bpm = Math.round(60000 / iv); if (bpm >= 60 && bpm <= 180) { retempo(bpm); set({ bpm }); } } };
-  const shuffle = () => { const t = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)], p = SWATCHES[Math.floor(Math.random() * SWATCHES.length)]; const idx = PALETTES.findIndex(q => q.n === p); retempo(t.bpm); set({ template: t.id, bpm: t.bpm, palette: Math.random() < 0.5 ? -1 : idx, pattern: 'auto', font: 'auto' }); };
+  const shuffle = () => { const t = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)], idx = Math.floor(Math.random() * K_PALETTES.length); retempo(t.bpm); set({ template: t.id, bpm: t.bpm, palette: Math.random() < 0.5 ? -1 : idx, pattern: 'auto', font: 'auto' }); };
 
   const render = async (w: number, h: number, t: number) => { await loadFont(clientFonts, font); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; renderKinetic(new CanvasBackend(g, clientFonts), clientFonts, kRef.current, t, w, h); return c; };
   const png = async () => {
@@ -87,7 +87,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
       const vs = c.captureStream(30), as = pat === 'off' ? null : b.stream(); as?.getAudioTracks().forEach(t => vs.addTrack(t));
       rec = new MediaRecorder(vs, { mimeType: mime, videoBitsPerSecond: 6e6 }); const chunks: Blob[] = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); }; rec.start(250);
       let shown = -1;
-      await new Promise<void>(res => { const loop = () => { if (cancelRec.current || !alive.current) { res(); return; } const t = b.time() ?? 0; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); renderKinetic(B, clientFonts, kRef.current, t, w, h); const pc = Math.min(100, Math.floor((t / len) * 100)); if (pc !== shown) { shown = pc; setProg(pc); } if (t >= len) res(); else requestAnimationFrame(loop); }; loop(); });
+      await new Promise<void>(res => { const loop = () => { if (cancelRec.current || !alive.current) { res(); return; } const t = b.time() ?? 0; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); renderKinetic(B, clientFonts, kRef.current, t, w, h, qRef.current); const pc = Math.min(100, Math.floor((t / len) * 100)); if (pc !== shown) { shown = pc; setProg(pc); } if (t >= len) res(); else requestAnimationFrame(loop); }; loop(); });
       const done = new Promise<void>(r => { rec!.onstop = () => r(); }); if (rec.state !== 'inactive') rec.stop(); await done;
       if (!alive.current) return;
       if (cancelRec.current) { toast('Recording cancelled'); return; }
@@ -124,8 +124,10 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
         <div className="field"><div className="lbl">Colour</div>
           <div className="kpal" role="radiogroup" aria-label="Kinetic colours">
             <button role="radio" aria-checked={k.palette === -1} className={'ksw auto' + (k.palette === -1 ? ' on' : '')} onClick={() => set({ palette: -1 })} data-testid="k-pal-auto" aria-label="Template colours">Auto</button>
-            {SWATCHES.map(n => { const i = PALETTES.findIndex(q => q.n === n), p = PALETTES[i]; return <button key={n} role="radio" aria-checked={k.palette === i} className={'ksw' + (k.palette === i ? ' on' : '')} onClick={() => set({ palette: i })} title={n} aria-label={n} data-testid={`k-pal-${i}`} style={{ background: `linear-gradient(135deg, ${p.bg} 50%, ${p.flower} 50%)` }} />; })}
+            {K_PALETTES.map((p, i) => <button key={p.n} role="radio" aria-checked={k.palette === i} className={'ksw' + (k.palette === i ? ' on' : '')} onClick={() => set({ palette: i })} title={p.n} aria-label={p.n} data-testid={`k-pal-${i}`} style={{ background: `linear-gradient(135deg, ${p.bg} 50%, ${p.a} 50%)` }} />)}
           </div></div>
+        <Chips label="Motion blur" value={k.mblur} options={BLUR_OPTS} onChange={v => set({ mblur: v as KSettings['mblur'] })} />
+        <Slider label="Film FX" value={k.fx} min={0} max={1.5} step={0.05} onChange={v => set({ fx: v })} fmt={v => Math.round(v * 100) + '%'} />
         <Chips label="Typeface" value={k.font as string} options={FONT_OPTS} onChange={v => set({ font: v as KSettings['font'] })} />
         <Chips label="Length" value={String(k.bars)} options={BAR_OPTS} onChange={v => set({ bars: Number(v) as KSettings['bars'] })} />
         <div className="row"><Btn onClick={png} testid="k-png">PNG</Btn><Btn onClick={video} testid="k-video">Video</Btn></div>

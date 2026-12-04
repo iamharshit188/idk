@@ -1,29 +1,48 @@
 import { ASPECTS, FONT_IDS, type AspectId, type FontId } from '@/engine/config/settings';
-import { PALETTES } from '@/engine/config/palettes';
 import { clamp, own } from '@/engine/core/rng';
 
 export const K_PATTERNS = { off: 'Silent', kick: 'Four floor', lofi: 'Lo-fi', house: 'House', trap: 'Trap', broken: 'Broken' } as const;
 export type PatternId = keyof typeof K_PATTERNS;
 export const K_MAX_TEXT = 120;
+export const K_BLUR = { off: 'Off', soft: 'Soft', heavy: 'Heavy' } as const;
+export type BlurId = keyof typeof K_BLUR;
+/** Palettes made for motion: a dark or light ground, a text colour, two accents (a = hero, b = alert) and a hairline colour. */
+export interface KPal { n: string; bg: string; bg2: string; fg: string; a: string; b: string; line: string }
+const KP = (n: string, bg: string, bg2: string, fg: string, a: string, b: string, line: string): KPal => ({ n, bg, bg2, fg, a, b, line });
+export const K_PALETTES: KPal[] = [
+  KP('ctOS', '#05080D', '#0A1622', '#E6F6FF', '#19E0FF', '#FFB02E', '#1B3A4E'),
+  KP('Hack green', '#000A03', '#02160A', '#D2FFE2', '#19FF73', '#E6FF4F', '#0D3A1E'),
+  KP('Alert', '#0B0508', '#1A070D', '#FFF1F0', '#FF2A3C', '#FFD23D', '#4A1520'),
+  KP('Neon', '#0A0614', '#170A2E', '#FFF5FF', '#FF2BD6', '#2BF0FF', '#3A1B63'),
+  KP('Amber CRT', '#0E0802', '#1C1004', '#FFE9C2', '#FFA21A', '#FF5A1A', '#4A2C0A'),
+  KP('Cine', '#070B10', '#0F1822', '#F3EBDD', '#FF8A3D', '#2FB5C8', '#2A3946'),
+  KP('Swiss', '#F2EFE8', '#E7E3D8', '#111111', '#E4261B', '#1B4DE4', '#BDB8A8'),
+  KP('Mono', '#0A0A0A', '#161616', '#F5F5F5', '#FFFFFF', '#8A8A8A', '#333333'),
+  KP('Violet', '#08051A', '#140B38', '#F3EEFF', '#8B5CFF', '#FF5CA8', '#2E2160'),
+  KP('Acid', '#0A0D02', '#151B04', '#F7FFE0', '#C6FF1A', '#FF3D7F', '#3A4A0A'),
+  KP('Ice', '#EAF4FA', '#D6E8F3', '#0A1A26', '#0A84FF', '#FF3B6B', '#9FBFD3'),
+  KP('Sunset', '#12060E', '#2A0C1E', '#FFF0E6', '#FF6B3D', '#FFC53D', '#5C1F38')
+];
 export const K_BARS = [4, 8, 16] as const;
 export type KBars = (typeof K_BARS)[number];
 
 /** Everything a kinetic edit needs. `palette` -1 and `font`/`pattern` 'auto' mean "whatever the template ships with". */
-export interface KSettings { template: string; text: string; bpm: number; aspect: AspectId; palette: number; font: FontId | 'auto'; pattern: PatternId | 'auto'; energy: number; bars: KBars; volume: number; seed: number }
-export const K_DEFAULTS: KSettings = { template: 'slam', text: 'make it loud', bpm: 120, aspect: '9:16', palette: -1, font: 'auto', pattern: 'auto', energy: 1, bars: 8, volume: 0.7, seed: 7 };
+export interface KSettings { template: string; text: string; bpm: number; aspect: AspectId; palette: number; font: FontId | 'auto'; pattern: PatternId | 'auto'; energy: number; bars: KBars; volume: number; seed: number; mblur: BlurId; fx: number }
+export const K_DEFAULTS: KSettings = { template: 'ctos', text: 'make it loud', bpm: 120, aspect: '9:16', palette: -1, font: 'auto', pattern: 'auto', energy: 1, bars: 8, volume: 0.7, seed: 7, mblur: 'soft', fx: 1 };
 
 const num = (v: unknown, d: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : d);
 /** Accepts anything (localStorage) and returns valid settings; `templates` is the list of known template ids. */
 export function sanitizeK(raw: unknown, templates: string[], base: KSettings = K_DEFAULTS): KSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const bars = K_BARS.includes(r.bars as KBars) ? (r.bars as KBars) : base.bars;
-  const pal = typeof r.palette === 'number' && Number.isInteger(r.palette) && (r.palette === -1 || (r.palette >= 0 && r.palette < PALETTES.length)) ? r.palette : base.palette;
+  const pal = typeof r.palette === 'number' && Number.isInteger(r.palette) && (r.palette === -1 || (r.palette >= 0 && r.palette < K_PALETTES.length)) ? r.palette : base.palette;
   return {
     template: typeof r.template === 'string' && templates.includes(r.template) ? r.template : base.template,
     text: typeof r.text === 'string' ? r.text.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, K_MAX_TEXT) : base.text,
     bpm: Math.round(num(r.bpm, base.bpm, 60, 180)), aspect: own(ASPECTS, r.aspect) ? (r.aspect as AspectId) : base.aspect, palette: pal,
     font: r.font === 'auto' || own(FONT_IDS, r.font) ? (r.font as FontId | 'auto') : base.font,
     pattern: r.pattern === 'auto' || own(K_PATTERNS, r.pattern) ? (r.pattern as PatternId | 'auto') : base.pattern,
-    energy: num(r.energy, base.energy, 0.4, 1.6), bars, volume: num(r.volume, base.volume, 0, 1), seed: Math.floor(num(r.seed, base.seed, -1e9, 1e9))
+    energy: num(r.energy, base.energy, 0.4, 1.6), bars, volume: num(r.volume, base.volume, 0, 1), seed: Math.floor(num(r.seed, base.seed, -1e9, 1e9)),
+    mblur: own(K_BLUR, r.mblur) ? (r.mblur as BlurId) : base.mblur, fx: num(r.fx, base.fx, 0, 1.5)
   };
 }

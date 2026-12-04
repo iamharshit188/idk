@@ -1,4 +1,4 @@
-import type { Backend, GlyphStyle } from '@/engine/draw/backend';
+import type { Backend, GlyphStyle, GroupOpts } from '@/engine/draw/backend';
 import type { Pt } from '@/engine/core/geom';
 import type { FinishId } from '@/engine/config/settings';
 import { lum, mixHex } from '@/engine/core/color';
@@ -37,5 +37,7 @@ export class FinishBackend implements Backend {
   alpha(a: number) { this.a = a; this.B.alpha(a); }
   gradient(W: number, H: number, i: string, o: string) { this.B.gradient(W, H, i, o); }
   vgradient(W: number, H: number, t: string, b: string) { this.B.vgradient(W, H, t, b); }
-  grain(W: number, H: number, amount: number, dark: boolean) { this.B.grain(W, H, amount, dark); }
+  grain(W: number, H: number, amount: number, dark: boolean, seed?: number) { this.B.grain(W, H, amount, dark, seed); }
+  group(o: GroupOpts, fn: (B: Backend) => void) { this.B.group(o, fn); }
+  scan(W: number, H: number, gap: number, amount: number, col: string) { this.B.scan(W, H, gap, amount, col); }
 }

@@ -254,14 +254,15 @@ try {
   });
   await check('kinetic: text, template, shape, colour, typeface, length controls apply and persist', async () => {
     await p.fill('[data-testid=k-text]', 'feel the beat'); ok((await p.getAttribute('[data-testid=kinetic-canvas]', 'aria-label')).includes('feel the beat'), 'label');
-    await p.click('[data-testid=k-tpl-tunnel]'); eq(await p.getAttribute('[data-testid=k-tpl-tunnel]', 'aria-checked'), 'true'); eq(await p.inputValue('[data-testid=slider-tempo]'), '128');
+    await p.click('[data-testid=k-tpl-fly]'); eq(await p.getAttribute('[data-testid=k-tpl-fly]', 'aria-checked'), 'true'); eq(await p.inputValue('[data-testid=slider-tempo]'), '128');
     await p.click('[data-testid="shape-16:9"]'); const d = await p.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'); return [c.width, c.height]; }); ok(d[0] > d[1], 'wide ' + d);
-    await p.click('[data-testid=k-pal-auto]'); await p.click('[data-testid=beat-house]'); await p.click('[data-testid=typeface-heavy]'); await p.click('[data-testid=length-4]'); await p.fill('[data-testid=slider-energy]', '1.3');
+    await p.click('[data-testid=k-pal-auto]'); await p.click('[data-testid=beat-house]'); await p.click('[data-testid=typeface-heavy]'); await p.click('[data-testid=length-4]'); await p.fill('[data-testid=slider-energy]', '1.3'); await p.click('[data-testid="motion blur-heavy"]'); await p.fill('[data-testid=slider-film-fx]', '0.4'); await p.click('[data-testid=k-pal-3]');
     await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); await p.click('[data-testid=mode-kinetic]'); await p.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]');
-    eq(await p.inputValue('[data-testid=k-text]'), 'feel the beat'); eq(await p.getAttribute('[data-testid=k-tpl-tunnel]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid=beat-house]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid="shape-16:9"]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid=length-4]', 'aria-checked'), 'true');
+    eq(await p.inputValue('[data-testid=k-text]'), 'feel the beat'); eq(await p.getAttribute('[data-testid=k-tpl-fly]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid=beat-house]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid="shape-16:9"]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid=length-4]', 'aria-checked'), 'true');
+    eq(await p.getAttribute('[data-testid="motion blur-heavy"]', 'aria-checked'), 'true'); eq(await p.inputValue('[data-testid=slider-film-fx]'), '0.4'); eq(await p.getAttribute('[data-testid=k-pal-3]', 'aria-checked'), 'true');
   });
   await check('kinetic: every template draws something different on the canvas', async () => {
-    const seen = new Set(); for (const id of ['slam', 'stack', 'marquee', 'tunnel', 'wave', 'glitch', 'type', 'spin', 'echo', 'karaoke', 'drop', 'grid']) { await p.click(`[data-testid=k-tpl-${id}]`); await p.waitForTimeout(350); seen.add(await p.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) | 0; return h; })); }
+    const seen = new Set(); for (const id of ['ctos', 'breach', 'rain', 'net', 'slam', 'lines', 'fly', 'liquid', 'swiss', 'cine', 'karaoke', 'orbit']) { await p.click(`[data-testid=k-tpl-${id}]`); await p.waitForTimeout(350); seen.add(await p.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) | 0; return h; })); }
     ok(seen.size >= 10, 'distinct frames ' + seen.size);
   });
   await check('kinetic: play starts the beat clock, dots move, drums synthesise, tempo change keeps playing', async () => {
@@ -300,19 +301,19 @@ try {
   await check('kinetic: awkward text (empty, blank, emoji, RTL, CJK, markup, 120 chars) never breaks the canvas', async () => {
     const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2);
     for (const t of ['', '   ', 'hi 🎉🔥', 'مرحبا بالعالم', '日本語のテキスト', '<img src=x onerror=alert(1)>', 'W'.repeat(120), 'a b c d e f g h i j k l m n o p q r s t u v w x y z']) {
-      await q.fill('[data-testid=k-text]', t); for (const id of ['slam', 'marquee', 'tunnel', 'glitch', 'karaoke', 'grid']) { await q.click(`[data-testid=k-tpl-${id}]`); await q.waitForTimeout(60); }
+      await q.fill('[data-testid=k-text]', t); for (const id of ['slam', 'rain', 'fly', 'breach', 'karaoke', 'swiss']) { await q.click(`[data-testid=k-tpl-${id}]`); await q.waitForTimeout(60); }
       ok((await q.getAttribute('[data-testid=kinetic-canvas]', 'aria-label')).startsWith('Kinetic typography'), 'label');
     }
     await q.waitForTimeout(300); ok(await q.evaluate(() => !document.querySelector('img[alt=""][src*="onerror"]') && !document.querySelector('[data-testid=kinetic] img[onerror]')), 'no injected markup'); await c2.close();
   });
   await check('kinetic: rapid template, shape and tempo changes while playing keep the beat running', async () => {
     const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2); await q.click('[data-testid=k-play]');
-    const ids = ['slam', 'stack', 'marquee', 'tunnel', 'wave', 'glitch', 'type', 'spin', 'echo', 'karaoke', 'drop', 'grid'];
+    const ids = ['ctos', 'breach', 'rain', 'net', 'slam', 'lines', 'fly', 'liquid', 'swiss', 'cine', 'karaoke', 'orbit'];
     for (let i = 0; i < 48; i++) { await q.click(`[data-testid=k-tpl-${ids[i % 12]}]`); if (i % 7 === 0) await q.click(`[data-testid="shape-${['9:16', '1:1', '4:5', '16:9'][i % 4]}"]`); if (i % 5 === 0) await q.fill('[data-testid=slider-tempo]', String(70 + i)); }
     eq(await q.textContent('[data-testid=k-play]'), 'Stop beat'); const a = await kHash(q); await q.waitForTimeout(250); ok(a !== await kHash(q), 'still animating'); await q.click('[data-testid=k-play]'); await c2.close();
   });
   await check('kinetic: tap tempo sets the tempo from the tap interval', async () => {
-    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2); for (let i = 0; i < 5; i++) { await q.click('[data-testid=k-tap]'); await q.waitForTimeout(500); }
+    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2); await q.evaluate(() => new Promise(res => { let n = 0; const go = () => { document.querySelector('[data-testid=k-tap]').click(); if (++n < 5) setTimeout(go, 500); else res(); }; go(); }));
     const bpm = +(await q.inputValue('[data-testid=slider-tempo]')); ok(bpm >= 105 && bpm <= 135, 'bpm ' + bpm); await c2.close();
   });
   await check('kinetic: reduced motion holds a still frame until play is pressed', async () => {
@@ -337,8 +338,8 @@ try {
     eq(b.subarray(0, 4).toString('hex'), '1a45dfa3'); ok(!b.includes(Buffer.from('A_OPUS')), 'no opus track'); await q.waitForTimeout(1500); eq(n, 1, 'one download'); await c2.close();
   });
   await check('kinetic: keyboard reaches template, colour and shape controls and activates them', async () => {
-    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2); await q.focus('[data-testid=k-tpl-wave]'); await q.keyboard.press('Enter'); eq(await q.getAttribute('[data-testid=k-tpl-wave]', 'aria-checked'), 'true');
-    await q.focus('[data-testid=k-tpl-glitch]'); await q.keyboard.press('Space'); eq(await q.getAttribute('[data-testid=k-tpl-glitch]', 'aria-checked'), 'true');
+    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2); await q.focus('[data-testid=k-tpl-liquid]'); await q.keyboard.press('Enter'); eq(await q.getAttribute('[data-testid=k-tpl-liquid]', 'aria-checked'), 'true');
+    await q.focus('[data-testid=k-tpl-breach]'); await q.keyboard.press('Space'); eq(await q.getAttribute('[data-testid=k-tpl-breach]', 'aria-checked'), 'true');
     await q.focus('[data-testid=k-pal-auto]'); await q.keyboard.press('Enter'); eq(await q.getAttribute('[data-testid=k-pal-auto]', 'aria-checked'), 'true');
     await q.focus('[data-testid="shape-1:1"]'); await q.keyboard.press('Enter'); eq(await q.getAttribute('[data-testid="shape-1:1"]', 'aria-checked'), 'true');
     const nm = await q.evaluate(() => [...document.querySelectorAll('.pside button, .pside textarea, .pside input')].filter(e => !(e.getAttribute('aria-label') || e.textContent.trim() || e.title)).map(e => e.outerHTML.slice(0, 60))); eq(nm, [], 'every control has an accessible name'); await c2.close();

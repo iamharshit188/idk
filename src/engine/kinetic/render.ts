@@ -1,16 +1,14 @@
 import { SvgBackend, type Backend } from '@/engine/draw/backend';
 import type { FontStore } from '@/engine/core/fonts';
 import { ASPECTS, type FontId } from '@/engine/config/settings';
-import { PALETTES } from '@/engine/config/palettes';
-import { K_DEFAULTS, sanitizeK, type KSettings, type PatternId } from '@/engine/kinetic/config';
+import { K_DEFAULTS, K_PALETTES, sanitizeK, type KSettings, type PatternId } from '@/engine/kinetic/config';
 import { TEMPLATES, templateById, type KTemplate } from '@/engine/kinetic/templates';
-import type { KF, Pal } from '@/engine/kinetic/kit';
+import { mT, mR, mS, mul, type KF, type Pal, type M } from '@/engine/kinetic/kit';
+import { ease, kick, wiggle } from '@/engine/kinetic/anim';
+import { post } from '@/engine/kinetic/fx';
 
 export const cleanK = (raw: unknown, base: KSettings = K_DEFAULTS) => sanitizeK(raw, TEMPLATES.map(t => t.id), base);
-export const kPalette = (s: KSettings, tpl: KTemplate): Pal => {
-  const p = (s.palette >= 0 ? PALETTES[s.palette] : PALETTES.find(q => q.n === tpl.palette)) || PALETTES[0];
-  return { bg: p.bg, bg2: p.bg2 || p.bg, fg: p.text, a: p.flower, b: p.stem, line: p.line };
-};
+export const kPalette = (s: KSettings, tpl: KTemplate): Pal => { const p = K_PALETTES[s.palette >= 0 ? s.palette : tpl.palette] || K_PALETTES[0]; return { bg: p.bg, bg2: p.bg2, fg: p.fg, a: p.a, b: p.b, line: p.line }; };
 export const kFont = (s: KSettings, tpl: KTemplate): FontId => (s.font === 'auto' ? tpl.font : s.font);
 export const kPattern = (s: KSettings, tpl: KTemplate): PatternId => (s.pattern === 'auto' ? tpl.pattern : s.pattern);
 export const kSize = (s: KSettings): [number, number] => { const a = ASPECTS[s.aspect]; return [a[0], a[1]]; };
@@ -21,13 +19,34 @@ export const drawable = (fonts: FontStore, font: string, text: string) => [...te
 export const skipped = (fonts: FontStore, font: string, text: string) => [...text.replace(/[\u200b-\u200d\u2060\ufe0e\ufe0f\s]/g, '')].filter(ch => !fonts.covers(font, ch)).length;
 const words = (text: string, caps: boolean) => { const w = text.split(/\s+/).filter(Boolean).slice(0, 40).map(x => (caps ? x.toUpperCase() : x)); return w.length ? w : [caps ? 'TYPE' : 'type', caps ? 'SOMETHING' : 'something']; };
 
-/** One frame of a kinetic edit at time t (seconds). Pure: same settings + time -> same picture, on canvas or as SVG. */
-export function renderKinetic(B: Backend, fonts: FontStore, s: KSettings, t: number, W: number, H: number): void {
-  const tpl = templateById(s.template), spb = 60 / s.bpm, beat = Math.max(0, t) / spb, step = Math.floor(beat);
-  const f: KF = { B, fonts, font: kFont(s, tpl), W, H, S: Math.min(W, H), t, beat, step, frac: beat - step, bar: Math.floor(step / 4), inBar: step % 4, spb, words: words(drawable(fonts, kFont(s, tpl), tpl.caps ? s.text.toUpperCase() : s.text), tpl.caps), text: drawable(fonts, kFont(s, tpl), s.text), pal: kPalette(s, tpl), e: s.energy, seed: s.seed };
-  B.alpha(1); tpl.draw(f); B.alpha(1);
+const SAMPLES = { off: 1, soft: 3, heavy: 6 } as const;
+/** how many motion-blur samples a frame uses at quality q (0..1) */
+export const blurSamples = (s: KSettings, q = 1) => Math.max(1, Math.round(1 + (SAMPLES[s.mblur] - 1) * Math.max(0, Math.min(1, q))));
+
+function frameAt(B: Backend, fonts: FontStore, s: KSettings, tpl: KTemplate, t: number, W: number, H: number, sub: number): KF {
+  const spb = 60 / s.bpm, beat = Math.max(0, t) / spb, step = Math.floor(beat), font = kFont(s, tpl);
+  return { B, fonts, font, W, H, S: Math.min(W, H), t, beat, step, frac: beat - step, bar: Math.floor(step / 4), inBar: step % 4, spb, words: words(drawable(fonts, font, tpl.caps ? s.text.toUpperCase() : s.text), tpl.caps), text: drawable(fonts, font, s.text), pal: kPalette(s, tpl), e: s.energy, seed: s.seed, fx: s.fx, sub };
+}
+/** the virtual camera: a punch on every kick, handheld wiggle, a slow push, optional roll */
+function camera(f: KF, c: NonNullable<KTemplate['cam']>): M {
+  const k = kick(f.frac, 6) * f.e, push = 0.5 - 0.5 * Math.cos((f.beat * Math.PI) / 8), sh = (c.shake || 0) * k, hand = c.hand || 0;
+  const dx = wiggle(f.t, 21, (sh * 0.02 + hand * 0.004) * f.S, 1), dy = wiggle(f.t, 19, (sh * 0.02 + hand * 0.004) * f.S, 2), roll = wiggle(f.t, 13, sh * 0.02 + hand * 0.003, 3) + (c.roll || 0) * ease.io(0.5 - 0.5 * Math.cos((f.beat * Math.PI) / 4));
+  const need = 1 + Math.abs(roll) * (Math.max(f.W, f.H) / Math.min(f.W, f.H)) + 2 * Math.max(Math.abs(dx) / f.W, Math.abs(dy) / f.H) + 0.004, zoom = (1 + (c.punch || 0) * k + (c.drift || 0) * push) * need;
+  return mul(mul(mul(mT(f.W / 2 + dx, f.H / 2 + dy), mR(roll)), mS(zoom)), mT(-f.W / 2, -f.H / 2));
+}
+
+/**
+ * One frame of a kinetic edit at time t (seconds). Pure: same settings + time -> same picture, on canvas or as SVG.
+ * Motion blur is real: the frame is the average of several sub-frames across the shutter interval, each a full render of the template.
+ * q (0..1) trades blur quality for speed.
+ */
+export function renderKinetic(B: Backend, fonts: FontStore, s: KSettings, t: number, W: number, H: number, q = 1): void {
+  const tpl = templateById(s.template), n = blurSamples(s, q), shutter = tpl.shutter ?? (s.mblur === 'heavy' ? 0.09 : 0.06);
+  const one = (b: Backend, tt: number, sub: number) => { const f = frameAt(b, fonts, s, tpl, tt, W, H, sub); b.alpha(1); b.group({ m: camera(f, tpl.cam || {}) }, bb => tpl.draw({ ...f, B: bb })); b.alpha(1); };
+  for (let k = 0; k < n; k++) { const tt = n === 1 ? t : t - shutter * (1 - k / (n - 1)); if (k === 0) one(B, tt, n > 1 ? 1 : 0); else B.group({ alpha: 1 / (k + 1) }, b => one(b, tt, 1)); }
+  const f = frameAt(B, fonts, s, tpl, t, W, H, 0); if (tpl.look) post(f, tpl.look); B.alpha(1);
 }
 export function renderKineticSvg(fonts: FontStore, s: KSettings, t: number, W?: number, H?: number): string {
-  const [w, h] = W && H ? [W, H] : kSize(s), B = new SvgBackend(fonts); renderKinetic(B, fonts, s, t, w, h); return B.done(w, h, s.text.slice(0, 60) || 'Kinetic');
+  const [w, h] = W && H ? [W, H] : kSize(s), B = new SvgBackend(fonts); B.view = [w, h]; renderKinetic(B, fonts, s, t, w, h); return B.done(w, h, s.text.slice(0, 60) || 'Kinetic');
 }
 export { TEMPLATES, templateById };

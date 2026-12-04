@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { serverFonts } from '@/lib/platform/fonts-server';
 import { ASPECTS, FONT_IDS } from '@/engine/config/settings';
-import { K_DEFAULTS, K_PATTERNS } from '@/engine/kinetic/config';
+import { K_DEFAULTS, K_PALETTES, K_PATTERNS } from '@/engine/kinetic/config';
 import { TEMPLATES, cleanK, kPalette, loopSeconds, renderKineticSvg } from '@/engine/kinetic/render';
 
 const F = serverFonts();
@@ -10,7 +10,7 @@ describe('kinetic engine', () => {
   it('ships a varied template set with valid defaults', () => {
     expect(TEMPLATES.length).toBeGreaterThanOrEqual(12); expect(new Set(TEMPLATES.map(t => t.id)).size).toBe(TEMPLATES.length);
     for (const t of TEMPLATES) { expect(t.font in FONT_IDS, t.id).toBe(true); expect(t.pattern in K_PATTERNS, t.id).toBe(true); expect(t.bpm).toBeGreaterThanOrEqual(60); expect(t.bpm).toBeLessThanOrEqual(180); expect(kPalette(S({ template: t.id }), t).bg, t.id).toMatch(/^#/); }
-    expect(new Set(TEMPLATES.map(t => t.group)).size).toBeGreaterThanOrEqual(3);
+    expect(new Set(TEMPLATES.map(t => t.group))).toEqual(new Set(['Hack', 'Motion'])); expect(TEMPLATES.filter(t => t.group === 'Hack').length).toBeGreaterThanOrEqual(4);
   });
   it('every template renders finite, non-empty frames across beats, aspects and awkward text', () => {
     for (const t of TEMPLATES) for (const a of Object.keys(ASPECTS)) for (const text of ['make it loud', 'a', 'extraordinarily long single word here', '   ', 'one two three four five six seven eight nine ten']) for (const tm of [0, 0.37, 1.9, 7.31]) {
@@ -27,11 +27,12 @@ describe('kinetic engine', () => {
   });
   it('every font and palette works in a template', () => {
     for (const f of Object.keys(FONT_IDS)) expect(renderKineticSvg(F, S({ font: f }), 1.2, 200, 300), f).not.toMatch(/NaN|Infinity/);
-    for (const p of [0, 10, 30, 60, 70]) expect(renderKineticSvg(F, S({ palette: p }), 1.2, 200, 300)).not.toMatch(/NaN|Infinity/);
+    for (const p of [-1, 0, 5, K_PALETTES.length - 1]) expect(renderKineticSvg(F, S({ palette: p }), 1.2, 200, 300)).not.toMatch(/NaN|Infinity/);
   });
   it('sanitize rejects hostile input and clamps ranges', () => {
     const s = cleanK({ template: '__proto__', bpm: 1e9, aspect: 'x', palette: 9999, font: 'nope', pattern: 'nope', energy: -4, bars: 7, volume: 9, text: 'a'.repeat(500) + '\u0000' });
     expect(s).toMatchObject({ template: K_DEFAULTS.template, bpm: 180, aspect: K_DEFAULTS.aspect, palette: -1, font: 'auto', pattern: 'auto', energy: 0.4, bars: 8, volume: 1 }); expect(s.text.length).toBe(120);
+    expect(cleanK({ mblur: 'nope', fx: 99 })).toMatchObject({ mblur: K_DEFAULTS.mblur, fx: 1.5 }); expect(cleanK({ mblur: 'heavy', fx: -3 })).toMatchObject({ mblur: 'heavy', fx: 0 }); expect(cleanK({ palette: K_PALETTES.length }).palette).toBe(-1);
     expect(cleanK(null)).toEqual(K_DEFAULTS); expect(cleanK({ bpm: 'fast' }).bpm).toBe(K_DEFAULTS.bpm);
   });
   it('loop length follows bars and bpm', () => { expect(loopSeconds(S({ bpm: 120, bars: 8 }))).toBeCloseTo(16, 5); expect(loopSeconds(S({ bpm: 60, bars: 4 }))).toBeCloseTo(16, 5); });
@@ -65,7 +66,7 @@ describe('kinetic engine under abuse', () => {
     for (const t of TEMPLATES) { const svg = renderKineticSvg(F, S({ template: t.id, text: '<script>alert(1)</script><img src=x onerror=1>' }), 2.3, 270, 480); expect(svg).not.toMatch(/<script|<img/i); expect(svg).toContain('&lt;script&gt;'); }
   });
   it('every pattern, bar length and palette combo yields a valid loop length and frame', () => {
-    for (const p of Object.keys(K_PATTERNS)) for (const bars of [4, 8, 16] as const) { const s = S({ pattern: p, bars, palette: bars * 3 }); expect(loopSeconds(s)).toBeGreaterThan(0); expect(renderKineticSvg(F, s, 1.7, 160, 160)).toMatch(/^<svg/); }
+    for (const p of Object.keys(K_PATTERNS)) for (const bars of [4, 8, 16] as const) { const s = S({ pattern: p, bars, palette: bars - 4 }); expect(loopSeconds(s)).toBeGreaterThan(0); expect(renderKineticSvg(F, s, 1.7, 160, 160)).toMatch(/^<svg/); }
   });
   it('frames stay inside a sane size budget so thumbnails and exports stay cheap', () => {
     for (const t of TEMPLATES) { const svg = renderKineticSvg(F, S({ template: t.id, text: 'one two three four five six seven eight nine ten eleven twelve' }), 3.3, 200, 200); expect(svg.length, t.id).toBeLessThan(900_000); }
