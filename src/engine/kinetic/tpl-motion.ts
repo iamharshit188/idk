@@ -10,7 +10,7 @@ const poly = (...p: number[][]) => p as Pt[];
 
 /* ------------------------------------------------------------------ Slam */
 const slam: KTemplate = {
-  id: 'slam', label: 'Slam', desc: 'Words drop and impact: squash, shockwave, speed lines, camera punch', group: 'Motion', font: 'heavy', palette: 2, bpm: 124, pattern: 'kick', caps: true,
+  id: 'slam', label: 'Slam', desc: 'Words drop and impact: squash, shockwave, speed lines, camera punch', group: 'Motion', font: 'heavy', palette: 2, bpm: 140, pattern: 'halftime', caps: true,
   cam: { punch: 0.07, shake: 1.1, hand: 0.8 }, look: { grain: 0.7, vig: 0.8 },
   draw(f) {
     const { B, W, H, S, step, frac, pal, e } = f, cols = [pal.bg, pal.a, pal.bg2, pal.b], cur = cols[step % 4], prev = cols[(step + 3) % 4], w = pick(f, step), pw = pick(f, step - 1);
@@ -36,7 +36,7 @@ const slam: KTemplate = {
 
 /* ------------------------------------------------------- Mask reveal */
 const lines: KTemplate = {
-  id: 'lines', label: 'Reveal', desc: 'Line masks, letter staggers, bars that wipe on the grid', group: 'Motion', font: 'heavy', palette: 9, bpm: 100, pattern: 'broken', caps: true,
+  id: 'lines', label: 'Reveal', desc: 'Line masks, letter staggers, bars that wipe on the grid', group: 'Motion', font: 'heavy', palette: 9, bpm: 98, pattern: 'dembow', caps: true,
   cam: { punch: 0.02, drift: 0.05, hand: 0.6 }, look: { grain: 0.6, vig: 0.7 },
   draw(f) {
     const { B, W, H, S, beat, pal } = f, cyc = 8, blk = Math.floor(beat / cyc), lb = beat - blk * cyc, R = Math.min(5, Math.max(3, f.words.length));
@@ -121,7 +121,7 @@ const swiss: KTemplate = {
 
 /* ------------------------------------------------------- Cinematic */
 const cine: KTemplate = {
-  id: 'cine', label: 'Cinematic', desc: 'Wide-tracked title, focus pull, light sweep and flare, letterbox', group: 'Motion', font: 'cinzel', palette: 5, bpm: 72, pattern: 'lofi', caps: true,
+  id: 'cine', label: 'Cinematic', desc: 'Wide-tracked title, focus pull, light sweep and flare, letterbox', group: 'Motion', font: 'cinzel', palette: 5, bpm: 72, pattern: 'ambient', caps: true,
   cam: { drift: 0.09, hand: 0.6, punch: 0.008 }, look: { grain: 1.1, vig: 1 }, shutter: 0.08,
   draw(f) {
     const { B, W, H, S, beat, pal } = f; ground(f, pal.bg); B.gradient(W, H, pal.bg2, pal.bg);
@@ -143,7 +143,7 @@ const cine: KTemplate = {
 
 /* --------------------------------------------------------- Karaoke */
 const karaoke: KTemplate = {
-  id: 'karaoke', label: 'Karaoke', desc: 'Sung words fill left to right, a bouncing ball, retro sun and equalizer', group: 'Motion', font: 'fraunces', palette: 11, bpm: 100, pattern: 'broken', caps: false,
+  id: 'karaoke', label: 'Karaoke', desc: 'Sung words fill left to right, a bouncing ball, retro sun and equalizer', group: 'Motion', font: 'fraunces', palette: 11, bpm: 92, pattern: 'boombap', caps: false,
   cam: { punch: 0.02, hand: 0.5, drift: 0.04 }, look: { grain: 0.6, vig: 0.7 },
   draw(f) {
     const { B, W, H, S, beat, step, frac, pal, e } = f; ground(f, pal.bg); B.vgradient(W, H, pal.bg, pal.bg2);
@@ -167,7 +167,7 @@ const karaoke: KTemplate = {
 
 /* ------------------------------------------------------------ Orbit */
 const orbit: KTemplate = {
-  id: 'orbit', label: 'Orbit', desc: 'Rings of type wrap around a hero word, mirrored on the far side', group: 'Motion', font: 'sans', palette: 10, bpm: 108, pattern: 'house', caps: true,
+  id: 'orbit', label: 'Orbit', desc: 'Rings of type wrap around a hero word, mirrored on the far side', group: 'Motion', font: 'sans', palette: 10, bpm: 140, pattern: 'trap', caps: true,
   cam: { punch: 0.025, roll: 0.03, hand: 0.5 }, look: { grain: 0.6, vig: 0.3 },
   draw(f) {
     const { B, W, H, S, beat, step, frac, pal, e } = f; ground(f, pal.bg); B.gradient(W, H, pal.bg2, pal.bg);

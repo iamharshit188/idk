@@ -4,7 +4,7 @@ import { ASPECTS, type FontId } from '@/engine/config/settings';
 import { K_DEFAULTS, K_PALETTES, sanitizeK, type KSettings, type PatternId } from '@/engine/kinetic/config';
 import { TEMPLATES, templateById, type KTemplate } from '@/engine/kinetic/templates';
 import { mT, mR, mS, mul, type KF, type Pal, type M } from '@/engine/kinetic/kit';
-import { ease, kick, wiggle } from '@/engine/kinetic/anim';
+import { ease, formGain, kick, wiggle } from '@/engine/kinetic/anim';
 import { post } from '@/engine/kinetic/fx';
 
 export const cleanK = (raw: unknown, base: KSettings = K_DEFAULTS) => sanitizeK(raw, TEMPLATES.map(t => t.id), base);
@@ -17,21 +17,30 @@ export const loopSeconds = (s: KSettings) => (s.bars * 4 * 60) / s.bpm;
 /** the text a typeface can actually draw: invisible joiners and glyphs the font lacks (emoji, CJK in a Latin face) are dropped, so no word renders as a blank beat */
 export const drawable = (fonts: FontStore, font: string, text: string) => [...text.replace(/[\u200b-\u200d\u2060\ufe0e\ufe0f]/g, '')].filter(ch => fonts.covers(font, ch)).join('');
 export const skipped = (fonts: FontStore, font: string, text: string) => [...text.replace(/[\u200b-\u200d\u2060\ufe0e\ufe0f\s]/g, '')].filter(ch => !fonts.covers(font, ch)).length;
-const words = (text: string, caps: boolean) => { const w = text.split(/\s+/).filter(Boolean).slice(0, 40).map(x => (caps ? x.toUpperCase() : x)); return w.length ? w : [caps ? 'TYPE' : 'type', caps ? 'SOMETHING' : 'something']; };
+export type Cased = 'upper' | 'lower' | 'title' | 'keep';
+export const caseOf = (s: KSettings, tpl: KTemplate): Cased => (s.tcase === 'auto' ? (tpl.caps ? 'upper' : 'keep') : s.tcase);
+export const recase = (x: string, c: Cased) => (c === 'upper' ? x.toUpperCase() : c === 'lower' ? x.toLowerCase() : c === 'title' ? x.charAt(0).toUpperCase() + x.slice(1).toLowerCase() : x);
+const words = (text: string, c: Cased) => { const w = text.split(/\s+/).filter(Boolean).slice(0, 40).map(x => recase(x, c)); return w.length ? w : [recase('type', c), recase('something', c)]; };
 
 const SAMPLES = { off: 1, soft: 3, heavy: 6 } as const;
 /** how many motion-blur samples a frame uses at quality q (0..1) */
 export const blurSamples = (s: KSettings, q = 1) => Math.max(1, Math.round(1 + (SAMPLES[s.mblur] - 1) * Math.max(0, Math.min(1, q))));
 
-function frameAt(B: Backend, fonts: FontStore, s: KSettings, tpl: KTemplate, t: number, W: number, H: number, sub: number): KF {
-  const spb = 60 / s.bpm, beat = Math.max(0, t) / spb, step = Math.floor(beat), font = kFont(s, tpl);
-  return { B, fonts, font, W, H, S: Math.min(W, H), t, beat, step, frac: beat - step, bar: Math.floor(step / 4), inBar: step % 4, spb, words: words(drawable(fonts, font, tpl.caps ? s.text.toUpperCase() : s.text), tpl.caps), text: drawable(fonts, font, s.text), pal: kPalette(s, tpl), e: s.energy, seed: s.seed, fx: s.fx, sub };
+/** what does not change between motion-blur samples of one frame: computed once per renderKinetic, not once per sample */
+interface Shared { font: FontId; words: string[]; text: string; pal: Pal; lay?: KF['lay']; S: number }
+function shared(fonts: FontStore, s: KSettings, tpl: KTemplate, W: number, H: number): Shared {
+  const font = kFont(s, tpl), cs = caseOf(s, tpl);
+  return { font, S: Math.min(W, H), words: words(drawable(fonts, font, recase(s.text, cs)), cs), text: drawable(fonts, font, s.text), pal: kPalette(s, tpl), lay: s.tscale !== 1 || s.tx || s.ty || s.tilt ? { s: s.tscale, x: s.tx * W, y: s.ty * H, r: (s.tilt * Math.PI) / 180 } : undefined };
+}
+function frameAt(B: Backend, fonts: FontStore, s: KSettings, sh: Shared, t: number, W: number, H: number, sub: number, q = 1): KF {
+  const spb = 60 / s.bpm, beat = (Math.max(0, t) * s.pace) / spb, step = Math.floor(beat);
+  return { B, fonts, font: sh.font, W, H, S: sh.S, t: t * s.pace, beat, step, frac: beat - step, bar: Math.floor(step / 4), inBar: step % 4, spb, words: sh.words, text: sh.text, pal: sh.pal, e: s.energy * formGain(Math.floor(Math.max(0, t) / spb / 4)), seed: s.seed, fx: s.fx, sub, q, lay: sh.lay };
 }
 /** the virtual camera: a punch on every kick, handheld wiggle, a slow push, optional roll */
-function camera(f: KF, c: NonNullable<KTemplate['cam']>): M {
-  const k = kick(f.frac, 6) * f.e, push = 0.5 - 0.5 * Math.cos((f.beat * Math.PI) / 8), sh = (c.shake || 0) * k, hand = c.hand || 0;
-  const dx = wiggle(f.t, 21, (sh * 0.02 + hand * 0.004) * f.S, 1), dy = wiggle(f.t, 19, (sh * 0.02 + hand * 0.004) * f.S, 2), roll = wiggle(f.t, 13, sh * 0.02 + hand * 0.003, 3) + (c.roll || 0) * ease.io(0.5 - 0.5 * Math.cos((f.beat * Math.PI) / 4));
-  const need = 1 + Math.abs(roll) * (Math.max(f.W, f.H) / Math.min(f.W, f.H)) + 2 * Math.max(Math.abs(dx) / f.W, Math.abs(dy) / f.H) + 0.004, zoom = (1 + (c.punch || 0) * k + (c.drift || 0) * push) * need;
+function camera(f: KF, c: NonNullable<KTemplate['cam']>, g: number): M {
+  const k = kick(f.frac, 6) * f.e, push = 0.5 - 0.5 * Math.cos((f.beat * Math.PI) / 8), sh = (c.shake || 0) * g * k, hand = (c.hand || 0) * g;
+  const dx = wiggle(f.t, 21, (sh * 0.02 + hand * 0.004) * f.S, 1), dy = wiggle(f.t, 19, (sh * 0.02 + hand * 0.004) * f.S, 2), roll = wiggle(f.t, 13, sh * 0.02 + hand * 0.003, 3) + (c.roll || 0) * g * ease.io(0.5 - 0.5 * Math.cos((f.beat * Math.PI) / 4));
+  const need = 1 + Math.abs(roll) * (Math.max(f.W, f.H) / Math.min(f.W, f.H)) + 2 * Math.max(Math.abs(dx) / f.W, Math.abs(dy) / f.H) + 0.004, zoom = (1 + (c.punch || 0) * g * k + (c.drift || 0) * g * push) * need;
   return mul(mul(mul(mT(f.W / 2 + dx, f.H / 2 + dy), mR(roll)), mS(zoom)), mT(-f.W / 2, -f.H / 2));
 }
 
@@ -41,10 +50,10 @@ function camera(f: KF, c: NonNullable<KTemplate['cam']>): M {
  * q (0..1) trades blur quality for speed.
  */
 export function renderKinetic(B: Backend, fonts: FontStore, s: KSettings, t: number, W: number, H: number, q = 1): void {
-  const tpl = templateById(s.template), n = blurSamples(s, q), shutter = tpl.shutter ?? (s.mblur === 'heavy' ? 0.09 : 0.06);
-  const one = (b: Backend, tt: number, sub: number) => { const f = frameAt(b, fonts, s, tpl, tt, W, H, sub); b.alpha(1); b.group({ m: camera(f, tpl.cam || {}) }, bb => tpl.draw({ ...f, B: bb })); b.alpha(1); };
+  const tpl = templateById(s.template), sh = shared(fonts, s, tpl, W, H), n = blurSamples(s, q), shutter = tpl.shutter ?? (s.mblur === 'heavy' ? 0.09 : 0.06);
+  const one = (b: Backend, tt: number, sub: number) => { const f = frameAt(b, fonts, s, sh, tt, W, H, sub, q); b.alpha(1); b.group({ m: camera(f, tpl.cam || {}, s.cam) }, bb => tpl.draw({ ...f, B: bb })); b.alpha(1); };
   for (let k = 0; k < n; k++) { const tt = n === 1 ? t : t - shutter * (1 - k / (n - 1)); if (k === 0) one(B, tt, n > 1 ? 1 : 0); else B.group({ alpha: 1 / (k + 1) }, b => one(b, tt, 1)); }
-  const f = frameAt(B, fonts, s, tpl, t, W, H, 0); if (tpl.look) post(f, tpl.look); B.alpha(1);
+  const f = frameAt(B, fonts, s, sh, t, W, H, 0); if (tpl.look) post(f, tpl.look); B.alpha(1);
 }
 export function renderKineticSvg(fonts: FontStore, s: KSettings, t: number, W?: number, H?: number): string {
   const [w, h] = W && H ? [W, H] : kSize(s), B = new SvgBackend(fonts); B.view = [w, h]; renderKinetic(B, fonts, s, t, w, h); return B.done(w, h, s.text.slice(0, 60) || 'Kinetic');

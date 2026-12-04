@@ -28,12 +28,11 @@ Scratch dir for temp files: `/tmp/claude-0/s/415008381083/scratchpad` (contact-s
 - Mouse modes (Visitors / Draw flowers / Off), pointer pill, Help dialog, 5-tab drawer with collapsible sections, keyboard tablist.
 - Typing notes and Music toggles separate from master sound; Track chips (testid `track-<id>`).
 - Zen: quote sets (calm/resolve/nation/build/mixed), pace, blocky `voxel` sky with day/night, caption.
-### TODO next (in order)
-1. Kinetic perf (Opus report): 30 fps preview cap; cache vignette/scan/grain/gradient in CanvasBackend; governor uses frame gap; recording loop 30 fps q=1; preview canvas sized to CSS size; skip redraw under reduced motion when unchanged; suspend Beat AudioContext on stop, lazy recording destination; thumbnails lazy + `allFonts` flag.
-2. Kinetic sound: new patterns (techno, dnb, boombap, garage, dembow, synthwave, halftime, ambient), voices (rim, tom, shaker, cowbell, 808 sub, reese, pad, stab, pluck, bell, riser, impact), song form per bar (intro/build/drop/fill), key+mood chords, seed variation, mix layers, per-genre bpm. Keep PATTERNS/hitsAt tests and `npm run audio` passing.
-3. Kinetic layout controls in KSettings: text scale, pos x/y, tilt, case, pace, camera intensity.
-4. App-wide sweep: bundle analysis, fonts, idle CPU; run simplify skill on the diff.
-5. Tests + README for all of the above; commit and `git push origin HEAD:main` after each green milestone.
+### Milestone 3 (this commit): Kinetic perf + sound + layout
+- Done: 30 fps preview cap, pause when hidden/offscreen, cached patterns/gradients, shared per-frame data, governor on JS time + frame gap + resolution step, canvas sized to display, recording 30 fps q=1 with hidden-tab guard, lazy capture node + context suspend on stop, incremental thumbnails, garden relax to 20 fps after 20 s idle.
+- Done: 13 genres, new voices, phrase form, mood/key/mix/seed, per-genre tempo; layout controls (size, x, y, tilt, case, speed, camera); 214 unit + 86 e2e + audio check.
+### Possible follow-ups
+- Extract a shared governor/frame-loop used by Garden and Kinetic; apply layout as a group transform instead of inside drawWord; lazy thumbnails by visibility; unit test for Zen quotes module and voxel background in the style sweep.
 
 ## Known notes
 - resvg aborts the process on degenerate geometry; test templates one at a time when debugging. SVG ids must be unique (Chrome resolves duplicates to the first).

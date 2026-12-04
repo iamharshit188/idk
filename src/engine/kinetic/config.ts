@@ -1,7 +1,13 @@
 import { ASPECTS, FONT_IDS, type AspectId, type FontId } from '@/engine/config/settings';
 import { clamp, own } from '@/engine/core/rng';
 
-export const K_PATTERNS = { off: 'Silent', kick: 'Four floor', lofi: 'Lo-fi', house: 'House', trap: 'Trap', broken: 'Broken' } as const;
+export const K_PATTERNS = { off: 'Silent', kick: 'Four floor', lofi: 'Lo-fi', house: 'House', techno: 'Techno', dnb: 'Drum and bass', boombap: 'Boom bap', garage: 'Garage', dembow: 'Dembow', synthwave: 'Synthwave', trap: 'Trap', halftime: 'Half-time', broken: 'Broken', ambient: 'Ambient' } as const;
+export const K_MOODS = { auto: 'Genre', dark: 'Dark', dream: 'Dreamy', bright: 'Bright', dorian: 'Soulful' } as const;
+export type MoodId = Exclude<keyof typeof K_MOODS, 'auto'>;
+export const K_MIX = { drums: 'Drums', groove: 'Drums + bass', full: 'Full band' } as const;
+export type MixId = keyof typeof K_MIX;
+export const K_CASES = { auto: 'Template', upper: 'UPPER', lower: 'lower', title: 'Title' } as const;
+export type CaseId = keyof typeof K_CASES;
 export type PatternId = keyof typeof K_PATTERNS;
 export const K_MAX_TEXT = 120;
 export const K_BLUR = { off: 'Off', soft: 'Soft', heavy: 'Heavy' } as const;
@@ -27,9 +33,13 @@ export const K_BARS = [4, 8, 16] as const;
 export type KBars = (typeof K_BARS)[number];
 
 /** Everything a kinetic edit needs. `palette` -1 and `font`/`pattern` 'auto' mean "whatever the template ships with". */
-export interface KSettings { template: string; text: string; bpm: number; aspect: AspectId; palette: number; font: FontId | 'auto'; pattern: PatternId | 'auto'; energy: number; bars: KBars; volume: number; seed: number; mblur: BlurId; fx: number }
-export const K_DEFAULTS: KSettings = { template: 'ctos', text: 'make it loud', bpm: 120, aspect: '9:16', palette: -1, font: 'auto', pattern: 'auto', energy: 1, bars: 8, volume: 0.7, seed: 7, mblur: 'soft', fx: 1 };
+export interface KSettings { template: string; text: string; bpm: number; aspect: AspectId; palette: number; font: FontId | 'auto'; pattern: PatternId | 'auto'; energy: number; bars: KBars; volume: number; seed: number; mblur: BlurId; fx: number;
+  /** song feel */ mood: MoodId | 'auto'; mix: MixId; key: number;
+  /** layout: text size, offset (fraction of the frame), tilt (degrees), letter case, animation speed, camera strength */ tscale: number; tx: number; ty: number; tilt: number; tcase: CaseId; pace: number; cam: number }
+export const K_DEFAULTS: KSettings = { template: 'ctos', text: 'make it loud', bpm: 120, aspect: '9:16', palette: -1, font: 'auto', pattern: 'auto', energy: 1, bars: 8, volume: 0.7, seed: 7, mblur: 'soft', fx: 1, mood: 'auto', mix: 'full', key: 0, tscale: 1, tx: 0, ty: 0, tilt: 0, tcase: 'auto', pace: 1, cam: 1 };
 
+export const K_PACE = [0.5, 1, 2] as const;
+const nearest = (a: readonly number[], v: number) => a.reduce((p, c) => (Math.abs(c - v) < Math.abs(p - v) ? c : p));
 const num = (v: unknown, d: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : d);
 /** Accepts anything (localStorage) and returns valid settings; `templates` is the list of known template ids. */
 export function sanitizeK(raw: unknown, templates: string[], base: KSettings = K_DEFAULTS): KSettings {
@@ -43,6 +53,8 @@ export function sanitizeK(raw: unknown, templates: string[], base: KSettings = K
     font: r.font === 'auto' || own(FONT_IDS, r.font) ? (r.font as FontId | 'auto') : base.font,
     pattern: r.pattern === 'auto' || own(K_PATTERNS, r.pattern) ? (r.pattern as PatternId | 'auto') : base.pattern,
     energy: num(r.energy, base.energy, 0.4, 1.6), bars, volume: num(r.volume, base.volume, 0, 1), seed: Math.floor(num(r.seed, base.seed, -1e9, 1e9)),
-    mblur: own(K_BLUR, r.mblur) ? (r.mblur as BlurId) : base.mblur, fx: num(r.fx, base.fx, 0, 1.5)
+    mblur: own(K_BLUR, r.mblur) ? (r.mblur as BlurId) : base.mblur, fx: num(r.fx, base.fx, 0, 1.5),
+    mood: own(K_MOODS, r.mood) ? (r.mood as KSettings['mood']) : base.mood, mix: own(K_MIX, r.mix) ? (r.mix as MixId) : base.mix, key: Math.round(num(r.key, base.key, -3, 3)),
+    tscale: num(r.tscale, base.tscale, 0.5, 1.6), tx: num(r.tx, base.tx, -0.4, 0.4), ty: num(r.ty, base.ty, -0.4, 0.4), tilt: num(r.tilt, base.tilt, -25, 25), tcase: own(K_CASES, r.tcase) ? (r.tcase as CaseId) : base.tcase, pace: nearest(K_PACE, num(r.pace, base.pace, 0.5, 2)), cam: num(r.cam, base.cam, 0, 2)
   };
 }

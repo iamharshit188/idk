@@ -38,7 +38,9 @@ describe('kinetic engine', () => {
   it('loop length follows bars and bpm', () => { expect(loopSeconds(S({ bpm: 120, bars: 8 }))).toBeCloseTo(16, 5); expect(loopSeconds(S({ bpm: 60, bars: 4 }))).toBeCloseTo(16, 5); });
 });
 
-import { PATTERNS, hitsAt, stepSeconds, stepTime, type PlayId } from '@/lib/audio/beat';
+import { MOOD_PROG, PATTERNS, hitsAt, stepSeconds, stepTime, type PlayId } from '@/lib/audio/beat';
+import { formGain } from '@/engine/kinetic/anim';
+import { K_CASES, K_MIX, K_MOODS } from '@/engine/kinetic/config';
 describe('beat patterns', () => {
   const ids = Object.keys(PATTERNS) as PlayId[];
   it('cover every audible pattern option', () => { expect(ids.sort()).toEqual(Object.keys(K_PATTERNS).filter(k => k !== 'off').sort()); });
@@ -82,4 +84,39 @@ describe('glyph coverage', () => {
   it('unsupported-only text falls back to the placeholder instead of a blank frame, in every template', () => {
     for (const t of TEMPLATES) { const blank = renderKineticSvg(F, S({ template: t.id, text: '日本語 🎉' }), 2.4, 270, 480), ph = renderKineticSvg(F, S({ template: t.id, text: '' }), 2.4, 270, 480); expect(blank.replace(/<title>.*?<\/title>/, ''), t.id).toBe(ph.replace(/<title>.*?<\/title>/, '')); expect(blank, t.id).toContain('<rect'); }
   });
+});
+
+describe('song engine', () => {
+  const ids = Object.keys(PATTERNS) as PlayId[];
+  it('ships a wide genre set, each with its own natural tempo in range', () => { expect(ids.length).toBeGreaterThanOrEqual(13); for (const id of ids) { expect(PATTERNS[id].bpm, id).toBeGreaterThanOrEqual(60); expect(PATTERNS[id].bpm, id).toBeLessThanOrEqual(180); } expect(new Set(ids.map(id => PATTERNS[id].bpm)).size).toBeGreaterThan(8); });
+  it('every mood, key and seed keeps bass in a safe range and chords finite', () => {
+    for (const id of ids) for (const mood of Object.keys(K_MOODS)) for (const key of [-3, 0, 3]) for (let i = 0; i < 128; i++) { const h = hitsAt(id, i, { mood: mood as never, key, seed: 11 }); if (h.bass != null) { expect(h.bassHz).toBeGreaterThanOrEqual(32); expect(h.bassHz).toBeLessThan(260); } for (const f of [...(h.pad || []), ...(h.stab || []), h.pluck ?? 220, h.bell ?? 220]) expect(Number.isFinite(f) && f > 50 && f < 6000, `${id} ${mood} ${f}`).toBe(true); }
+  });
+  it('moods use four-bar progressions and the phrase has a crash, a fill and a riser', () => {
+    for (const m of Object.values(MOOD_PROG)) { expect(m.roots).toHaveLength(4); expect(m.minor).toHaveLength(4); }
+    const h = (i: number) => hitsAt('house', i, {}); expect(h(0).crash).toBe(true); expect(h(16).crash).toBe(false); expect(h(64).crash).toBe(true); expect(h(48).riser).toBe(true); expect(h(63).roll).toBeGreaterThan(0.7); expect(h(12).roll).toBe(0); expect(hitsAt('ambient', 60).roll).toBe(0);
+  });
+  it('seed changes only the quiet lanes, never the backbone, and is deterministic', () => {
+    for (const id of ids) for (let i = 0; i < 256; i++) { const a = hitsAt(id, i, { seed: 1 }), b = hitsAt(id, i, { seed: 99 }), c = hitsAt(id, i, { seed: 1 }); expect(a).toEqual(c); expect(a.kick).toBe(b.kick); expect(a.snare).toBe(b.snare); expect(a.bassHz).toBe(b.bassHz); }
+    let diff = 0; for (let i = 0; i < 512; i++) if (hitsAt('techno', i, { seed: 1 }).hat !== hitsAt('techno', i, { seed: 99 }).hat) diff++; expect(diff).toBeGreaterThan(0);
+  });
+  it('the form gain peaks on the phrase downbeat and stays near unity', () => { expect(formGain(0)).toBeGreaterThan(formGain(1)); expect(formGain(3)).toBeGreaterThan(formGain(2)); for (let b = -4; b < 40; b++) { expect(formGain(b)).toBeGreaterThan(0.85); expect(formGain(b)).toBeLessThan(1.2); } });
+});
+
+describe('layout controls', () => {
+  const base = (o: object = {}) => S({ template: 'slam', text: 'make it loud', ...o });
+  it('sanitize clamps every layout and song field', () => {
+    expect(cleanK({ tscale: 9, tx: 9, ty: -9, tilt: 99, cam: 9, pace: 1.4, key: 9, tcase: 'nope', mood: 'nope', mix: 'nope' })).toMatchObject({ tscale: 1.6, tx: 0.4, ty: -0.4, tilt: 25, cam: 2, pace: 1, key: 3, tcase: 'auto', mood: 'auto', mix: 'full' });
+    expect(cleanK({ pace: 0.1 }).pace).toBe(0.5); expect(cleanK({ pace: 99 }).pace).toBe(2); expect(Object.keys(K_CASES)).toEqual(['auto', 'upper', 'lower', 'title']); expect(Object.keys(K_MIX)).toEqual(['drums', 'groove', 'full']);
+  });
+  it('size, position, tilt, case, speed and camera change the picture in every template without breaking it', () => {
+    for (const t of TEMPLATES) {
+      const ref = renderKineticSvg(F, base({ template: t.id }), 2.3, 270, 480);
+      for (const o of [{ tscale: 0.6 }, { tscale: 1.5 }, { tx: 0.3 }, { ty: -0.3 }, { tilt: 15 }, { tcase: 'lower' }, { tcase: 'upper' }, { tcase: 'title' }, { pace: 2 }, { pace: 0.5 }, { cam: 0 }, { cam: 2 }, { tscale: 1.4, tx: -0.2, ty: 0.2, tilt: -20, tcase: 'title', pace: 2, cam: 1.5 }]) {
+        const svg = renderKineticSvg(F, base({ template: t.id, ...o }), 2.3, 270, 480); expect(svg, `${t.id} ${JSON.stringify(o)}`).not.toMatch(/NaN|Infinity|undefined/);
+        if (!('cam' in o) && !('tcase' in o)) expect(svg, `${t.id} ${JSON.stringify(o)} changes the frame`).not.toBe(ref);
+      }
+    }
+  });
+  it('defaults leave frames identical to explicit neutral layout', () => { for (const t of TEMPLATES) expect(renderKineticSvg(F, base({ template: t.id }), 1.7, 200, 300)).toBe(renderKineticSvg(F, base({ template: t.id, tscale: 1, tx: 0, ty: 0, tilt: 0, tcase: 'auto', pace: 1, cam: 1 }), 1.7, 200, 300)); });
 });

@@ -28,7 +28,7 @@ const HEX = '0123456789ABCDEF';
 export const hexStr = (seed: number, n: number, t = 0, rate = 0.12) => { const k = Math.floor(t / rate); let o = ''; for (let i = 0; i < n; i++) o += HEX[Math.floor(rnd(seed, i, k) * 16)]; return o; };
 /** small mono caption, left aligned at x, vertically centred on y */
 export function tag(f: KF, text: string, x: number, y: number, size: number, col: string, alpha = 1, align: 'l' | 'c' = 'l') {
-  const g = withFont(f, 'mono'); drawWord(g, text, x, y, size, { align, fill: col, alpha, track: 0.06 });
+  const g = withFont(f, 'mono'); drawWord(g, text, x, y, size, { align, fill: col, alpha, track: 0.06, noLay: true });
 }
 
 /** the same picture in horizontal bands, each pushed sideways: the datamosh tear */

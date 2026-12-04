@@ -34,7 +34,8 @@ export interface Pal { bg: string; bg2: string; fg: string; a: string; b: string
 export interface KF {
   B: Backend; fonts: FontStore; font: FontId; W: number; H: number; S: number; t: number; beat: number; step: number; frac: number; bar: number; inBar: number; spb: number;
   words: string[]; text: string; pal: Pal; e: number; seed: number;
-  /** strength of the post stack (grain, scanlines, vignette, split) 0..1.5 */ fx: number; /** 1 while drawing an extra motion-blur sample, so costly extras can be skipped */ sub: number;
+  /** strength of the post stack (grain, scanlines, vignette, split) 0..1.5 */ fx: number; /** 1 while drawing an extra motion-blur sample, so costly extras can be skipped */ sub: number; /** render quality 0..1 chosen by the governor: templates drop optional costly extras (glow) below 0.5 */ q: number;
+  /** user layout for hero text: scale about the centre, offset in px, tilt in radians. Small furniture (tags, counters) ignores it. */ lay?: { s: number; x: number; y: number; r: number };
 }
 export const pick = (f: KF, i: number) => f.words[((i % f.words.length) + f.words.length) % f.words.length];
 export const wordEm = (f: KF, word: string, track = 0) => { const c = [...word]; let w = 0; for (const ch of c) w += f.fonts.width(f.font, ch); return w + track * Math.max(0, c.length - 1); };
@@ -44,9 +45,11 @@ export const fit = (em: number, maxW: number, maxH: number) => Math.min(maxW / M
 export const inkOn = (f: KF, col: string) => (Math.abs(lum(col) - lum(f.pal.fg)) > Math.abs(lum(col) - lum(f.pal.bg)) ? f.pal.fg : f.pal.bg);
 
 export interface LetterFx { dx?: number; dy?: number; rot?: number; sc?: number; sx?: number; sy?: number; alpha?: number; fill?: string; stroke?: string }
-export interface WordOpts { rot?: number; sx?: number; sy?: number; fill?: string; stroke?: string; sw?: number; alpha?: number; track?: number; align?: 'c' | 'l'; per?: (i: number, n: number, ch: string) => LetterFx | undefined }
+export interface WordOpts { /** furniture (tags, counters): ignore the user layout */ noLay?: boolean; rot?: number; sx?: number; sy?: number; fill?: string; stroke?: string; sw?: number; alpha?: number; track?: number; align?: 'c' | 'l'; per?: (i: number, n: number, ch: string) => LetterFx | undefined }
 /** one word as outlines under any affine transform; cx is the centre (or the left edge with align 'l'), cy the vertical middle of the capitals */
 export function drawWord(f: KF, word: string, cx: number, cy: number, size: number, o: WordOpts = {}): void {
+  const L = f.lay;
+  if (L && !o.noLay && size >= f.S * 0.06) { const dx = (cx - f.W / 2) * L.s, dy = (cy - f.H / 2) * L.s, c = Math.cos(L.r), s = Math.sin(L.r); cx = f.W / 2 + dx * c - dy * s + L.x; cy = f.H / 2 + dx * s + dy * c + L.y; size *= L.s; o = { ...o, rot: (o.rot || 0) + L.r }; }
   if (!(size > 0.5) || size > 6 * Math.max(f.W, f.H) || !Number.isFinite(cx + cy + size)) return;
   const { fonts, font } = f, ch = [...word], track = (o.track || 0) * size, ws = ch.map(c => fonts.width(font, c) * size);
   const total = ws.reduce((a, b) => a + b, 0) + track * Math.max(0, ch.length - 1), base = mul(mul(mT(cx, cy), mR(o.rot || 0)), mS(o.sx ?? 1, o.sy ?? 1));

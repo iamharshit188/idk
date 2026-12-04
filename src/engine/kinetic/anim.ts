@@ -72,3 +72,7 @@ export function decode(fonts: FontStore, font: FontId, word: string, p: number, 
   if (p >= 1) return word; const set = scrambleSet(fonts, font), ch = [...word], tick = Math.floor(t * fps);
   return ch.map((c, i) => (/\s/.test(c) || stag(i, ch.length, p, spread) >= 1 ? c : set[Math.floor(hash1(tick * 7.31 + i * 3.7 + seed) * set.length)])).join('');
 }
+
+/** how hard each bar of a four-bar phrase hits: the downbeat of a phrase is the drop, the last bar builds. Shared by the song form and the picture. */
+const FORM = [1, 0.2, 0.2, 0.7] as const;
+export const formGain = (bar: number) => 0.92 + 0.18 * FORM[((bar % 4) + 4) % 4];

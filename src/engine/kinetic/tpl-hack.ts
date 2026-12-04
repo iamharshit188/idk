@@ -17,7 +17,7 @@ const typed = (s: string, p: number) => s.slice(0, Math.floor(clamp01(p) * s.len
 
 /* ------------------------------------------------------------- ctOS */
 const ctos: KTemplate = {
-  id: 'ctos', label: 'ctOS', desc: 'Profile scan: a target decrypts inside tracking brackets with live readouts', group: 'Hack', font: 'sans', extra: ['mono'], palette: 0, bpm: 100, pattern: 'broken', caps: true,
+  id: 'ctos', label: 'ctOS', desc: 'Profile scan: a target decrypts inside tracking brackets with live readouts', group: 'Hack', font: 'sans', extra: ['mono'], palette: 0, bpm: 100, pattern: 'synthwave', caps: true,
   cam: { punch: 0.015, hand: 1.2, shake: 0.5 }, look: { grain: 0.7, scan: 1, vig: 0.9 },
   draw(f) {
     const { B, W, H, S, beat, frac, pal } = f, cue = Math.floor(beat / 4), lb = beat - cue * 4, w = pick(f, cue), cx = W / 2, cy = H * 0.46;
@@ -46,7 +46,7 @@ const ctos: KTemplate = {
 
 /* ----------------------------------------------------------- Breach */
 const breach: KTemplate = {
-  id: 'breach', label: 'Breach', desc: 'Signal tear: sliced words, colour fringe, block corruption, hard cuts', group: 'Hack', font: 'heavy', extra: ['mono'], palette: 7, bpm: 140, pattern: 'trap', caps: true,
+  id: 'breach', label: 'Breach', desc: 'Signal tear: sliced words, colour fringe, block corruption, hard cuts', group: 'Hack', font: 'heavy', extra: ['mono'], palette: 7, bpm: 172, pattern: 'dnb', caps: true,
   cam: { shake: 1.7, punch: 0.04, hand: 1 }, look: { grain: 1.1, scan: 0.8, vig: 0.9 },
   draw(f) {
     const { B, W, H, S, step, frac, pal, e } = f, g = kick(frac, 4.2) * e, w = pick(f, step), pw = pick(f, step - 1), tick = Math.floor(f.t * 24), cy = H / 2, RED = '#FF2A3C', CYAN = '#19E0FF';
@@ -63,7 +63,7 @@ const breach: KTemplate = {
 
 /* ------------------------------------------------------------- Rain */
 const rain: KTemplate = {
-  id: 'rain', label: 'Rain', desc: 'Falling code decrypts the message; the rain surges with the kick', group: 'Hack', font: 'sans', extra: ['mono'], palette: 1, bpm: 108, pattern: 'house', caps: true,
+  id: 'rain', label: 'Rain', desc: 'Falling code decrypts the message; the rain surges with the kick', group: 'Hack', font: 'sans', extra: ['mono'], palette: 1, bpm: 128, pattern: 'techno', caps: true,
   cam: { punch: 0.02, hand: 0.7 }, look: { grain: 0.6, scan: 1.1, vig: 1 },
   draw(f) {
     const { B, W, H, S, beat, step, frac, pal } = f; ground(f, pal.bg); B.gradient(W, H, pal.bg2, pal.bg); const mono = withFont(f, 'mono'), cell = S * 0.05, cols = Math.ceil(W / cell), rowsN = Math.ceil(H / cell), set = scrambleSet(f.fonts, 'mono');
@@ -78,14 +78,14 @@ const rain: KTemplate = {
     const pdec = ease.io(tw(lb, 0.2, 1.8)), shown = decode(f.fonts, f.font, w, pdec, f.t, cue), fade = 1 - tw(lb, 3.6, 0.4), pw = em + cell * 2, ph = size * 1.3;
     B.alpha(0.8 * clamp01(pdec * 3) * fade); B.rect(W / 2 - pw / 2, cy - ph / 2, pw, ph, pal.bg); B.alpha(clamp01(pdec * 3) * fade); brackets(B, W / 2, cy, pw / 2, ph / 2, S * 0.04, pal.a, S * 0.004); B.alpha(1);
     const hero = mixHex(pal.a, pal.fg, pdec);
-    if (!f.sub) B.group({ blur: S * 0.012, alpha: 0.8 * fade }, b => drawWord({ ...f, B: b }, shown, W / 2, cy, size, { fill: pal.a })); B.alpha(fade); drawWord(f, shown, W / 2, cy, size, { fill: hero }); B.alpha(1);
+    if (!f.sub && f.q > 0.5) B.group({ blur: S * 0.012, alpha: 0.8 * fade }, b => drawWord({ ...f, B: b }, shown, W / 2, cy, size, { fill: pal.a })); B.alpha(fade); drawWord(f, shown, W / 2, cy, size, { fill: hero }); B.alpha(1);
     tag(f, `DECRYPT // ${pad2(Math.floor(pdec * 100))}%`, W * 0.06, H * 0.045, S * 0.026, pal.a, 0.9); for (let i = 0; i < 3; i++) tag(f, hexStr(cue * 3 + i, 22, f.t, 0.09), W * 0.06, H * 0.9 + i * S * 0.035, S * 0.022, pal.a, 0.4 + 0.2 * i);
   }
 };
 
 /* ---------------------------------------------------------- Network */
 const net: KTemplate = {
-  id: 'net', label: 'Network', desc: 'Nodes and links carry data; each beat hacks a node and tags it', group: 'Hack', font: 'sans', extra: ['mono'], palette: 4, bpm: 110, pattern: 'broken', caps: true,
+  id: 'net', label: 'Network', desc: 'Nodes and links carry data; each beat hacks a node and tags it', group: 'Hack', font: 'sans', extra: ['mono'], palette: 4, bpm: 130, pattern: 'garage', caps: true,
   cam: { drift: 0.1, hand: 1, punch: 0.015 }, look: { grain: 0.6, scan: 0.7, vig: 0.9 },
   draw(f) {
     const { B, W, H, S, beat, step, frac, pal } = f; ground(f, pal.bg); B.gradient(W, H, pal.bg2, pal.bg); const N = 24;
