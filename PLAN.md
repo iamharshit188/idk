@@ -47,6 +47,10 @@ Scratch dir for temp files: `/tmp/claude-0/s/415008381083/scratchpad` (contact-s
 - 8 new templates (Caption, Pop, Neon, Extrude, Marker, Aurora, Pulse, VHS): 20 total. 6 new genres (phonk, afrobeat, jersey, electro, reggae, trance): 19 total. 8 word behaviours, 6 inks.
 - Verified: tsc, 245 unit (31 new: analysis, editor), audio 19 genres, 92 e2e (incl. upload, weak track, bad file, editor drag/scale/turn/nudge/hide/reset, persistence), layers 600 renders worst diff 2, screenshots of song panel, overlay, mobile.
 - Not verified: real music files (only synthetic tracks), audio by ear, real devices and GPU, Safari decodeAudioData.
+### Milestone 7: optimise and polish
+- Measured, not guessed: analyser 0.9 s for a 4 minute track, word probe 7-86 ms per template, all 20 templates hold 28-31 fps at 4x CPU throttle, frozen edit mode idles at 4 percent CPU. No code change needed on the hot paths.
+- UI: Kinetic panel regrouped into Look and Sound sections (open), editor opens and scrolls into view, inspector sliders paired two per row (Left/right, Up/down), sticky Save PNG / Save video bar, shorter canvas hint.
+- Verified: tsc, 245 unit, 92 e2e, layers worst diff 2, desktop and mobile screenshots.
 ### Possible follow-ups
 - Thumbnails as small PNGs instead of SVG image documents (about 4.7k fewer nodes); opentype in the browser (217 KB); memo Studio/Drawer; per-letter allocations in drawWord; caret shadowBlur sprite.
 - Extract a shared governor/frame-loop used by Garden and Kinetic; apply layout as a group transform instead of inside drawWord; lazy thumbnails by visibility; unit test for Zen quotes module and voxel background in the style sweep.

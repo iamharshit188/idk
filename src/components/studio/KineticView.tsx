@@ -141,6 +141,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   useEffect(() => {
     if (!edit || !ready) return; const id = window.setTimeout(() => { try { setProbe(probeWords(clientFonts, kRef.current, 3)); } catch { setProbe([]); } }, 120); return () => clearTimeout(id);
   }, [edit, ready, k.text, k.template, k.font, k.tcase, k.bars, k.bpm, k.pace, k.aspect]);
+  useEffect(() => { if (edit) document.querySelector('[data-testid=sec-words]')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }, [edit]);
   const pickWord = (i: number | null) => { setSel(i); if (i === null) return; let pb = probe; if (!pb.length) { try { pb = probeWords(clientFonts, kRef.current, 3); setProbe(pb); } catch { pb = []; } } const pr = pb[i]; if (pr) goBeat(Math.round(((pr.t / spbE) * 1000)) / 1000); };
   const patchWord = useCallback((i: number, p: Partial<WordEdit>, persist: boolean) => { const cur = kRef.current.edits; set({ edits: { ...cur, [i]: { ...(cur[i] ?? WORD_EDIT_NONE), ...p } } }, persist); }, [set]);
   const toggleEdit = () => { if (edit) { setEdit(false); setSel(null); return; } const b = beat.current; if (playRef.current && b) { b.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); } setEdit(true); };
@@ -201,24 +202,28 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
               {thumbs[t.id] ? <img src={thumbs[t.id]} alt="" width={96} height={96} /> : <span className="kph" />}<b>{t.label}</b>
             </button>))}</div>
           <div className="khint">{tpl.desc}</div></div>
-        {tracked
-          ? <Slider label="Track volume" value={k.volume} min={0} max={1} step={0.05} onChange={v => set({ volume: v })} fmt={v => Math.round(v * 100) + '%'} />
-          : <>
-        <Slider label="Tempo" value={k.bpm} min={60} max={180} step={1} onChange={v => { retempo(v); set({ bpm: v }); }} fmt={v => v + ' bpm'} />
-        <div className="row"><Btn onClick={tap} testid="k-tap">Tap tempo</Btn></div>
-        <Chips label="Beat" value={k.pattern as string} options={PATTERN_OPTS} onChange={v => { const g = Object.hasOwn(PATTERNS, v) ? PATTERNS[v as keyof typeof PATTERNS].bpm : null; if (g) retempo(g); set({ pattern: v as KSettings['pattern'], ...(g ? { bpm: g } : {}) }); }} />
-        <Slider label="Beat volume" value={k.volume} min={0} max={1} step={0.05} onChange={v => set({ volume: v })} fmt={v => Math.round(v * 100) + '%'} /></>}
-        <Slider label="Energy" value={k.energy} min={0.4} max={1.6} step={0.05} onChange={v => set({ energy: v })} fmt={v => v.toFixed(2) + 'x'} />
-        <Chips label="Shape" value={k.aspect as string} options={ASPECT_OPTS} onChange={v => set({ aspect: v as AspectId })} />
-        <div className="field"><div className="lbl">Colour</div>
-          <div className="kpal" role="radiogroup" aria-label="Kinetic colours">
-            <button role="radio" aria-checked={k.palette === -1} className={'ksw auto' + (k.palette === -1 ? ' on' : '')} onClick={() => set({ palette: -1 })} data-testid="k-pal-auto" aria-label="Template colours">Auto</button>
+        <Section id="look" title="Look" hint="colour, shape, typeface, blur, length" open>
+          <Chips label="Shape" value={k.aspect as string} options={ASPECT_OPTS} onChange={v => set({ aspect: v as AspectId })} />
+          <div className="field"><div className="lbl">Colour</div>
+            <div className="kpal" role="radiogroup" aria-label="Kinetic colours">
+              <button role="radio" aria-checked={k.palette === -1} className={'ksw auto' + (k.palette === -1 ? ' on' : '')} onClick={() => set({ palette: -1 })} data-testid="k-pal-auto" aria-label="Template colours">Auto</button>
             {K_PALETTES.map((p, i) => <button key={p.n} role="radio" aria-checked={k.palette === i} className={'ksw' + (k.palette === i ? ' on' : '')} onClick={() => set({ palette: i })} title={p.n} aria-label={p.n} data-testid={`k-pal-${i}`} style={{ background: `linear-gradient(135deg, ${p.bg} 50%, ${p.a} 50%)` }} />)}
-          </div></div>
-        <Chips label="Motion blur" value={k.mblur} options={BLUR_OPTS} onChange={v => set({ mblur: v as KSettings['mblur'] })} />
-        <Slider label="Film FX" value={k.fx} min={0} max={1.5} step={0.05} onChange={v => set({ fx: v })} fmt={v => Math.round(v * 100) + '%'} />
-        <Chips label="Typeface" value={k.font as string} options={FONT_OPTS} onChange={v => set({ font: v as KSettings['font'] })} />
-        <Chips label="Length" value={String(k.bars)} options={BAR_OPTS} onChange={v => set({ bars: Number(v) as KSettings['bars'] })} />
+            </div></div>
+          <Chips label="Motion blur" value={k.mblur} options={BLUR_OPTS} onChange={v => set({ mblur: v as KSettings['mblur'] })} />
+          <Slider label="Film FX" value={k.fx} min={0} max={1.5} step={0.05} onChange={v => set({ fx: v })} fmt={v => Math.round(v * 100) + '%'} />
+          <Chips label="Typeface" value={k.font as string} options={FONT_OPTS} onChange={v => set({ font: v as KSettings['font'] })} />
+          <Chips label="Length" value={String(k.bars)} options={BAR_OPTS} onChange={v => set({ bars: Number(v) as KSettings['bars'] })} />
+        </Section>
+        <Section id="sound" title="Sound" hint="tempo, beat, volume, energy" open>
+          {tracked
+            ? <Slider label="Track volume" value={k.volume} min={0} max={1} step={0.05} onChange={v => set({ volume: v })} fmt={v => Math.round(v * 100) + '%'} />
+            : <>
+          <Slider label="Tempo" value={k.bpm} min={60} max={180} step={1} onChange={v => { retempo(v); set({ bpm: v }); }} fmt={v => v + ' bpm'} />
+          <div className="row"><Btn onClick={tap} testid="k-tap">Tap tempo</Btn></div>
+          <Chips label="Beat" value={k.pattern as string} options={PATTERN_OPTS} onChange={v => { const g = Object.hasOwn(PATTERNS, v) ? PATTERNS[v as keyof typeof PATTERNS].bpm : null; if (g) retempo(g); set({ pattern: v as KSettings['pattern'], ...(g ? { bpm: g } : {}) }); }} />
+          <Slider label="Beat volume" value={k.volume} min={0} max={1} step={0.05} onChange={v => set({ volume: v })} fmt={v => Math.round(v * 100) + '%'} /></>}
+          <Slider label="Energy" value={k.energy} min={0.4} max={1.6} step={0.05} onChange={v => set({ energy: v })} fmt={v => v.toFixed(2) + 'x'} />
+        </Section>
         <Section id="audio" title="Your song" hint="sync the words to an audio file" open>
           <AudioPanel track={trk} use={useTrk} busy={trkBusy} progress={trkProg} error={trkErr} abar={k.abar} onFile={onFile} onClear={clearTrack} onUse={setUseTrk} onAbar={n => set({ abar: n })} head={head} />
         </Section>
@@ -233,10 +238,12 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
             <Slider label="Moment" value={moment} min={0} max={k.bars * 4} step={0.05} onChange={goBeat} fmt={v => 'beat ' + v.toFixed(2)} />
             {sel !== null && sel < words.length ? <div className="kinsp" data-testid="k-inspector" role="group" aria-label={`Edit the word ${words[sel]}`}>
               <div className="lbl">{words[sel]}<b>{k.edits[sel] ? 'edited' : 'as template'}</b></div>
-              <Slider label="Word size" value={E(sel).s} min={0.25} max={4} step={0.05} onChange={v => patchWord(sel, { s: v }, true)} fmt={v => Math.round(v * 100) + '%'} />
-              <Slider label="Word across" value={E(sel).dx} min={-0.5} max={0.5} step={0.005} onChange={v => patchWord(sel, { dx: v }, true)} fmt={v => Math.round(v * 100) + '%'} />
-              <Slider label="Word down" value={E(sel).dy} min={-0.5} max={0.5} step={0.005} onChange={v => patchWord(sel, { dy: v }, true)} fmt={v => Math.round(v * 100) + '%'} />
-              <Slider label="Word tilt" value={E(sel).r} min={-180} max={180} step={1} onChange={v => patchWord(sel, { r: v }, true)} fmt={v => v + ' deg'} />
+              <div className="kpair">
+                <Slider label="Word size" value={E(sel).s} min={0.25} max={4} step={0.05} onChange={v => patchWord(sel, { s: v }, true)} fmt={v => Math.round(v * 100) + '%'} />
+                <Slider label="Word tilt" value={E(sel).r} min={-180} max={180} step={1} onChange={v => patchWord(sel, { r: v }, true)} fmt={v => v + '\u00b0'} />
+                <Slider label="Left/right" value={E(sel).dx} min={-0.5} max={0.5} step={0.005} onChange={v => patchWord(sel, { dx: v }, true)} fmt={v => Math.round(v * 100) + '%'} />
+                <Slider label="Up/down" value={E(sel).dy} min={-0.5} max={0.5} step={0.005} onChange={v => patchWord(sel, { dy: v }, true)} fmt={v => Math.round(v * 100) + '%'} />
+              </div>
               <Chips label="Behaviour" value={E(sel).b} options={BEHAVIOR_OPTS as Record<WordEdit['b'], string>} onChange={v => patchWord(sel, { b: v }, true)} />
               <Chips label="Ink" value={E(sel).c} options={INK_OPTS as Record<WordEdit['c'], string>} onChange={v => patchWord(sel, { c: v }, true)} />
               <div className="row"><Btn onClick={() => patchWord(sel, { h: !E(sel).h }, true)} on={E(sel).h} testid="k-word-hide">{E(sel).h ? 'Show word' : 'Hide word'}</Btn><Btn onClick={() => { const n = { ...k.edits }; delete n[sel]; set({ edits: n }); }} disabled={!k.edits[sel] || isNeutral(E(sel))} testid="k-word-reset">Reset word</Btn></div>
@@ -259,7 +266,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
           <Slider label="Camera" value={k.cam} min={0} max={2} step={0.05} onChange={v => set({ cam: v })} fmt={v => Math.round(v * 100) + '%'} />
           <div className="row"><Btn onClick={() => set({ tscale: 1, tx: 0, ty: 0, tilt: 0, tcase: 'auto', pace: 1, cam: 1 })} testid="k-layout-reset">Reset layout</Btn></div>
         </Section>
-        <div className="row"><Btn onClick={png} testid="k-png">PNG</Btn><Btn onClick={video} testid="k-video">Video</Btn></div>
+        <div className="row kexport"><Btn onClick={png} testid="k-png">Save PNG</Btn><Btn onClick={video} testid="k-video">Save video</Btn></div>
         </div>
         <div className="status" role="status" aria-live="polite" data-testid="k-status">{recording ? (tracked && trk ? `Recording ${Math.round(Math.min(trk.a.duration, REC_TRACK_MAX))} s of ${trk.name}` : `Recording ${k.bars} bars, ${Math.round(loopSeconds(k))} s`) : ''}</div>
       </div>
