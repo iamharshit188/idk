@@ -1,7 +1,7 @@
 import { ASPECTS, FONT_IDS, type AspectId, type FontId } from '@/engine/config/settings';
 import { clamp, own } from '@/engine/core/rng';
 
-export const K_PATTERNS = { off: 'Silent', kick: 'Four floor', lofi: 'Lo-fi', house: 'House', techno: 'Techno', dnb: 'Drum and bass', boombap: 'Boom bap', garage: 'Garage', dembow: 'Dembow', synthwave: 'Synthwave', trap: 'Trap', halftime: 'Half-time', broken: 'Broken', ambient: 'Ambient' } as const;
+export const K_PATTERNS = { off: 'Silent', kick: 'Four floor', lofi: 'Lo-fi', house: 'House', techno: 'Techno', dnb: 'Drum and bass', boombap: 'Boom bap', garage: 'Garage', dembow: 'Dembow', synthwave: 'Synthwave', trap: 'Trap', halftime: 'Half-time', broken: 'Broken', ambient: 'Ambient', phonk: 'Phonk', afrobeat: 'Afrobeat', jersey: 'Jersey club', electro: 'Electro', reggae: 'Reggae', trance: 'Trance' } as const;
 export const K_MOODS = { auto: 'Genre', dark: 'Dark', dream: 'Dreamy', bright: 'Bright', dorian: 'Soulful' } as const;
 export type MoodId = Exclude<keyof typeof K_MOODS, 'auto'>;
 export const K_MIX = { drums: 'Drums', groove: 'Drums + bass', full: 'Full band' } as const;
@@ -32,11 +32,23 @@ export const K_PALETTES: KPal[] = [
 export const K_BARS = [4, 8, 16] as const;
 export type KBars = (typeof K_BARS)[number];
 
+/** what a word can do on top of its template, one behaviour per word */
+export const K_BEHAVIORS = { none: 'As template', pulse: 'Pulse', bounce: 'Bounce', shake: 'Shake', float: 'Float', wave: 'Wave', spin: 'Spin', jitter: 'Jitter', glitch: 'Glitch' } as const;
+export type BehaviorId = keyof typeof K_BEHAVIORS;
+export const K_INKS = { auto: 'Auto', fg: 'Text', a: 'Accent', b: 'Alert' } as const;
+export type InkId = keyof typeof K_INKS;
+/** per-word overrides, keyed by the word's index in the text: offset (fraction of the frame), size factor, rotation (degrees), behaviour, ink, hidden */
+export interface WordEdit { dx: number; dy: number; s: number; r: number; b: BehaviorId; c: InkId; h: boolean }
+export const WORD_EDIT_NONE: WordEdit = { dx: 0, dy: 0, s: 1, r: 0, b: 'none', c: 'auto', h: false };
+export const K_MAX_WORDS = 40;
+export const isNeutral = (e: WordEdit) => e.dx === 0 && e.dy === 0 && e.s === 1 && e.r === 0 && e.b === 'none' && e.c === 'auto' && !e.h;
 /** Everything a kinetic edit needs. `palette` -1 and `font`/`pattern` 'auto' mean "whatever the template ships with". */
 export interface KSettings { template: string; text: string; bpm: number; aspect: AspectId; palette: number; font: FontId | 'auto'; pattern: PatternId | 'auto'; energy: number; bars: KBars; volume: number; seed: number; mblur: BlurId; fx: number;
   /** song feel */ mood: MoodId | 'auto'; mix: MixId; key: number;
-  /** layout: text size, offset (fraction of the frame), tilt (degrees), letter case, animation speed, camera strength */ tscale: number; tx: number; ty: number; tilt: number; tcase: CaseId; pace: number; cam: number }
-export const K_DEFAULTS: KSettings = { template: 'ctos', text: 'make it loud', bpm: 120, aspect: '9:16', palette: -1, font: 'auto', pattern: 'auto', energy: 1, bars: 8, volume: 0.7, seed: 7, mblur: 'soft', fx: 1, mood: 'auto', mix: 'full', key: 0, tscale: 1, tx: 0, ty: 0, tilt: 0, tcase: 'auto', pace: 1, cam: 1 };
+  /** layout: text size, offset (fraction of the frame), tilt (degrees), letter case, animation speed, camera strength */ tscale: number; tx: number; ty: number; tilt: number; tcase: CaseId; pace: number; cam: number;
+  /** word-by-word edits (size, place, tilt, behaviour) */ edits: Record<string, WordEdit>;
+  /** uploaded track: which of the four beats is the bar start (0..3 nudge on top of the detected one) */ abar: number }
+export const K_DEFAULTS: KSettings = { template: 'ctos', text: 'make it loud', bpm: 120, aspect: '9:16', palette: -1, font: 'auto', pattern: 'auto', energy: 1, bars: 8, volume: 0.7, seed: 7, mblur: 'soft', fx: 1, mood: 'auto', mix: 'full', key: 0, tscale: 1, tx: 0, ty: 0, tilt: 0, tcase: 'auto', pace: 1, cam: 1, edits: {}, abar: 0 };
 
 export const K_PACE = [0.5, 1, 2] as const;
 const nearest = (a: readonly number[], v: number) => a.reduce((p, c) => (Math.abs(c - v) < Math.abs(p - v) ? c : p));
@@ -55,6 +67,19 @@ export function sanitizeK(raw: unknown, templates: string[], base: KSettings = K
     energy: num(r.energy, base.energy, 0.4, 1.6), bars, volume: num(r.volume, base.volume, 0, 1), seed: Math.floor(num(r.seed, base.seed, -1e9, 1e9)),
     mblur: own(K_BLUR, r.mblur) ? (r.mblur as BlurId) : base.mblur, fx: num(r.fx, base.fx, 0, 1.5),
     mood: own(K_MOODS, r.mood) ? (r.mood as KSettings['mood']) : base.mood, mix: own(K_MIX, r.mix) ? (r.mix as MixId) : base.mix, key: Math.round(num(r.key, base.key, -3, 3)),
+    edits: sanitizeEdits(r.edits, base.edits), abar: Math.round(num(r.abar, base.abar, 0, 3)),
     tscale: num(r.tscale, base.tscale, 0.5, 1.6), tx: num(r.tx, base.tx, -0.4, 0.4), ty: num(r.ty, base.ty, -0.4, 0.4), tilt: num(r.tilt, base.tilt, -25, 25), tcase: own(K_CASES, r.tcase) ? (r.tcase as CaseId) : base.tcase, pace: nearest(K_PACE, num(r.pace, base.pace, 0.5, 2)), cam: num(r.cam, base.cam, 0, 2)
   };
 }
+
+/** Accepts anything and returns at most K_MAX_WORDS valid, non-neutral word edits. */
+export function sanitizeEdits(raw: unknown, base: Record<string, WordEdit> = {}): Record<string, WordEdit> {
+  if (raw === undefined) return base; const out: Record<string, WordEdit> = {}; if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [key, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^\d{1,2}$/.test(key) || Number(key) >= K_MAX_WORDS || !v || typeof v !== 'object') continue; const r = v as Record<string, unknown>;
+    const e: WordEdit = { dx: round(num(r.dx, 0, -1, 1)), dy: round(num(r.dy, 0, -1, 1)), s: round(num(r.s, 1, 0.25, 4)), r: Math.round(num(r.r, 0, -180, 180)), b: own(K_BEHAVIORS, r.b) ? (r.b as BehaviorId) : 'none', c: own(K_INKS, r.c) ? (r.c as InkId) : 'auto', h: r.h === true };
+    if (!isNeutral(e)) out[String(Number(key))] = e;
+  }
+  return out;
+}
+const round = (v: number) => Math.round(v * 1000) / 1000;

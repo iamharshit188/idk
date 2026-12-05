@@ -2,8 +2,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CanvasBackend } from '@/engine/draw/backend';
 import { ASPECTS, FONT_IDS, type AspectId } from '@/engine/config/settings';
-import { K_BARS, K_BLUR, K_CASES, K_DEFAULTS, K_MAX_TEXT, K_MIX, K_MOODS, K_PALETTES, K_PATTERNS, type KSettings } from '@/engine/kinetic/config';
-import { TEMPLATES, caseOf, cleanK, recase, kFont, skipped, kPattern, kSize, loopSeconds, renderKinetic, renderKineticSvg, templateById } from '@/engine/kinetic/render';
+import { K_BARS, K_BEHAVIORS, K_BLUR, K_CASES, K_DEFAULTS, K_INKS, K_MAX_TEXT, K_MIX, K_MOODS, K_PALETTES, K_PATTERNS, WORD_EDIT_NONE, isNeutral, type KSettings, type WordEdit } from '@/engine/kinetic/config';
+import { TEMPLATES, caseOf, cleanK, kWords, probeWords, recase, kFont, skipped, kPattern, kSize, loopSeconds, renderKinetic, renderKineticSvg, templateById } from '@/engine/kinetic/render';
+import type { WordHit } from '@/engine/kinetic/kit';
+import { energyOf, levelAt, makeWarp } from '@/engine/kinetic/sync';
+import { LEVEL_HZ } from '@/lib/audio/analyze';
+import { AudioPanel } from '@/components/studio/kinetic/AudioPanel';
+import { WordOverlay, type HitSet } from '@/components/studio/kinetic/WordOverlay';
+import { foldBpm, loadTrack, type Track } from '@/components/studio/kinetic/track';
 import { Beat, PATTERNS, type Vary } from '@/lib/audio/beat';
 import { clientFonts, loadFont } from '@/lib/platform/fonts-client';
 import { loadKinetic, saveKinetic } from '@/lib/platform/kstorage';
@@ -17,7 +23,8 @@ const BAR_OPTS = Object.fromEntries(K_BARS.map(b => [String(b), `${b} bars`])) a
 const MOOD_OPTS = K_MOODS as unknown as Record<string, string>, MIX_OPTS = K_MIX as unknown as Record<string, string>, CASE_OPTS = K_CASES as unknown as Record<string, string>, PACE_OPTS: Record<string, string> = { '0.5': 'Half', '1': 'Normal', '2': 'Double' }; // keys mirror K_PACE
 const vary = (s: KSettings): Vary => ({ mood: s.mood, key: s.key, mix: s.mix, seed: s.seed });
 const ASPECT_OPTS = Object.fromEntries(Object.keys(ASPECTS).map(a => [a, a])) as Record<string, string>;
-const PREVIEW_MAX = 900, REC_MAX = 1280, STILL = 2.3;
+const PREVIEW_MAX = 900, REC_MAX = 1280, STILL = 2.3, REC_TRACK_MAX = 90;
+const BEHAVIOR_OPTS = K_BEHAVIORS as unknown as Record<string, string>, INK_OPTS = K_INKS as unknown as Record<string, string>;
 /** the frame an export or a still preview shows: a beat that has just landed and settled */
 const settled = (t: number, bpm: number) => ((Math.floor((t * bpm) / 60 - 0.3) + 0.3) * 60) / bpm;
 const fitSize = (w: number, h: number, max: number): [number, number] => { const k = Math.min(1, max / Math.max(w, h)); return [Math.round(w * k), Math.round(h * k)]; };
@@ -26,9 +33,14 @@ const fitSize = (w: number, h: number, max: number): [number, number] => { const
 export function KineticView({ toast }: { toast: (m: string) => void }) {
   const cv = useRef<HTMLCanvasElement>(null), beat = useRef<Beat | null>(null), idle0 = useRef(0), busy = useRef(false), taps = useRef<number[]>([]), alive = useRef(true), cancelRec = useRef(false), reduced = useRef(false), recCv = useRef<HTMLCanvasElement | null>(null);
   const [k, setK] = useState<KSettings>(K_DEFAULTS), [playing, setPlaying] = useState(false), [thumbs, setThumbs] = useState<Record<string, string>>({}), [ready, setReady] = useState(false), [allFonts, setAllFonts] = useState(false), [recording, setRecording] = useState(false), [prog, setProg] = useState(0);
+  const [trk, setTrk] = useState<Track | null>(null), [useTrk, setUseTrk] = useState(true), [trkBusy, setTrkBusy] = useState(false), [trkProg, setTrkProg] = useState(0), [trkErr, setTrkErr] = useState('');
+  const [edit, setEdit] = useState(false), [sel, setSel] = useState<number | null>(null), [probe, setProbe] = useState<({ t: number; area: number } | null)[]>([]), [hitSet, setHitSet] = useState<HitSet | null>(null), editT = useRef(0), editRef = useRef(false), selRef = useRef<number | null>(null), hitsRef = useRef<HitSet | null>(null);
+  editRef.current = edit; selRef.current = sel;
+  const tracked = !!trk && useTrk, trkRef = useRef<Track | null>(null), warpRef = useRef<((t: number) => number) | null>(null), trackedRef = useRef(false);
   const kRef = useRef(k), qRef = useRef(1); kRef.current = k; const recRef = useRef(recording); recRef.current = recording; const playRef = useRef(playing); playRef.current = playing;
-  const tpl = templateById(k.template), set = useCallback((p: Partial<KSettings>) => setK(prev => { const n = cleanK({ ...prev, ...p }, prev); saveKinetic(n); return n; }), []);
+  const tpl = templateById(k.template), set = useCallback((p: Partial<KSettings>, persist = true) => setK(prev => { const n = cleanK({ ...prev, ...p }, prev); if (persist) saveKinetic(n); return n; }), []);
   const font = kFont(k, tpl);
+  trkRef.current = trk; trackedRef.current = tracked; warpRef.current = tracked ? makeWarp(trk!.a.beats, trk!.a.downbeat, k.abar, 60 / k.bpm) : null;
 
   useEffect(() => { alive.current = true; reduced.current = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches; setK(loadKinetic()); beat.current = new Beat(); idle0.current = performance.now(); return () => { alive.current = false; beat.current?.dispose(); beat.current = null; }; }, []);
   // the other templates' fonts (thumbnails) load one per idle slot after the current one is ready, so parsing never competes with the first frames
@@ -39,11 +51,15 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   }, [ready]);
   useEffect(() => { let off = false; Promise.all([font, ...(tpl.extra ?? [])].map(f => loadFont(clientFonts, f))).then(() => { if (!off) setReady(true); }); return () => { off = true; }; }, [font, tpl]);
 
-  const now = useCallback(() => { const b = beat.current; if (playRef.current && b?.playing) return b.time() ?? 0; if (reduced.current) return (STILL * 60) / kRef.current.bpm; return (performance.now() - idle0.current) / 1000; }, []);
+  const now = useCallback(() => { const b = beat.current; if (playRef.current && b?.playing) { const x = b.time() ?? 0, w = warpRef.current; return w ? w(x) : x; } if (reduced.current) return (STILL * 60) / kRef.current.bpm; return (performance.now() - idle0.current) / 1000; }, []);
+  /** loudness-driven energy while a track plays, 1 otherwise */
+  const lvNow = useCallback(() => { const b = beat.current, T = trkRef.current; if (!trackedRef.current || !T || !playRef.current || !b?.playing) return 1; return energyOf(levelAt(T.a.level, LEVEL_HZ, b.time() ?? 0)); }, []);
+  /** playhead position in the track for the waveform (null when not playing it) */
+  const head = useCallback(() => { const b = beat.current; return trackedRef.current && playRef.current && b?.playing ? b.time() : null; }, []);
   /** keep the beat position when tempo changes, so the edit does not jump */
   const retempo = useCallback((bpm: number) => {
     const cur = kRef.current, pos = (now() * cur.bpm) / 60, nt = (pos * 60) / bpm; idle0.current = performance.now() - nt * 1000;
-    if (playRef.current && beat.current) beat.current.start(bpm, kPattern(cur, templateById(cur.template)), cur.volume, nt, vary(cur));
+    if (playRef.current && beat.current && !trackedRef.current) beat.current.start(bpm, kPattern(cur, templateById(cur.template)), cur.volume, nt, vary(cur));
   }, [now]);
 
   // preview canvas: pixel size follows the displayed size (never more than needed), the governor can step it down further
@@ -60,15 +76,21 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
 
   // preview loop: 30 fps cap, paused when hidden or scrolled away, a still frame is drawn once under reduced motion, quality and resolution follow the measured cost
   useEffect(() => {
-    let raf = 0, last = 0, flip = false, ema = 0, gap = 0, n = 0, lo = 0, hi = 0, key: [KSettings, number, number, boolean] | null = null; const c = cv.current; if (!c) return; const g = c.getContext('2d', { alpha: false })!, B = new CanvasBackend(g, clientFonts); let iv = 0, prevTs = 0, target = 1000 / 30; // iv: the display's own frame interval, so 50/75/144 Hz screens get a whole number of vsyncs per drawn frame
+    let raf = 0, last = 0, flip = false, ema = 0, gap = 0, n = 0, lo = 0, hi = 0, key: [KSettings, number, number, boolean] | null = null, ekey: [KSettings, number, number, boolean] | null = null; const c = cv.current; if (!c) return; const g = c.getContext('2d', { alpha: false })!, B = new CanvasBackend(g, clientFonts); let iv = 0, prevTs = 0, target = 1000 / 30; // iv: the display's own frame interval, so 50/75/144 Hz screens get a whole number of vsyncs per drawn frame
     const loop = (ts: number) => {
       raf = requestAnimationFrame(loop); const d = ts - prevTs; prevTs = ts; if (d > 3 && d < 34) { iv = iv ? Math.min(iv * 1.002, d) : d; target = iv * Math.max(1, Math.round(1000 / 30 / iv - 0.1)); }
       if (!vis.current || document.hidden) { last = 0; return; }
       const dt = ts - last; if (last && dt < target - 3) return; if (recRef.current) { last = 0; if ((flip = !flip) || !recCv.current) return; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(recCv.current, 0, 0, c.width, c.height); return; }
+      if (editRef.current && !playRef.current) { // editing: a frozen frame, redrawn only when something changed, with every word's box collected for the overlay
+        const s = kRef.current, et = editT.current; if (ekey && ekey[0] === s && ekey[1] === et && ekey[2] === c.width && ekey[3] === readyRef.current) { last = ts; return; }
+        ekey = [s, et, c.width, readyRef.current]; last = ts; const hits: WordHit[] = []; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, c.width, c.height);
+        renderKinetic(B, clientFonts, { ...s, cam: 0, mblur: 'off' }, et, c.width, c.height, 1, { hits }); const hs = { w: c.width, h: c.height, list: hits }; hitsRef.current = hs; setHitSet(hs); return;
+      }
+      ekey = null;
       const s = kRef.current, t = now(); if (reduced.current && !playRef.current && key && key[0] === s && key[1] === t && key[2] === c.width && key[3] === readyRef.current) { last = ts; return; }
       if (reduced.current) key = [s, t, c.width, readyRef.current]; if (last) { const x = Math.min(dt, 2 * target); gap = gap ? gap * 0.9 + x * 0.1 : x; } last = ts;
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, c.width, c.height);
-      const t0 = performance.now(); renderKinetic(B, clientFonts, s, t, c.width, c.height, qRef.current); const ms = performance.now() - t0; ema = ema ? ema * 0.9 + ms * 0.1 : ms;
+      const t0 = performance.now(); renderKinetic(B, clientFonts, s, t, c.width, c.height, qRef.current, { lv: lvNow() }); const ms = performance.now() - t0; ema = ema ? ema * 0.9 + ms * 0.1 : ms;
       if (++n % 6 === 0) {
         const q0 = qRef.current;
         if (ema > 14 || gap > target * 1.3) { if (q0 > 0.2) qRef.current = Math.max(0.2, q0 - 0.35); else if (++lo >= 3) { lo = 0; setRes(r => Math.max(0.5, r - 0.25)); } hi = 0; }
@@ -77,7 +99,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
       }
     };
     raf = requestAnimationFrame(loop); return () => cancelAnimationFrame(raf);
-  }, [now, pw, ph]);
+  }, [now, lvNow, pw, ph]);
 
   // template thumbnails follow the text (debounced), one template per tick so typing never stalls on a 12-frame batch
   useEffect(() => {
@@ -94,12 +116,35 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   const play = () => {
     const b = beat.current; if (!b) return;
     if (playing) { b.stop(); setPlaying(false); idle0.current = performance.now(); return; }
-    b.start(k.bpm, kPattern(k, tpl), k.volume, 0, vary(k)); playRef.current = true; setPlaying(true);
+    b.track = tracked ? trk!.buffer : null; setEdit(false); setSel(null); b.start(k.bpm, kPattern(k, tpl), k.volume, 0, vary(k)); playRef.current = true; setPlaying(true);
   };
+  // turning the uploaded track off or on while playing stops the transport so the two sources never overlap
+  useEffect(() => { if (playRef.current && beat.current) { beat.current.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); } }, [tracked]);
   useEffect(() => { if (playing) beat.current?.setVolume(k.volume); }, [k.volume, playing]);
   // a different pattern or template while playing restarts the drums at the same beat position
   const restartKey = [k.pattern, k.template, k.mood, k.mix, k.key, k.seed].join('|');
-  useEffect(() => { const cur = kRef.current; if (playRef.current && beat.current) beat.current.start(cur.bpm, kPattern(cur, templateById(cur.template)), cur.volume, now(), vary(cur)); }, [restartKey, now]);
+  useEffect(() => { const cur = kRef.current; if (playRef.current && beat.current && !trackedRef.current) beat.current.start(cur.bpm, kPattern(cur, templateById(cur.template)), cur.volume, now(), vary(cur)); }, [restartKey, now]);
+
+  /** an uploaded song: decode, find the beats, adopt its tempo */
+  const onFile = async (f: File) => {
+    const b = beat.current; if (!b || trkBusy) return; setTrkErr(''); setTrkBusy(true); setTrkProg(0);
+    try { if (playRef.current) { b.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); } const t = await loadTrack(b, f, setTrkProg); if (!alive.current) return; setTrk(t); setUseTrk(true); set({ bpm: foldBpm(t.a.bpm), abar: 0 }); toast(t.a.confident ? `Synced to ${Math.round(t.a.bpm)} bpm` : 'No steady pulse found'); }
+    catch (e) { if (alive.current) setTrkErr(e instanceof Error ? e.message : 'Could not read that file'); } finally { if (alive.current) setTrkBusy(false); }
+  };
+  const clearTrack = () => { const b = beat.current; if (playRef.current && b) { b.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); } if (b) b.track = null; setTrk(null); setTrkErr(''); };
+
+  // word editor: a frozen frame with a box on every word; the probe says where in the loop each word is clearest
+  const words = useMemo(() => (ready ? kWords(clientFonts, k, tpl) : []), [ready, k.text, k.template, k.font, k.tcase]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [moment, setMoment] = useState(3.55), spbE = 60 / k.bpm / Math.max(0.01, k.pace);
+  const goBeat = (beatPos: number) => { setMoment(beatPos); editT.current = beatPos * spbE; };
+  useEffect(() => { editT.current = moment * spbE; }, [moment, spbE]);
+  useEffect(() => {
+    if (!edit || !ready) return; const id = window.setTimeout(() => { try { setProbe(probeWords(clientFonts, kRef.current, 3)); } catch { setProbe([]); } }, 120); return () => clearTimeout(id);
+  }, [edit, ready, k.text, k.template, k.font, k.tcase, k.bars, k.bpm, k.pace, k.aspect]);
+  const pickWord = (i: number | null) => { setSel(i); if (i === null) return; let pb = probe; if (!pb.length) { try { pb = probeWords(clientFonts, kRef.current, 3); setProbe(pb); } catch { pb = []; } } const pr = pb[i]; if (pr) goBeat(Math.round(((pr.t / spbE) * 1000)) / 1000); };
+  const patchWord = useCallback((i: number, p: Partial<WordEdit>, persist: boolean) => { const cur = kRef.current.edits; set({ edits: { ...cur, [i]: { ...(cur[i] ?? WORD_EDIT_NONE), ...p } } }, persist); }, [set]);
+  const toggleEdit = () => { if (edit) { setEdit(false); setSel(null); return; } const b = beat.current; if (playRef.current && b) { b.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); } setEdit(true); };
+  const E = (i: number) => k.edits[i] ?? WORD_EDIT_NONE, edited = Object.keys(k.edits).length;
 
   const tap = () => { const t = performance.now(), a = taps.current; if (a.length && t - a[a.length - 1] > 2200) a.length = 0; a.push(t); if (a.length > 6) a.shift(); if (a.length >= 3) { const iv = (a[a.length - 1] - a[0]) / (a.length - 1), bpm = Math.round(60000 / iv); if (bpm >= 60 && bpm <= 180) { retempo(bpm); set({ bpm }); } } };
   const shuffle = () => { const t = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)], idx = Math.floor(Math.random() * K_PALETTES.length); retempo(t.bpm); set({ template: t.id, bpm: t.bpm, palette: Math.random() < 0.5 ? -1 : idx, pattern: 'auto', font: 'auto' }); };
@@ -107,7 +152,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   const render = async (w: number, h: number, t: number) => { await loadFont(clientFonts, font); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; renderKinetic(new CanvasBackend(g, clientFonts), clientFonts, kRef.current, t, w, h); return c; };
   const png = async () => {
     if (busy.current) return; busy.current = true;
-    try { const [w, h] = kSize(k), c = await render(w, h, settled(now(), k.bpm)), b = await new Promise<Blob | null>(r => c.toBlob(r, 'image/png')); if (b) { download(b, `grapotapy-kinetic-${k.template}.png`); toast('PNG saved'); } } catch { toast('Export failed'); } finally { busy.current = false; }
+    try { const [w, h] = kSize(k), c = await render(w, h, editRef.current ? editT.current : settled(now(), k.bpm)), b = await new Promise<Blob | null>(r => c.toBlob(r, 'image/png')); if (b) { download(b, `grapotapy-kinetic-${k.template}.png`); toast('PNG saved'); } } catch { toast('Export failed'); } finally { busy.current = false; }
   };
   const video = async () => {
     if (busy.current) return; if (typeof MediaRecorder === 'undefined') { toast('Video export is not supported here, use PNG'); return; }
@@ -116,14 +161,14 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
     busy.current = true; cancelRec.current = false; setProg(0); setRecording(true); let rec: MediaRecorder | null = null;
     try {
       await loadFont(clientFonts, font); if (!alive.current) return;
-      const pat = kPattern(k, tpl), len = loopSeconds(k), g = c.getContext('2d')!, B = new CanvasBackend(g, clientFonts), name = `grapotapy-kinetic-${k.template}.${mime.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
-      b.start(k.bpm, pat, k.volume, 0, vary(k)); setPlaying(true); playRef.current = true; await b.awake(); if (!alive.current) return;
-      const vs = c.captureStream(30), as = pat === 'off' ? null : b.stream(); as?.getAudioTracks().forEach(t => vs.addTrack(t));
+      const T = trackedRef.current ? trkRef.current : null, pat = kPattern(k, tpl), len = T ? Math.min(T.a.duration, REC_TRACK_MAX) : loopSeconds(k), g = c.getContext('2d')!, B = new CanvasBackend(g, clientFonts), name = `grapotapy-kinetic-${k.template}.${mime.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
+      b.track = T ? T.buffer : null; setEdit(false); setSel(null); b.start(k.bpm, pat, k.volume, 0, vary(k)); setPlaying(true); playRef.current = true; await b.awake(); if (!alive.current) return;
+      const vs = c.captureStream(30), as = pat === 'off' && !T ? null : b.stream(); as?.getAudioTracks().forEach(t => vs.addTrack(t));
       rec = new MediaRecorder(vs, { mimeType: mime, videoBitsPerSecond: 6e6 }); const chunks: Blob[] = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); }; rec.start(250);
-      let shown = -1;
+      let shown = -1, prevRaw = 0;
       let lastR = 0; const hide = () => { if (document.hidden) cancelRec.current = true; }; document.addEventListener('visibilitychange', hide);
       try {
-        await new Promise<void>(res => { const loop = (ts = 0) => { if (cancelRec.current || !alive.current) { res(); return; } if (lastR && ts - lastR < 30) { requestAnimationFrame(loop); return; } lastR = ts; const t = b.time() ?? 0; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); renderKinetic(B, clientFonts, kRef.current, t, w, h, 1); const pc = Math.min(100, Math.floor((t / len) * 100)); if (pc !== shown) { shown = pc; setProg(pc); } if (t >= len) res(); else requestAnimationFrame(loop); }; loop(); });
+        await new Promise<void>(res => { const loop = (ts = 0) => { if (cancelRec.current || !alive.current) { res(); return; } if (lastR && ts - lastR < 30) { requestAnimationFrame(loop); return; } lastR = ts; const raw = b.time() ?? 0; if (raw < prevRaw - 0.5) { res(); return; } prevRaw = raw; const wp = warpRef.current, t = wp ? wp(raw) : raw; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); renderKinetic(B, clientFonts, kRef.current, t, w, h, 1, { lv: lvNow() }); const pc = Math.min(100, Math.floor((raw / len) * 100)); if (pc !== shown) { shown = pc; setProg(pc); } if (raw >= len) res(); else requestAnimationFrame(loop); }; loop(); });
       } finally { document.removeEventListener('visibilitychange', hide); }
       const done = new Promise<void>(r => { rec!.onstop = () => r(); }); if (rec.state !== 'inactive') rec.stop(); await done;
       if (!alive.current) return;
@@ -137,12 +182,16 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   return (
     <section className="poster kinetic" data-testid="kinetic">
       <div className="pstage" ref={stageEl}>
-        <canvas ref={cv} width={pw} height={ph} style={disp ? { width: disp[0], height: disp[1] } : { aspectRatio: `${aw} / ${ah}` }} aria-label={`Kinetic typography: ${k.text}`} data-testid="kinetic-canvas" data-ready={ready ? '1' : '0'} />
+        <div className="kwrap" style={disp ? { width: disp[0], height: disp[1] } : { aspectRatio: `${aw} / ${ah}` }}>
+          <canvas ref={cv} width={pw} height={ph} style={disp ? { width: disp[0], height: disp[1] } : { aspectRatio: `${aw} / ${ah}` }} aria-label={`Kinetic typography: ${k.text}`} data-testid="kinetic-canvas" data-ready={ready ? '1' : '0'} />
+          {edit && <WordOverlay hits={hitSet} sel={sel} edits={k.edits} onSelect={setSel} onPatch={patchWord} />}
+          {edit && <div className="kedithint" aria-hidden="true">Drag a word. Square resizes, dot turns.</div>}
+        </div>
       </div>
       <div className="pside" data-notype>
         <div className="row kbar">{recording
           ? <><div className="kprog" role="progressbar" aria-label="Recording" aria-valuemin={0} aria-valuemax={100} aria-valuenow={prog} data-testid="k-progress"><i style={{ width: prog + '%' }} /><span>Recording {prog}%</span></div><Btn onClick={() => { cancelRec.current = true; }} testid="k-cancel">Cancel</Btn></>
-          : <><Btn onClick={play} on={playing} testid="k-play">{playing ? 'Stop beat' : 'Play with beat'}</Btn><Btn onClick={shuffle} testid="k-shuffle">Shuffle</Btn></>}</div>
+          : <><Btn onClick={play} on={playing} testid="k-play">{playing ? 'Stop beat' : 'Play with beat'}</Btn><Btn onClick={shuffle} testid="k-shuffle">Shuffle</Btn><Btn onClick={toggleEdit} on={edit} testid="k-edit-toggle">{edit ? 'Done editing' : 'Edit words'}</Btn></>}</div>
         <div className="kctl" inert={recording}>
         <label className="field"><span className="lbl">Text<b>{[...k.text].length}/{K_MAX_TEXT}</b></span><textarea className="txt" rows={2} value={k.text} maxLength={K_MAX_TEXT} onChange={e => set({ text: e.target.value })} data-testid="k-text" aria-label="Kinetic text" />
           {lost > 0 && <span className="khint warn" role="note" data-testid="k-skipped">{lost} character{lost > 1 ? 's' : ''} not in this typeface, skipped</span>}</label>
@@ -152,10 +201,13 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
               {thumbs[t.id] ? <img src={thumbs[t.id]} alt="" width={96} height={96} /> : <span className="kph" />}<b>{t.label}</b>
             </button>))}</div>
           <div className="khint">{tpl.desc}</div></div>
+        {tracked
+          ? <Slider label="Track volume" value={k.volume} min={0} max={1} step={0.05} onChange={v => set({ volume: v })} fmt={v => Math.round(v * 100) + '%'} />
+          : <>
         <Slider label="Tempo" value={k.bpm} min={60} max={180} step={1} onChange={v => { retempo(v); set({ bpm: v }); }} fmt={v => v + ' bpm'} />
         <div className="row"><Btn onClick={tap} testid="k-tap">Tap tempo</Btn></div>
         <Chips label="Beat" value={k.pattern as string} options={PATTERN_OPTS} onChange={v => { const g = Object.hasOwn(PATTERNS, v) ? PATTERNS[v as keyof typeof PATTERNS].bpm : null; if (g) retempo(g); set({ pattern: v as KSettings['pattern'], ...(g ? { bpm: g } : {}) }); }} />
-        <Slider label="Beat volume" value={k.volume} min={0} max={1} step={0.05} onChange={v => set({ volume: v })} fmt={v => Math.round(v * 100) + '%'} />
+        <Slider label="Beat volume" value={k.volume} min={0} max={1} step={0.05} onChange={v => set({ volume: v })} fmt={v => Math.round(v * 100) + '%'} /></>}
         <Slider label="Energy" value={k.energy} min={0.4} max={1.6} step={0.05} onChange={v => set({ energy: v })} fmt={v => v.toFixed(2) + 'x'} />
         <Chips label="Shape" value={k.aspect as string} options={ASPECT_OPTS} onChange={v => set({ aspect: v as AspectId })} />
         <div className="field"><div className="lbl">Colour</div>
@@ -167,6 +219,30 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
         <Slider label="Film FX" value={k.fx} min={0} max={1.5} step={0.05} onChange={v => set({ fx: v })} fmt={v => Math.round(v * 100) + '%'} />
         <Chips label="Typeface" value={k.font as string} options={FONT_OPTS} onChange={v => set({ font: v as KSettings['font'] })} />
         <Chips label="Length" value={String(k.bars)} options={BAR_OPTS} onChange={v => set({ bars: Number(v) as KSettings['bars'] })} />
+        <Section id="audio" title="Your song" hint="sync the words to an audio file" open>
+          <AudioPanel track={trk} use={useTrk} busy={trkBusy} progress={trkProg} error={trkErr} abar={k.abar} onFile={onFile} onClear={clearTrack} onUse={setUseTrk} onAbar={n => set({ abar: n })} head={head} />
+        </Section>
+        <Section id="words" title="Edit words" hint="place, size, tilt, behaviour" open={edit}>
+          {!edit && <div className="khint">Press Edit words above to pause on a frame and drag any word. Edits ride on top of the template and follow the music.</div>}
+          {edited > 0 && <div className="row"><Btn onClick={() => { set({ edits: {} }); }} testid="k-edit-reset-all">Reset all ({edited})</Btn></div>}
+          {edit && <>
+            <div className="field"><div className="lbl">Words<b>{words.length}</b></div>
+              <div className="kwords" role="radiogroup" aria-label="Words">{words.map((w, i) => (
+                <button key={i} role="radio" aria-checked={sel === i} className={'chip' + (sel === i ? ' on' : '') + (k.edits[i] ? ' edited' : '')} onClick={() => pickWord(sel === i ? null : i)} data-testid={`k-word-${i}`}>{w}{k.edits[i]?.h ? ' (hidden)' : ''}{probe.length > 0 && !probe[i] ? ' *' : ''}</button>))}</div>
+              {probe.length > 0 && probe.some(x => !x) && <div className="khint">* not on screen within this loop. Use Length 16 bars, or scrub the moment below.</div>}</div>
+            <Slider label="Moment" value={moment} min={0} max={k.bars * 4} step={0.05} onChange={goBeat} fmt={v => 'beat ' + v.toFixed(2)} />
+            {sel !== null && sel < words.length ? <div className="kinsp" data-testid="k-inspector" role="group" aria-label={`Edit the word ${words[sel]}`}>
+              <div className="lbl">{words[sel]}<b>{k.edits[sel] ? 'edited' : 'as template'}</b></div>
+              <Slider label="Word size" value={E(sel).s} min={0.25} max={4} step={0.05} onChange={v => patchWord(sel, { s: v }, true)} fmt={v => Math.round(v * 100) + '%'} />
+              <Slider label="Word across" value={E(sel).dx} min={-0.5} max={0.5} step={0.005} onChange={v => patchWord(sel, { dx: v }, true)} fmt={v => Math.round(v * 100) + '%'} />
+              <Slider label="Word down" value={E(sel).dy} min={-0.5} max={0.5} step={0.005} onChange={v => patchWord(sel, { dy: v }, true)} fmt={v => Math.round(v * 100) + '%'} />
+              <Slider label="Word tilt" value={E(sel).r} min={-180} max={180} step={1} onChange={v => patchWord(sel, { r: v }, true)} fmt={v => v + ' deg'} />
+              <Chips label="Behaviour" value={E(sel).b} options={BEHAVIOR_OPTS as Record<WordEdit['b'], string>} onChange={v => patchWord(sel, { b: v }, true)} />
+              <Chips label="Ink" value={E(sel).c} options={INK_OPTS as Record<WordEdit['c'], string>} onChange={v => patchWord(sel, { c: v }, true)} />
+              <div className="row"><Btn onClick={() => patchWord(sel, { h: !E(sel).h }, true)} on={E(sel).h} testid="k-word-hide">{E(sel).h ? 'Show word' : 'Hide word'}</Btn><Btn onClick={() => { const n = { ...k.edits }; delete n[sel]; set({ edits: n }); }} disabled={!k.edits[sel] || isNeutral(E(sel))} testid="k-word-reset">Reset word</Btn></div>
+            </div> : <div className="khint">Pick a word above, or click one on the picture.</div>}
+          </>}
+        </Section>
         <Section id="song" title="Song" hint="mood, band, key, variation">
           <Chips label="Mood" value={k.mood as string} options={MOOD_OPTS} onChange={v => set({ mood: v as KSettings['mood'] })} />
           <Chips label="Band" value={k.mix} options={MIX_OPTS} onChange={v => set({ mix: v as KSettings['mix'] })} />
@@ -185,7 +261,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
         </Section>
         <div className="row"><Btn onClick={png} testid="k-png">PNG</Btn><Btn onClick={video} testid="k-video">Video</Btn></div>
         </div>
-        <div className="status" role="status" aria-live="polite" data-testid="k-status">{recording ? `Recording ${k.bars} bars, ${Math.round(loopSeconds(k))} s` : ''}</div>
+        <div className="status" role="status" aria-live="polite" data-testid="k-status">{recording ? (tracked && trk ? `Recording ${Math.round(Math.min(trk.a.duration, REC_TRACK_MAX))} s of ${trk.name}` : `Recording ${k.bars} bars, ${Math.round(loopSeconds(k))} s`) : ''}</div>
       </div>
     </section>
   );

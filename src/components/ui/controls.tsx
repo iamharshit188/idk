@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 export function Chips<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Record<T, string>; onChange: (v: T) => void }) {
   return (
     <div className="field">
-      <div className="lbl" id={'l-' + label}>{label}</div>
-      <div className="chips" role="radiogroup" aria-labelledby={'l-' + label}>
+      <div className="lbl" id={'l-' + label.replace(/\s+/g, '-')}>{label}</div>
+      <div className="chips" role="radiogroup" aria-labelledby={'l-' + label.replace(/\s+/g, '-')}>
         {(Object.keys(options) as T[]).map(k => (
           <button key={k} type="button" role="radio" aria-checked={value === k} className={'chip' + (value === k ? ' on' : '')} onClick={() => onChange(k)} data-testid={`${label.toLowerCase()}-${k}`}>{options[k]}</button>
         ))}
@@ -16,8 +16,8 @@ export function Chips<T extends string>({ label, value, options, onChange }: { l
 export function ChipGroups<T extends string>({ label, value, groups, onChange }: { label: string; value: T; groups: readonly { id: string; label: string; items: Record<string, string> }[]; onChange: (v: T) => void }) {
   return (
     <div className="field">
-      <div className="lbl" id={'l-' + label}>{label}</div>
-      <div role="radiogroup" aria-labelledby={'l-' + label}>
+      <div className="lbl" id={'l-' + label.replace(/\s+/g, '-')}>{label}</div>
+      <div role="radiogroup" aria-labelledby={'l-' + label.replace(/\s+/g, '-')}>
         {groups.map(g => (
           <div key={g.id} className="cgroup"><div className="sub">{g.label}</div>
             <div className="chips">{Object.keys(g.items).map(k => <button key={k} type="button" role="radio" aria-checked={value === k} className={'chip' + (value === k ? ' on' : '')} onClick={() => onChange(k as T)} data-testid={`${label.toLowerCase()}-${k}`}>{g.items[k]}</button>)}</div>

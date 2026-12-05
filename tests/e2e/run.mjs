@@ -17,6 +17,17 @@ async function up() {
   throw new Error('server did not start (did you run `npm run build`?)');
 }
 
+/** a 16-bit mono WAV: a kick thump on every beat from `first` seconds, a soft hat between beats */
+function makeWav(bpm, secs, first = 0.35, sr = 22050) {
+  const n = Math.floor(sr * secs), x = new Float32Array(n), spb = 60 / bpm; let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let k = 0, t = first; t < secs - 0.3; k++, t = first + k * spb) {
+    const i0 = Math.floor(t * sr), amp = k % 4 === 0 ? 1 : 0.7; for (let i = 0; i < sr * 0.14 && i0 + i < n; i++) { const tt = i / sr; x[i0 + i] += amp * Math.sin(2 * Math.PI * (120 - 700 * tt) * tt) * Math.exp(-tt * 26); }
+    const h0 = Math.floor((t + spb / 2) * sr); for (let i = 0; i < sr * 0.03 && h0 + i < n; i++) x[h0 + i] += 0.2 * (rnd() * 2 - 1) * Math.exp(-i / (sr * 0.008));
+  }
+  const b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(x[i] * 0.8 * 32767))), 44 + i * 2); return b;
+}
+
 const results = []; let current = '';
 const check = async (name, fn) => { current = name; const t = Date.now(); try { await fn(); results.push([name, true]); console.log(`  ok   ${name} (${Date.now() - t}ms)`); } catch (e) { results.push([name, false, e]); console.log(`  FAIL ${name}\n       ${String(e.message || e).split('\n').slice(0, 4).join('\n       ')}`); } };
 const ok = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
@@ -249,9 +260,9 @@ try {
   });
 
   console.log('kinetic mode');
-  await check('kinetic mode opens with 12 template thumbnails, canvas ready, no garden typing leaks', async () => {
+  await check('kinetic mode opens with 20 template thumbnails, canvas ready, no garden typing leaks', async () => {
     await p.keyboard.press('Escape'); await p.click('[data-testid=mode-kinetic]'); await p.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); await p.waitForSelector('[data-testid=k-tpl-slam] img', { timeout: 15000 });
-    await p.waitForFunction(() => document.querySelectorAll('.ktpl img').length === 12, null, { timeout: 15000 }); const before = await text(p); await p.click('[data-testid=k-text]'); await p.keyboard.type('zz'); eq(await text(p), before);
+    await p.waitForFunction(() => document.querySelectorAll('.ktpl img').length === 20, null, { timeout: 15000 }); const before = await text(p); await p.click('[data-testid=k-text]'); await p.keyboard.type('zz'); eq(await text(p), before);
   });
   await check('kinetic: text, template, shape, colour, typeface, length controls apply and persist', async () => {
     await p.fill('[data-testid=k-text]', 'feel the beat'); ok((await p.getAttribute('[data-testid=kinetic-canvas]', 'aria-label')).includes('feel the beat'), 'label');
@@ -263,8 +274,8 @@ try {
     eq(await p.getAttribute('[data-testid="motion blur-heavy"]', 'aria-checked'), 'true'); eq(await p.inputValue('[data-testid=slider-film-fx]'), '0.4'); eq(await p.getAttribute('[data-testid=k-pal-3]', 'aria-checked'), 'true');
   });
   await check('kinetic: every template draws something different on the canvas', async () => {
-    const seen = new Set(); for (const id of ['ctos', 'breach', 'rain', 'net', 'slam', 'lines', 'fly', 'liquid', 'swiss', 'cine', 'karaoke', 'orbit']) { await p.click(`[data-testid=k-tpl-${id}]`); await p.waitForTimeout(350); seen.add(await p.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) | 0; return h; })); }
-    ok(seen.size >= 10, 'distinct frames ' + seen.size);
+    const seen = new Set(); for (const id of ['ctos', 'breach', 'rain', 'net', 'slam', 'lines', 'fly', 'liquid', 'swiss', 'cine', 'karaoke', 'orbit', 'vhs', 'caption', 'pop', 'neon', 'extrude', 'marker', 'aurora', 'pulse']) { await p.click(`[data-testid=k-tpl-${id}]`); await p.waitForTimeout(350); seen.add(await p.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) | 0; return h; })); }
+    ok(seen.size >= 18, 'distinct frames ' + seen.size);
   });
   await check('kinetic: play starts the beat clock, dots move, drums synthesise, tempo change keeps playing', async () => {
     await p.click('[data-testid=k-tpl-slam]'); await p.evaluate(() => { const pr = AudioContext.prototype, o = pr.createOscillator; window.__ko = { n: 0, o }; pr.createOscillator = function () { window.__ko.n++; return o.call(this); }; });
@@ -369,6 +380,69 @@ try {
     const c2 = await browser.newContext({ viewport: { width: 1200, height: 800 } }), q = await kOpen(c2); await q.click('[data-testid=k-play]');
     for (const [w, h] of [[800, 900], [360, 640], [1400, 700], [500, 500]]) { await q.setViewportSize({ width: w, height: h }); await q.waitForTimeout(150); ok(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no hx at ${w}x${h}`); }
     const a = await kHash(q); await q.waitForTimeout(250); ok(a !== await kHash(q), 'animating'); await q.click('[data-testid=k-play]'); await c2.close();
+  });
+
+  console.log('kinetic studio: new styles and sounds, your own song, word editor');
+  const kst = q => q.evaluate(() => JSON.parse(localStorage.getItem('tgn.kinetic')));
+  const kPix = q => q.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 53) h = (h * 31 + d[i]) | 0; return h; });
+  await check('kinetic: the new genres set their natural tempo and persist', async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 800 } }), q = await kOpen(c);
+    for (const [g, bpm] of [['phonk', 140], ['afrobeat', 108], ['jersey', 140], ['electro', 128], ['reggae', 76], ['trance', 138]]) { await q.click(`[data-testid="beat-${g}"]`); eq(+(await q.inputValue('[data-testid=slider-tempo]')), bpm, g); eq((await kst(q)).pattern, g); }
+    await q.click('[data-testid=k-play]'); await q.waitForTimeout(700); ok((await q.textContent('[data-testid=k-play]')).includes('Stop'), 'playing'); await q.click('[data-testid=k-play]'); await c.close();
+  });
+  await check('kinetic: your own song is decoded, its beats found, the picture follows it', async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 800 } }), q = await kOpen(c);
+    ok(await q.$('[data-testid=k-audio-pick]'), 'upload prompt');
+    await q.setInputFiles('[data-testid=k-audio-input]', { name: 'demo-128.wav', mimeType: 'audio/wav', buffer: makeWav(128, 16, 0.35) });
+    await q.waitForSelector('[data-testid=k-audio-info]', { timeout: 20000 });
+    const info = await q.textContent('[data-testid=k-audio-info]'); const bpm = +/(\d+) bpm/.exec(info)[1]; ok(Math.abs(bpm - 128) <= 2 || Math.abs(bpm - 64) <= 1 || Math.abs(bpm - 256) <= 3, 'detected ' + info);
+    ok(!(await q.$('[data-testid=k-audio-weak]')), 'confident'); const st = await kst(q); ok(Math.abs(st.bpm - 128) <= 2, 'template tempo follows the track ' + st.bpm);
+    eq(await q.$('[data-testid=slider-tempo]'), null, 'generated-beat controls step aside'); ok(await q.$('[data-testid=slider-track-volume]'), 'track volume');
+    const ink = await q.evaluate(() => { const c = document.querySelector('[data-testid=k-wave]'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; }); ok(ink > 2000, 'waveform drawn ' + ink);
+    await q.click('[data-testid=k-play]'); await q.waitForTimeout(500); ok((await q.textContent('[data-testid=k-play]')).includes('Stop'), 'playing the track');
+    const seen = new Set(); for (let i = 0; i < 10; i++) { seen.add(await kPix(q)); await q.waitForTimeout(120); } ok(seen.size >= 5, 'picture moves with the track ' + seen.size);
+    await q.click('[data-testid="bar start-2"]'); eq((await kst(q)).abar, 2); ok((await q.textContent('[data-testid=k-play]')).includes('Stop'), 'bar start nudge does not stop it');
+    await q.click('[data-testid=toggle-use-my-track]'); await q.waitForTimeout(200); ok((await q.textContent('[data-testid=k-play]')).includes('Play'), 'switching the source stops the transport'); ok(await q.$('[data-testid=slider-tempo]'), 'generated controls are back');
+    await q.click('[data-testid=toggle-use-my-track]'); await q.click('[data-testid=k-audio-clear]'); ok(await q.$('[data-testid=k-audio-pick]'), 'removed');
+    await c.close();
+  });
+  await check('kinetic: bad audio files are refused with a clear message and nothing breaks', async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 800 } }), q = await kOpen(c);
+    await q.setInputFiles('[data-testid=k-audio-input]', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') }); await q.waitForSelector('[data-testid=k-audio-error]'); ok(/not an audio/i.test(await q.textContent('[data-testid=k-audio-error]')), 'txt refused');
+    await q.setInputFiles('[data-testid=k-audio-input]', { name: 'broken.wav', mimeType: 'audio/wav', buffer: Buffer.from('RIFFxxxxWAVEnonsense'.repeat(20)) }); await q.waitForFunction(() => /decode/i.test(document.querySelector('[data-testid=k-audio-error]')?.textContent || ''), null, { timeout: 8000 });
+    await q.setInputFiles('[data-testid=k-audio-input]', { name: 'tiny.wav', mimeType: 'audio/wav', buffer: makeWav(120, 1) }); await q.waitForFunction(() => /short/i.test(document.querySelector('[data-testid=k-audio-error]')?.textContent || ''), null, { timeout: 8000 });
+    ok(!(await q.$('[data-testid=k-audio-info]')), 'no track loaded'); ok(await q.$('[data-testid=k-play]'), 'still usable'); await c.close();
+  });
+  await check('kinetic: silence gives a plain grid and a warning instead of a failure', async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 800 } }), q = await kOpen(c), w = makeWav(120, 8); w.fill(0, 44);
+    await q.setInputFiles('[data-testid=k-audio-input]', { name: 'silence.wav', mimeType: 'audio/wav', buffer: w }); await q.waitForSelector('[data-testid=k-audio-weak]', { timeout: 20000 });
+    await q.click('[data-testid=k-play]'); await q.waitForTimeout(400); await q.click('[data-testid=k-play]'); await c.close();
+  });
+  await check('kinetic: word editor selects, resizes, drags, turns, nudges, hides and resets words; edits persist and play', async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 1300 } }), q = await kOpen(c);
+    await q.fill('[data-testid=k-text]', 'alpha bravo charlie'); await q.click('[data-testid=k-tpl-swiss]'); await q.waitForTimeout(400);
+    await q.click('[data-testid=k-edit-toggle]'); await q.waitForSelector('[data-testid=k-overlay]'); await q.waitForSelector('[data-testid=k-word-2]');
+    ok((await q.textContent('[data-testid=k-play]')).includes('Play'), 'editing pauses playback'); const base = await kPix(q);
+    await q.click('[data-testid=k-word-0]'); await q.waitForSelector('[data-testid=k-inspector]'); await q.waitForSelector('[data-testid=k-hit-0]');
+    await q.fill('[data-testid=slider-word-size]', '1.5'); await q.waitForTimeout(150); eq((await kst(q)).edits['0'].s, 1.5, 'size'); ok(await kPix(q) !== base, 'picture reflects the size');
+    const box = async () => (await q.locator('[data-testid=k-hit-0]').boundingBox());
+    const b0 = await box(); await q.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2); await q.mouse.down(); await q.mouse.move(b0.x + b0.width / 2 + 40, b0.y + b0.height / 2 + 30, { steps: 6 }); await q.mouse.up(); await q.waitForTimeout(200);
+    const e1 = (await kst(q)).edits['0']; ok(e1.dx > 0.03 && e1.dy > 0.01, 'drag moved it ' + JSON.stringify(e1)); const b1 = await box(); ok(b1.x > b0.x + 20, 'box followed the drag');
+    const hs = await q.locator('[data-testid=k-handle-scale]').boundingBox(); const s0 = (await kst(q)).edits['0'].s; const hc = await q.locator('[data-testid=k-hit-0]').boundingBox(), hx = hs.x + hs.width / 2, hy = hs.y + hs.height / 2, vx = hx - (hc.x + hc.width / 2), vy = hy - (hc.y + hc.height / 2), vl = Math.hypot(vx, vy) || 1; await q.mouse.move(hx, hy); await q.mouse.down(); await q.mouse.move(hx + (vx / vl) * 70, hy + (vy / vl) * 70, { steps: 6 }); await q.mouse.up(); await q.waitForTimeout(150); ok((await kst(q)).edits['0'].s > s0, 'scaled by the corner');
+    const hr = await q.locator('[data-testid=k-handle-rot]').boundingBox(), hb = await q.locator('[data-testid=k-hit-0]').boundingBox(); await q.mouse.move(hr.x + hr.width / 2, hr.y + hr.height / 2); await q.mouse.down(); await q.mouse.move(hb.x + hb.width + 40, hb.y + hb.height / 2, { steps: 6 }); await q.mouse.up(); await q.waitForTimeout(150); ok((await kst(q)).edits['0'].r !== 0, 'rotated');
+    await q.locator('[data-testid=k-overlay]').focus(); const dx0 = (await kst(q)).edits['0'].dx; await q.keyboard.press('ArrowRight'); await q.keyboard.press('ArrowRight'); await q.waitForTimeout(100); ok((await kst(q)).edits['0'].dx > dx0, 'arrow nudge');
+    await q.click('[data-testid="behaviour-wave"]'); eq((await kst(q)).edits['0'].b, 'wave'); await q.click('[data-testid="ink-a"]'); eq((await kst(q)).edits['0'].c, 'a');
+    await q.click('[data-testid=k-word-1]'); await q.click('[data-testid=k-word-hide]'); eq((await kst(q)).edits['1'].h, true, 'hidden'); ok(!(await q.$('[data-testid=k-hit-1]')), 'hidden word has no box');
+    await q.click('[data-testid=k-word-reset]'); eq((await kst(q)).edits['1'], undefined, 'word reset');
+    await q.click('[data-testid=k-edit-toggle]'); ok(!(await q.$('[data-testid=k-overlay]')), 'overlay closed'); await q.click('[data-testid=k-play]'); await q.waitForTimeout(500); const seen = new Set(); for (let i = 0; i < 8; i++) { seen.add(await kPix(q)); await q.waitForTimeout(110); } ok(seen.size >= 4, 'edited design still animates'); await q.click('[data-testid=k-play]');
+    await q.reload(); await q.waitForSelector('[data-testid=studio][data-ready="1"]'); await q.click('[data-testid=mode-kinetic]'); await q.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); ok((await kst(q)).edits['0'].b === 'wave', 'edits survive a reload');
+    await q.click('[data-testid=k-edit-toggle]'); await q.click('[data-testid=k-edit-reset-all]'); eq((await kst(q)).edits, {}, 'reset all'); await c.close();
+  });
+  await check('kinetic: the editor works on every template, in every shape, and survives text and template changes', async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 900 } }), q = await kOpen(c); await q.fill('[data-testid=k-text]', 'one two three four'); await q.click('[data-testid=k-edit-toggle]');
+    for (const id of ['ctos', 'slam', 'karaoke', 'cine', 'caption', 'neon', 'vhs', 'marker']) { await q.click(`[data-testid=k-tpl-${id}]`); await q.waitForSelector('[data-testid=k-overlay] polygon', { timeout: 8000 }); ok((await q.$$('[data-testid=k-overlay] polygon')).length >= 1, id + ' has boxes'); }
+    for (const a of ['1:1', '16:9', '9:16']) { await q.click(`[data-testid="shape-${a}"]`); await q.waitForTimeout(300); ok((await q.$$('[data-testid=k-overlay] polygon')).length >= 1, a); }
+    await q.fill('[data-testid=k-text]', 'x'); await q.waitForSelector('[data-testid=k-word-0]'); ok(!(await q.$('[data-testid=k-word-1]')), 'word list follows the text'); await c.close();
   });
 
   console.log('responsive, a11y, motion');

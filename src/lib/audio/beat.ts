@@ -31,6 +31,12 @@ export const PATTERNS: Record<PlayId, PatternDef> = {
   dembow: D({ kick: L({ 0: 0.9, 4: 0.9, 8: 0.9, 12: 0.9 }), snare: L({ 3: 0.85, 6: 0.7, 11: 0.85, 14: 0.7 }), clap: Z, hat: L(every(0.2, 0, 2)), open: Z, bass: { 0: 0, 3: 0, 6: 5, 8: 0, 11: 0, 14: 7 }, bassLen: 2, bassGain: 0.9, bassType: 'sub', cow: L({ 7: 0.3, 15: 0.3 }), pluck: L({ 2: 0.35, 6: 0.3, 10: 0.35, 14: 0.3 }), pad: 0.15, mood: 'dorian', bpm: 96 }),
   synthwave: D({ kick: L({ 0: 1, 8: 1, 10: 0.6 }), snare: L({ 4: 0.9, 12: 0.9 }), clap: L({ 4: 0.5, 12: 0.5 }), hat: L({ ...every(0.2, 0, 2), ...every(0.09, 1, 2) }), open: L({ 6: 0.3, 14: 0.3 }), bass: every(0, 0, 2), bassLen: 1.7, bassGain: 0.65, bassType: 'saw', snareType: 'wide', pluck: L(every(0.3, 0, 2)), pad: 0.55, mood: 'dream', impact: true, bpm: 104 }),
   halftime: D({ kick: L({ 0: 1, 7: 0.8, 11: 0.6 }), snare: L({ 8: 1 }), clap: L({ 8: 0.7 }), hat: L({ ...every(0.2, 0, 2), 13: 0.2, 14: 0.25, 15: 0.3 }), open: L({ 10: 0.3 }), bass: { 0: 0, 10: 3 }, bassLen: 7, bassGain: 0.75, bassType: 'wub', kickType: 'deep', snareType: 'wide', pad: 0.2, mood: 'dark', impact: true, bpm: 140 }),
+  phonk: D({ kick: L({ 0: 1, 3: 0.8, 6: 0.9, 10: 0.7, 12: 0.55 }), snare: L({ 4: 0.9, 12: 0.9 }), clap: L({ 4: 0.7, 12: 0.7 }), hat: L({ ...every(0.2, 0, 2), 7: 0.25, 15: 0.3 }), open: L({ 14: 0.3 }), bass: { 0: 0, 6: -2, 10: -5 }, bassLen: 5, bassGain: 1, bassType: 'sub808', kickType: 'hard', snareType: 'wide', cow: L({ 0: 0.7, 3: 0.6, 6: 0.7, 8: 0.55, 10: 0.7, 12: 0.55, 14: 0.5 }), pad: 0.3, mood: 'dark', impact: true, bpm: 140 }),
+  afrobeat: D({ swing: 0.06, kick: L({ 0: 0.9, 6: 0.7, 10: 0.8 }), snare: Z, clap: L({ 4: 0.7, 12: 0.7 }), hat: L(every(0.15, 0, 2)), open: L({ 14: 0.3 }), bass: { 0: 0, 3: 0, 7: -2, 10: 0, 14: 3 }, bassLen: 2.5, bassGain: 0.9, bassType: 'sub', rim: L({ 3: 0.6, 7: 0.5, 11: 0.6, 14: 0.5 }), shaker: L(every(0.2, 1, 2)), cow: L({ 6: 0.3, 14: 0.3 }), pluck: L({ 2: 0.5, 5: 0.4, 8: 0.5, 11: 0.45, 14: 0.4 }), pad: 0.2, mood: 'bright', bpm: 108 }),
+  jersey: D({ kick: L({ 0: 1, 3: 0.9, 6: 0.8, 8: 1, 11: 0.9, 14: 0.8 }), snare: Z, clap: L({ 4: 0.9, 12: 0.9 }), hat: L(every(0.2, 0, 2)), open: L({ 2: 0.3, 10: 0.3 }), bass: { 0: 0, 8: -2, 11: 0 }, bassLen: 3, bassGain: 0.95, bassType: 'sub808', kickType: 'punch', stab: L({ 0: 0.5, 6: 0.4, 10: 0.5 }), shaker: L(every(0.15, 1, 2)), pad: 0.2, mood: 'bright', bpm: 140 }),
+  electro: D({ kick: L({ 0: 1, 7: 0.8, 10: 0.9 }), snare: L({ 4: 1, 12: 1 }), clap: L({ 4: 0.7, 12: 0.7 }), hat: L(every(0.18, 0, 2)), open: L({ 6: 0.3, 14: 0.4 }), bass: { 0: 0, 3: 0, 6: 7, 7: 0, 10: 3, 14: 0 }, bassLen: 1.2, bassGain: 0.75, bassType: 'saw', kickType: 'hard', rim: L({ 2: 0.35, 9: 0.3, 15: 0.3 }), stab: L({ 3: 0.5, 11: 0.5 }), pad: 0.2, mood: 'dorian', bpm: 128 }),
+  reggae: D({ swing: 0.1, kick: L({ 8: 1 }), snare: L({ 8: 0.65 }), snareType: 'rim', clap: Z, hat: L(every(0.2, 0, 2)), open: L({ 14: 0.3 }), bass: { 0: 0, 3: 0, 8: -5, 11: -5, 14: -2 }, bassLen: 3, bassGain: 0.9, bassType: 'sub', kickType: 'soft', rim: L({ 4: 0.3, 12: 0.3 }), stab: L({ 2: 0.6, 6: 0.6, 10: 0.6, 14: 0.6 }), shaker: L(every(0.12, 1, 2)), pad: 0.2, mood: 'dorian', fill: false, bpm: 76 }),
+  trance: D({ kick: L({ 0: 1, 4: 1, 8: 1, 12: 1 }), snare: Z, clap: L({ 4: 0.7, 12: 0.7 }), hat: L({ 2: 0.55, 6: 0.55, 10: 0.55, 14: 0.55 }), open: L({ 2: 0.5, 6: 0.5, 10: 0.5, 14: 0.5 }), bass: { 2: 0, 3: 0, 5: 0, 6: 0, 7: 0, 9: 0, 10: 0, 11: 0, 13: 0, 14: 0, 15: 0 }, bassLen: 0.8, bassGain: 0.55, bassType: 'saw', kickType: 'hard', pluck: L({ 0: 0.5, 2: 0.4, 3: 0.35, 6: 0.5, 8: 0.4, 10: 0.45, 11: 0.35, 14: 0.5 }), pad: 0.85, mood: 'bright', impact: true, bpm: 138 }),
   ambient: D({ kick: L({ 0: 0.55 }), snare: Z, clap: L({ 8: 0.6 }), hat: Z, open: Z, bass: { 0: 0 }, bassLen: 15, bassGain: 0.7, bassType: 'sub', kickType: 'soft', shaker: L(every(0.08, 2, 4)), bell: L({ 0: 0.5, 6: 0.35, 10: 0.4, 13: 0.3 }), pad: 0.9, mood: 'dream', fill: false, impact: true, bpm: 72 })
 };
 
@@ -84,6 +90,9 @@ export class Beat {
   private ctx: Ctx | null = null; private out!: GainNode; private bus!: GainNode; private comp: DynamicsCompressorNode | null = null; private dest: MediaStreamAudioDestinationNode | null = null; private noise: AudioBuffer | null = null;
   private timer: ReturnType<typeof setInterval> | null = null; private sleep: ReturnType<typeof setTimeout> | null = null; private next = 0; private t0 = 0; private offset = 0; private perf0 = 0; private id: PlayId | null = null; private vary: Vary = {};
   bpm = 120; playing = false; volume = 0.7;
+  /** a track the listener supplied: when set, start() plays it instead of generated drums */
+  track: AudioBuffer | null = null; private src: AudioBufferSourceNode | null = null;
+  private gk() { return this.track ? 0.9 : 0.7; }
   constructor(private factory?: () => Ctx) {}
   private ensure(): Ctx | null {
     if (this.ctx) return this.ctx;
@@ -94,6 +103,8 @@ export class Beat {
     this.out = c.createGain(); this.out.gain.value = this.volume * 0.7; this.out.connect(comp).connect(c.destination); this.comp = comp; this.bus = c.createGain(); this.bus.connect(this.out);
     this.ctx = c; return c;
   }
+  /** decode an uploaded file with this transport's context (resampled to the context rate) */
+  async decode(data: ArrayBuffer): Promise<AudioBuffer> { const c = this.ensure(); if (!c) throw new Error('no audio'); return c.decodeAudioData(data); }
   /** audio of this transport as a stream (for video recording); the capture node is made on first use so normal playback never pays for it */
   stream(): MediaStream | null {
     if (!this.dest && this.ctx && this.comp && typeof (this.ctx as AudioContext).createMediaStreamDestination === 'function') { this.dest = (this.ctx as AudioContext).createMediaStreamDestination(); this.comp.connect(this.dest); }
@@ -106,7 +117,9 @@ export class Beat {
     this.stopTimer(); this.bpm = bpm; this.volume = volume; this.id = pattern === 'off' ? null : pattern; this.vary = vary;
     const c = this.ensure(); this.offset = atSec; this.perf0 = performance.now(); this.playing = true;
     if (!c) return; this.cut(c); if (!this.factory && (c as AudioContext).state === 'suspended') void (c as AudioContext).resume();
-    this.out.gain.setTargetAtTime(volume * 0.7, c.currentTime, 0.02); this.t0 = c.currentTime + 0.06;
+    this.out.gain.setTargetAtTime(volume * this.gk(), c.currentTime, 0.02); this.t0 = c.currentTime + 0.06;
+    if (this.comp) { this.comp.threshold.value = this.track ? -3 : -14; this.comp.ratio.value = this.track ? 2 : 12; }
+    if (this.track && !this.factory) { this.id = null; const s = c.createBufferSource(); s.buffer = this.track; s.loop = true; s.connect(this.bus); s.start(this.t0, ((atSec % this.track.duration) + this.track.duration) % this.track.duration); this.src = s; return; }
     this.next = Math.max(0, Math.ceil((atSec - 1e-6) / stepSeconds(bpm)));
     if (this.id && !this.factory) { this.pump(); this.timer = setInterval(() => this.pump(), 40); }
   }
@@ -119,16 +132,17 @@ export class Beat {
     if (this.ctx && !this.factory) this.sleep = setTimeout(() => { if (!this.playing && this.ctx && (this.ctx as AudioContext).state === 'running') void (this.ctx as AudioContext).suspend(); }, 1200);
   }
   /** silence what is already scheduled (up to 250 ms of look-ahead) and give the next start a clean bus, so a restart never doubles hits */
-  private cut(c: Ctx) { const old = this.bus; if (!old) return; old.gain.cancelScheduledValues(c.currentTime); old.gain.setTargetAtTime(0, c.currentTime, 0.008); setTimeout(() => { try { old.disconnect(); } catch { /* already gone */ } }, 300); this.bus = c.createGain(); this.bus.connect(this.out); }
+  private cut(c: Ctx) { if (this.src) { try { this.src.stop(c.currentTime + 0.05); } catch { /* not started */ } this.src = null; } const old = this.bus; if (!old) return; old.gain.cancelScheduledValues(c.currentTime); old.gain.setTargetAtTime(0, c.currentTime, 0.008); setTimeout(() => { try { old.disconnect(); } catch { /* already gone */ } }, 300); this.bus = c.createGain(); this.bus.connect(this.out); }
   private stopTimer() { if (this.timer) clearInterval(this.timer); this.timer = null; if (this.sleep) { clearTimeout(this.sleep); this.sleep = null; } }
-  setVolume(v: number) { this.volume = v; if (this.ctx) this.out.gain.setTargetAtTime(v * 0.7, this.ctx.currentTime, 0.02); }
+  setVolume(v: number) { this.volume = v; if (this.ctx) this.out.gain.setTargetAtTime(v * this.gk(), this.ctx.currentTime, 0.02); }
   /** seconds into the track as the listener hears it; null when stopped */
   time(): number | null {
     if (!this.playing) return null; const c = this.ctx;
-    if (c && (this.factory || (c as AudioContext).state === 'running')) { const lat = Math.min(0.25, ((c as AudioContext).outputLatency || 0) + ((c as AudioContext).baseLatency || 0)); return Math.max(0, c.currentTime - this.t0 - lat + this.offset); }
+    if (c && (this.factory || (c as AudioContext).state === 'running')) { const lat = Math.min(0.25, ((c as AudioContext).outputLatency || 0) + ((c as AudioContext).baseLatency || 0)); return this.wrap(Math.max(0, c.currentTime - this.t0 - lat + this.offset)); }
     const el = (performance.now() - this.perf0) / 1000; if (c && !this.factory && el < 0.4) return this.offset; // the context is still waking: hold the picture instead of running ahead and jumping back
-    return el + this.offset;
+    return this.wrap(el + this.offset);
   }
+  private wrap(t: number) { return this.track ? t % this.track.duration : t; }
   private pump() {
     const c = this.ctx; if (!c || !this.id) return;
     while (this.t0 + stepTime(this.id, this.bpm, this.next) - this.offset < c.currentTime + 0.25) { const t = this.t0 + stepTime(this.id, this.bpm, this.next) - this.offset; if (t >= c.currentTime - 0.01) this.hit(c, this.id, this.next, t); this.next++; }

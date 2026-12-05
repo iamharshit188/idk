@@ -40,7 +40,7 @@ Node 22. Set `NEXT_PUBLIC_SITE_URL` in production so Open Graph URLs are absolut
 | Sound | Synthesised, no audio files: 9 instruments (felt piano, soft mallet, harp, glass bells, music box, kalimba, glass harmonica, warm pad, water drops), 8 generative scores in the calm, sparse spirit of Minecraft-era ambient piano, all original: Overworld (slow rolled chords, long melody notes), Meadow (soft arpeggios), Cavern (low notes, distant bell), Aurora (airy runs through a tape echo), plus Drift, Dusk, Hush, Tide; piano over a slow pad in a hall reverb, typed letters snap to the current chord so typing always sounds in tune, 6 scales, 6 ambience beds, soft event sounds, volume |
 | Life | Wind, hand-drawn boil, lean toward the pointer, 9 weather types, butterflies / bees / ladybugs / fish that perch on blooms, double-click or double-tap plants a rose |
 | Modes | Garden, Poster (10 motion presets, 4 aspect ratios, MP4/WebM and PNG-frame ZIP), Kinetic, Zen (types its own quotes: Calm, Resolve, Nation, Build or Mixed sets, pace control, blocky day/night sky) |
-| Kinetic | 12 After Effects / Watch Dogs style templates. Hack: ctOS (profile scan HUD), Breach (glitch tears), Rain (decrypting code rain), Network (node graph). Motion: Slam, Reveal, Fly-through (extruded 3D), Liquid, Swiss, Cinematic, Karaoke, Orbit. Real temporal motion blur (Off/Soft/Heavy), handheld camera with beat punches, film FX (grain, scanlines, vignette), 12 palettes, 4 aspect ratios (9:16, 1:1, 4:5, 16:9), 5 synthesised drum patterns (kick, lofi, house, trap, broken), tempo + tap, 4/8/16 bar loops, PNG and WebM export (with the beat as audio, cancellable, progress shown), reduced-motion aware, skips glyphs a typeface lacks |
+| Kinetic | 20 After Effects / Watch Dogs style templates. Hack: ctOS (profile scan HUD), Breach (glitch tears), Rain (decrypting code rain), Network (node graph), VHS. Motion: Slam, Reveal, Fly-through (extruded 3D), Liquid, Swiss, Cinematic, Karaoke, Orbit, Caption, Pop, Neon, Extrude, Marker, Aurora, Pulse. Your own song: drop an audio file and the words land on its detected beats and loudness (in-house beat tracker, stays on device). Word editor: drag, resize, turn, re-ink, set a behaviour (pulse, bounce, shake, float, wave, spin, jitter, glitch) or hide any word, on the canvas. Real temporal motion blur (Off/Soft/Heavy), handheld camera with beat punches, film FX (grain, scanlines, vignette), 12 palettes, 4 aspect ratios (9:16, 1:1, 4:5, 16:9), 5 synthesised drum patterns (kick, lofi, house, trap, broken), tempo + tap, 4/8/16 bar loops, PNG and WebM export (with the beat as audio, cancellable, progress shown), reduced-motion aware, skips glyphs a typeface lacks |
 | Sharing | `/g/<code>` regrows the exact garden with an OG image; `/api/garden` (SVG) and `/api/og` (PNG) render server-side; Share tab gives link, SVG, PNG and HTML embed |
 | Library | Gallery (this browser), replay of your typing, Ctrl+Z after clear, autosave |
 | Live | Server-sent-events relay: cursors, planted roses, optional shared typing, rooms |
@@ -48,7 +48,7 @@ Node 22. Set `NEXT_PUBLIC_SITE_URL` in production so Open Graph URLs are absolut
 | Quality | Reduced-motion respected, labelled controls, inert closed drawer, phone layout with soft-keyboard input and visual-viewport tracking |
 
 Mouse modes (pill on the canvas): Visitors (click spawns a butterfly, double-click plants a rose), Draw flowers (drag paints), Off (mouse is inert). Sound tab: master switch, typing notes and music toggle independently. Help (`?` in the header) explains the basics.
-Kinetic sound: 13 beat genres (techno, drum and bass, boom bap, garage, dembow, synthwave, half-time, ambient and more), a four-bar song form (crash, build, fill, riser), mood and key, drums / groove / full band, seed variation. Layout: text size, position, tilt, case, speed, camera strength.
+Kinetic sound: 19 beat genres (techno, drum and bass, boom bap, garage, dembow, synthwave, half-time, ambient, phonk, afrobeat, jersey, electro, reggae, trance and more), a four-bar song form (crash, build, fill, riser), mood and key, drums / groove / full band, seed variation. Layout: text size, position, tilt, case, speed, camera strength.
 Keys: letters, space, backspace, enter (clear), Ctrl+Z (restore), Ctrl+S (PNG), Ctrl+Shift+S (SVG), F2 (settings), Esc (close / leave zen).
 
 ## HTTP API
@@ -95,9 +95,10 @@ One renderer draws everything: the same code paints the canvas, the SVG exports 
 
 ```
 npm run typecheck
-npm test               # 214 unit tests: determinism, codec/sanitize hostile input, every style x font x finish x background, theme catalog, score planner, layout, relay, zip
+npm test               # 245 unit tests: determinism, codec/sanitize hostile input, every style x font x finish x background, theme catalog, score planner, layout, relay, zip
 npm run audio          # offline render of every instrument and score: fails on NaN, clipping, silence
-npm run build && npm run e2e   # 86 browser checks on a production server (Playwright)
+npm run layers         # backend parity: canvas vs SVG layers
+npm run build && npm run e2e   # 92 browser checks on a production server (Playwright)
 ```
 
 CI: copy `docs/ci.github-actions.yml` to `.github/workflows/` (needs a token with `workflow` scope to push).
