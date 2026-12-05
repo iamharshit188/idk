@@ -22,7 +22,7 @@ export class Sound {
   constructor(private factory?: () => Ctx) {}
   private get active() { return this.on && !this.muted; }
   /** silence everything (used while another mode, like Kinetic, owns the speakers); settings are kept */
-  mute(m: boolean) { if (m === this.muted) return; this.muted = m; if (this.ctx) { this.master.gain.setTargetAtTime(this.active ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); this.syncAmbience(); this.syncScore(); this.rest(); } }
+  mute(m: boolean) { if (m === this.muted) return; this.muted = m; if (this.ctx) { this.master.gain.setTargetAtTime(this.active ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); if (this.active) this.ensure(); this.syncAmbience(); this.syncScore(); this.rest(); } }
   configure(c: SoundCfg) {
     const was = this.on; this.on = c.sound; this.volume = c.volume; this.instrument = c.instrument; this.scale = c.scale; this.ambience = c.ambience; this.sfx = c.sfx; this.score = c.score; this.typing = c.typing ?? true; this.music = c.music ?? true;
     if (this.ctx) { this.master.gain.setTargetAtTime(this.active ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); if (this.active) this.ensure(); this.syncAmbience(); this.syncScore(); this.rest(); }

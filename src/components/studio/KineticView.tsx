@@ -31,7 +31,12 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   const font = kFont(k, tpl);
 
   useEffect(() => { alive.current = true; reduced.current = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches; setK(loadKinetic()); beat.current = new Beat(); idle0.current = performance.now(); return () => { alive.current = false; beat.current?.dispose(); beat.current = null; }; }, []);
-  useEffect(() => { let off = false; Promise.all([...new Set(TEMPLATES.flatMap(t => [t.font, ...(t.extra ?? [])]))].map(f => loadFont(clientFonts, f))).then(() => { if (!off) setAllFonts(true); }); return () => { off = true; }; }, []);
+  // the other templates' fonts (thumbnails) load one per idle slot after the current one is ready, so parsing never competes with the first frames
+  useEffect(() => {
+    if (!ready) return; let off = false; const idle = () => new Promise<void>(r => { const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }; if (w.requestIdleCallback) w.requestIdleCallback(() => r(), { timeout: 400 }); else setTimeout(r, 40); });
+    (async () => { for (const f of new Set(TEMPLATES.flatMap(t => [t.font, ...(t.extra ?? [])]))) { if (off) return; await loadFont(clientFonts, f); await idle(); } if (!off) setAllFonts(true); })();
+    return () => { off = true; };
+  }, [ready]);
   useEffect(() => { let off = false; Promise.all([font, ...(tpl.extra ?? [])].map(f => loadFont(clientFonts, f))).then(() => { if (!off) setReady(true); }); return () => { off = true; }; }, [font, tpl]);
 
   const now = useCallback(() => { const b = beat.current; if (playRef.current && b?.playing) return b.time() ?? 0; if (reduced.current) return (STILL * 60) / kRef.current.bpm; return (performance.now() - idle0.current) / 1000; }, []);
@@ -55,18 +60,19 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
 
   // preview loop: 30 fps cap, paused when hidden or scrolled away, a still frame is drawn once under reduced motion, quality and resolution follow the measured cost
   useEffect(() => {
-    let raf = 0, last = 0, flip = false, ema = 0, gap = 0, n = 0, lo = 0, hi = 0, key: [KSettings, number, number, boolean] | null = null; const c = cv.current; if (!c) return; const g = c.getContext('2d', { alpha: false })!, B = new CanvasBackend(g, clientFonts), FRAME = 1000 / 30 - 3;
+    let raf = 0, last = 0, flip = false, ema = 0, gap = 0, n = 0, lo = 0, hi = 0, key: [KSettings, number, number, boolean] | null = null; const c = cv.current; if (!c) return; const g = c.getContext('2d', { alpha: false })!, B = new CanvasBackend(g, clientFonts); let iv = 0, prevTs = 0, target = 1000 / 30; // iv: the display's own frame interval, so 50/75/144 Hz screens get a whole number of vsyncs per drawn frame
     const loop = (ts: number) => {
-      raf = requestAnimationFrame(loop); if (!vis.current || document.hidden) { last = 0; return; }
-      const dt = ts - last; if (last && dt < FRAME) return; if (recRef.current) { if ((flip = !flip) || !recCv.current) return; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(recCv.current, 0, 0, c.width, c.height); return; }
+      raf = requestAnimationFrame(loop); const d = ts - prevTs; prevTs = ts; if (d > 3 && d < 34) { iv = iv ? Math.min(iv * 1.002, d) : d; target = iv * Math.max(1, Math.round(1000 / 30 / iv - 0.1)); }
+      if (!vis.current || document.hidden) { last = 0; return; }
+      const dt = ts - last; if (last && dt < target - 3) return; if (recRef.current) { last = 0; if ((flip = !flip) || !recCv.current) return; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(recCv.current, 0, 0, c.width, c.height); return; }
       const s = kRef.current, t = now(); if (reduced.current && !playRef.current && key && key[0] === s && key[1] === t && key[2] === c.width && key[3] === readyRef.current) { last = ts; return; }
-      if (reduced.current) key = [s, t, c.width, readyRef.current]; if (last) gap = gap ? gap * 0.9 + dt * 0.1 : dt; last = ts;
+      if (reduced.current) key = [s, t, c.width, readyRef.current]; if (last) { const x = Math.min(dt, 2 * target); gap = gap ? gap * 0.9 + x * 0.1 : x; } last = ts;
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, c.width, c.height);
       const t0 = performance.now(); renderKinetic(B, clientFonts, s, t, c.width, c.height, qRef.current); const ms = performance.now() - t0; ema = ema ? ema * 0.9 + ms * 0.1 : ms;
       if (++n % 6 === 0) {
         const q0 = qRef.current;
-        if (ema > 14 || gap > 44) { if (q0 > 0.2) qRef.current = Math.max(0.2, q0 - 0.35); else if (++lo >= 3) { lo = 0; setRes(r => Math.max(0.5, r - 0.25)); } hi = 0; }
-        else if (ema < 6 && gap < 38) { qRef.current = Math.min(1, q0 + 0.05); if (qRef.current === 1 && ++hi >= 40) { hi = 0; setRes(r => Math.min(1, r + 0.25)); } }
+        if (ema > 14 || gap > target * 1.3) { if (q0 > 0.2) qRef.current = Math.max(0.2, q0 - 0.35); else if (++lo >= 3) { lo = 0; setRes(r => Math.max(0.5, r - 0.25)); } hi = 0; }
+        else if (ema < 6 && gap < target * 1.14) { qRef.current = Math.min(1, q0 + 0.05); if (qRef.current === 1 && ++hi >= 40) { hi = 0; setRes(r => Math.min(1, r + 0.25)); } }
         if (qRef.current !== q0) ema = 0;
       }
     };
@@ -111,7 +117,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
     try {
       await loadFont(clientFonts, font); if (!alive.current) return;
       const pat = kPattern(k, tpl), len = loopSeconds(k), g = c.getContext('2d')!, B = new CanvasBackend(g, clientFonts), name = `grapotapy-kinetic-${k.template}.${mime.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
-      b.start(k.bpm, pat, k.volume, 0, vary(k)); setPlaying(true); playRef.current = true;
+      b.start(k.bpm, pat, k.volume, 0, vary(k)); setPlaying(true); playRef.current = true; await b.awake(); if (!alive.current) return;
       const vs = c.captureStream(30), as = pat === 'off' ? null : b.stream(); as?.getAudioTracks().forEach(t => vs.addTrack(t));
       rec = new MediaRecorder(vs, { mimeType: mime, videoBitsPerSecond: 6e6 }); const chunks: Blob[] = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); }; rec.start(250);
       let shown = -1;

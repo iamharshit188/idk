@@ -109,6 +109,7 @@ export class Renderer {
   }
   private drawStem(B: Backend, e: StemEl, l: Letter, age: number, kk: number, st: RenderOpts, f: number, amp: number, layer: number, frO?: number) {
     const sz = st.S, fr = frO != null ? frO : easeOut((age - e.d0) / e.dur) * kk; if (fr <= 0) return;
+    if (!e.segs.some(sg => sg.layer === layer)) return; // nothing of this stem lives on this layer: skip the wind mapping entirely
     const jt = this.jit(e.id, f, amp), P = e.pts.map(p => this.wpt(st, l, l.x + p[0] * sz + jt[0], l.y + p[1] * sz + jt[1])), w = sz * 0.022 * (e.w || 1) * st.weight;
     for (const sg of e.segs) { if (sg.layer !== layer) continue; const b = Math.min(sg.u1, fr); if (b <= sg.u0) continue; this.stemPaint(B, st, rangePts(P, sg.u0, b), sg.u0, b, w); }
     if (st.stem === 'vine' || st.stem === 'brush') for (const th of e.thorns) if (fr > th.u && layerAt(e.segs, th.u) === layer) { const [p, a] = pointAt(P, th.u), d = a + th.s * 2.3, L = sz * 0.045; B.stroke([p, [p[0] + Math.cos(d) * L, p[1] + Math.sin(d) * L]], st.C.stem, w); }

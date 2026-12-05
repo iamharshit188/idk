@@ -70,7 +70,9 @@ export class GardenApp {
   /** stop drawing without tearing anything down (another mode is on screen); start() resumes */
   suspend() { this.running = false; cancelAnimationFrame(this.raf); }
   get active() { return this.running; }
-  private relaxed(t: number) { return this.saver || (t - this.lastAct > 3000 && !this.fauna.critters.length && !this.replaying && !this.zenOn && !this.peers.size && !this.planted.some(p => t - p.born < 2600)); }
+  /** a peer whose pointer moved in the last 3 s keeps the loop at full rate; quiet or hidden peers do not */
+  private peerLive(t: number) { for (const p of this.peers.values()) if (!p.hidden && (t - p.seen < 3000 || Math.abs(p.x - p.ox) + Math.abs(p.y - p.oy) > 0.5)) return true; return false; }
+  private relaxed(t: number) { return this.saver || (t - this.lastAct > 3000 && !this.fauna.critters.length && !this.replaying && !this.zenOn && !this.peerLive(t) && !this.planted.some(p => t - p.born < 2600)); }
   private tune(ms: number) {
     this.ema = this.ema ? this.ema * 0.92 + ms * 0.08 : ms; if (this.frames % 30) return;
     const min = Math.min(1, 1 / this.dpr);

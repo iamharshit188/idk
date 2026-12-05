@@ -37,6 +37,10 @@ Scratch dir for temp files: `/tmp/claude-0/s/415008381083/scratchpad` (contact-s
 - Leak hunt: live DOM flat (277 elements), heap flat, drawer cycles flat. Kinetic Nodes growth is Chrome's cache of the 12 SVG thumbnail image documents; it plateaus. Not an app leak.
 - Fixed: desktop drawer overlapped the bottom dock (swatches now hidden while the drawer is open); mobile dock ghosted through the sheet (now hidden while open).
 - Not verified: audio by ear (only level/tempo/band/structure analysis), real devices, real GPU.
+### Milestone 5: second Opus review, applied
+- Fixed: quality collapse after video export (recording branch now resets the frame timer); Sound.mute(false) now wakes a napping context; Beat hits already scheduled are cut on stop/restart (per-start bus), no doubled hits on shuffle or tempo drag; picture holds while the audio clock wakes; recording waits for the clock; glyph() dirty box width (adv is em); idle garden relax no longer defeated by quiet peers; off-layer stems skip the wind mapping; layer backends skip bounds maths once the box is full; governor follows the display's vsync interval and ignores single hitches; other templates' fonts load one per idle slot.
+- Verified after: tsc, 214 unit, audio, 86 e2e, layers (360 renders, worst channel diff 2), 4x throttle holds 27-30 fps.
+- Skipped from review: #11 cached vignette+scanline overlay (needs a Backend API), #10 PNG thumbnails, opentype-to-JSON, endStep for export, raw (latency-free) recording clock.
 ### Possible follow-ups
 - Thumbnails as small PNGs instead of SVG image documents (about 4.7k fewer nodes); opentype in the browser (217 KB); memo Studio/Drawer; per-letter allocations in drawWord; caret shadowBlur sprite.
 - Extract a shared governor/frame-loop used by Garden and Kinetic; apply layout as a group transform instead of inside drawWord; lazy thumbnails by visibility; unit test for Zen quotes module and voxel background in the style sweep.

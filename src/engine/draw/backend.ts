@@ -29,15 +29,17 @@ export class CanvasBackend implements Backend {
   private child: { c: HTMLCanvasElement; B: CanvasBackend; /** device rect the last use drew into: the only part that needs clearing next time */ prev: Rect | null } | null = null;
   /** layer backends track the device-space box of everything drawn, so compositing and clearing touch only that box, not the whole canvas */
   private d: Rect | null = null;
-  private markDev(x0: number, y0: number, x1: number, y1: number) { const d = this.d; if (!d) this.d = [x0, y0, x1, y1]; else { if (x0 < d[0]) d[0] = x0; if (y0 < d[1]) d[1] = y0; if (x1 > d[2]) d[2] = x1; if (y1 > d[3]) d[3] = y1; } }
+  /** the box already covers the whole canvas (a ground or gradient went first), so later primitives skip the bounds maths */
+  private full = false;
+  private markDev(x0: number, y0: number, x1: number, y1: number) { const d = this.d; if (!d) this.d = [x0, y0, x1, y1]; else { if (x0 < d[0]) d[0] = x0; if (y0 < d[1]) d[1] = y0; if (x1 > d[2]) d[2] = x1; if (y1 > d[3]) d[3] = y1; } const q = this.d!, cv = this.g.canvas; this.full = q[0] <= 0 && q[1] <= 0 && q[2] >= cv.width && q[3] >= cv.height; }
   /** mark a box given in the current local space */
   private mark(x0: number, y0: number, x1: number, y1: number) {
-    if (!this.tr) return; const m = this.g.getTransform(); let a = Infinity, b = Infinity, c = -Infinity, e = -Infinity;
+    if (!this.tr || this.full) return; const m = this.g.getTransform(); let a = Infinity, b = Infinity, c = -Infinity, e = -Infinity;
     for (let i = 0; i < 4; i++) { const x = i & 1 ? x1 : x0, y = i & 2 ? y1 : y0, X = m.a * x + m.c * y + m.e, Y = m.b * x + m.d * y + m.f; if (X < a) a = X; if (X > c) c = X; if (Y < b) b = Y; if (Y > e) e = Y; }
     this.markDev(a, b, c, e);
   }
   private markAll() { if (this.tr) this.markDev(0, 0, this.g.canvas.width, this.g.canvas.height); }
-  private markPts(p: Pt[], pad: number) { if (!this.tr || !p.length) return; let a = Infinity, b = Infinity, c = -Infinity, e = -Infinity; for (const q of p) { if (q[0] < a) a = q[0]; if (q[0] > c) c = q[0]; if (q[1] < b) b = q[1]; if (q[1] > e) e = q[1]; } this.mark(a - pad, b - pad, c + pad, e + pad); }
+  private markPts(p: Pt[], pad: number) { if (!this.tr || this.full || !p.length) return; let a = Infinity, b = Infinity, c = -Infinity, e = -Infinity; for (const q of p) { if (q[0] < a) a = q[0]; if (q[0] > c) c = q[0]; if (q[1] < b) b = q[1]; if (q[1] > e) e = q[1]; } this.mark(a - pad, b - pad, c + pad, e + pad); }
   /** patterns and gradients are built once per distinct key, not once per frame */
   private pats = new Map<string, CanvasPattern>(); private grads = new Map<string, CanvasGradient>();
   private cached<T>(m: Map<string, T>, key: string, make: () => T | null): T | null { let v = m.get(key); if (!v) { v = make() ?? undefined; if (!v) return null; if (m.size > 24) m.clear(); m.set(key, v); } return v; }
@@ -53,7 +55,7 @@ export class CanvasBackend implements Backend {
     if (!layered) { g.save(); enter(g); fn(this); g.restore(); return; }
     const L = this.layer(), Lb = L.B, lg = Lb.g; lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalAlpha = 1; lg.globalCompositeOperation = 'source-over';
     if (L.prev) lg.clearRect(L.prev[0], L.prev[1], L.prev[2] - L.prev[0], L.prev[3] - L.prev[1]);
-    Lb.d = null; lg.save(); lg.setTransform(g.getTransform()); enter(lg); fn(Lb); lg.restore();
+    Lb.d = null; Lb.full = false; lg.save(); lg.setTransform(g.getTransform()); enter(lg); fn(Lb); lg.restore();
     const d = (CanvasBackend.fullLayers ? ([0, 0, L.c.width, L.c.height] as Rect) : (Lb.d as Rect | null)); if (!d) { L.prev = null; return; }
     const pad = o.blur ? Math.ceil(o.blur * 3) : 0, cw = L.c.width, ch = L.c.height, x0 = Math.max(0, Math.floor(d[0]) - 2), y0 = Math.max(0, Math.floor(d[1]) - 2), x1 = Math.min(cw, Math.ceil(d[2]) + 2), y1 = Math.min(ch, Math.ceil(d[3]) + 2);
     L.prev = [x0, y0, x1, y1]; if (x1 <= x0 || y1 <= y0) return;
@@ -76,7 +78,7 @@ export class CanvasBackend implements Backend {
   glyph(font: FontId, ch: string, x: number, y: number, size: number, st: GlyphStyle) {
     const gl = this.fonts.glyph(font, ch); if (!gl.d) return;
     const key = font + ':' + ch; let p = this.paths.get(key); if (!p) { p = new Path2D(gl.d); this.paths.set(key, p); }
-    const g = this.g, k = size / 1000, prev = g.globalAlpha; { const x0 = x - (gl.adv * size) / 2 + (st.dx || 0) - 300 * k, y0 = y + (st.dy || 0), sw = (st.sw || 0) + 2; this.mark(x0 - sw, y0 - 1200 * k - sw, x0 + (gl.adv + 600) * k + sw, y0 + 600 * k + sw); }
+    const g = this.g, k = size / 1000, prev = g.globalAlpha; { const x0 = x - (gl.adv * size) / 2 + (st.dx || 0) - 300 * k, y0 = y + (st.dy || 0), sw = (st.sw || 0) + 2; this.mark(x0 - sw, y0 - 1200 * k - sw, x0 + (gl.adv * 1000 + 600) * k + sw, y0 + 600 * k + sw); }
     g.save(); g.translate(x - (gl.adv * size) / 2 + (st.dx || 0), y + (st.dy || 0)); g.scale(k, k);
     if (st.alpha != null) g.globalAlpha = prev * st.alpha;
     if (st.fill) { g.fillStyle = st.fill; g.fill(p); }
@@ -87,8 +89,8 @@ export class CanvasBackend implements Backend {
     const gl = this.fonts.glyph(font, ch); if (!gl.d) return;
     const key = font + ':' + ch; let p = this.paths.get(key); if (!p) { p = new Path2D(gl.d); this.paths.set(key, p); }
     const g = this.g, prev = g.globalAlpha, sc = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
-    if (this.tr) { g.save(); g.transform(m[0], m[1], m[2], m[3], m[4], m[5]); const sw = (st.sw || 0) / sc + 20; this.mark(-300 - sw, -1200 - sw, gl.adv * 1000 + 300 + sw, 600 + sw); g.restore(); }
-    g.save(); g.transform(m[0], m[1], m[2], m[3], m[4], m[5]); if (st.alpha != null) g.globalAlpha = prev * st.alpha;
+    g.save(); g.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    if (this.tr && !this.full) { const sw = (st.sw || 0) / sc + 20; this.mark(-300 - sw, -1200 - sw, gl.adv * 1000 + 300 + sw, 600 + sw); } if (st.alpha != null) g.globalAlpha = prev * st.alpha;
     if (st.fill) { g.fillStyle = st.fill; g.fill(p); }
     if (st.stroke) { g.strokeStyle = st.stroke; g.lineWidth = (st.sw || 1) / sc; g.lineJoin = 'round'; g.stroke(p); }
     g.restore();
