@@ -10,10 +10,12 @@ import { LEVEL_HZ } from '@/lib/audio/analyze';
 import { AudioPanel } from '@/components/studio/kinetic/AudioPanel';
 import { WordOverlay, type HitSet } from '@/components/studio/kinetic/WordOverlay';
 import { foldBpm, loadTrack, type Track } from '@/components/studio/kinetic/track';
-import { Beat, PATTERNS, type Vary } from '@/lib/audio/beat';
+import { Beat, PATTERNS, type PlayId, type Vary } from '@/lib/audio/beat';
 import { clientFonts, loadFont } from '@/lib/platform/fonts-client';
 import { loadKinetic, saveKinetic } from '@/lib/platform/kstorage';
 import { Btn, Chips, Section, Slider } from '@/components/ui/controls';
+import { encodeVideo, exportBudget, exportSize, planExport, renderAudio } from '@/lib/export/encode';
+import { applyLicense, clearLicense, markFor, startLicense, useLicense } from '@/lib/license/client';
 
 const download = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 const BLUR_OPTS = K_BLUR as unknown as Record<string, string>;
@@ -23,7 +25,8 @@ const BAR_OPTS = Object.fromEntries(K_BARS.map(b => [String(b), `${b} bars`])) a
 const MOOD_OPTS = K_MOODS as unknown as Record<string, string>, MIX_OPTS = K_MIX as unknown as Record<string, string>, CASE_OPTS = K_CASES as unknown as Record<string, string>, PACE_OPTS: Record<string, string> = { '0.5': 'Half', '1': 'Normal', '2': 'Double' }; // keys mirror K_PACE
 const vary = (s: KSettings): Vary => ({ mood: s.mood, key: s.key, mix: s.mix, seed: s.seed });
 const ASPECT_OPTS = Object.fromEntries(Object.keys(ASPECTS).map(a => [a, a])) as Record<string, string>;
-const PREVIEW_MAX = 900, REC_MAX = 1280, STILL = 2.3, REC_TRACK_MAX = 90;
+const PREVIEW_MAX = 900, REC_MAX = 1280, STILL = 2.3, REC_TRACK_MAX = 90, EXPORT_FPS = 30, EXPORT_TRACK_MAX = 180;
+const RES_OPTS: Record<string, string> = { '720': '720p', '1080': '1080p' };
 const BEHAVIOR_OPTS = K_BEHAVIORS as unknown as Record<string, string>, INK_OPTS = K_INKS as unknown as Record<string, string>;
 /** the frame an export or a still preview shows: a beat that has just landed and settled */
 const settled = (t: number, bpm: number) => ((Math.floor((t * bpm) / 60 - 0.3) + 0.3) * 60) / bpm;
@@ -32,7 +35,8 @@ const fitSize = (w: number, h: number, max: number): [number, number] => { const
 /** The Kinetic mode: beat-synced typographic edits. Preview runs on the beat engine's clock so picture and drums stay locked. */
 export function KineticView({ toast }: { toast: (m: string) => void }) {
   const cv = useRef<HTMLCanvasElement>(null), beat = useRef<Beat | null>(null), idle0 = useRef(0), busy = useRef(false), taps = useRef<number[]>([]), alive = useRef(true), cancelRec = useRef(false), reduced = useRef(false), recCv = useRef<HTMLCanvasElement | null>(null);
-  const [k, setK] = useState<KSettings>(K_DEFAULTS), [playing, setPlaying] = useState(false), [thumbs, setThumbs] = useState<Record<string, string>>({}), [ready, setReady] = useState(false), [allFonts, setAllFonts] = useState(false), [recording, setRecording] = useState(false), [prog, setProg] = useState(0);
+  const [k, setK] = useState<KSettings>(K_DEFAULTS), [playing, setPlaying] = useState(false), [thumbs, setThumbs] = useState<Record<string, string>>({}), [ready, setReady] = useState(false), [allFonts, setAllFonts] = useState(false), [recording, setRecording] = useState(false), [prog, setProg] = useState(0), [vq, setVq] = useState('1080'), [licIn, setLicIn] = useState(''), [licMsg, setLicMsg] = useState('');
+  const lic = useLicense(), licRef = useRef(lic); licRef.current = lic;
   const [trk, setTrk] = useState<Track | null>(null), [useTrk, setUseTrk] = useState(true), [trkBusy, setTrkBusy] = useState(false), [trkProg, setTrkProg] = useState(0), [trkErr, setTrkErr] = useState('');
   const [edit, setEdit] = useState(false), [sel, setSel] = useState<number | null>(null), [probe, setProbe] = useState<({ t: number; area: number } | null)[]>([]), [hitSet, setHitSet] = useState<HitSet | null>(null), editT = useRef(0), editRef = useRef(false), selRef = useRef<number | null>(null), hitsRef = useRef<HitSet | null>(null);
   editRef.current = edit; selRef.current = sel;
@@ -42,6 +46,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   const font = kFont(k, tpl);
   trkRef.current = trk; trackedRef.current = tracked; warpRef.current = tracked ? makeWarp(trk!.a.beats, trk!.a.downbeat, k.abar, 60 / k.bpm) : null;
 
+  useEffect(() => { startLicense(); }, []);
   useEffect(() => { alive.current = true; reduced.current = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches; setK(loadKinetic()); beat.current = new Beat(); idle0.current = performance.now(); return () => { alive.current = false; beat.current?.dispose(); beat.current = null; }; }, []);
   // the other templates' fonts (thumbnails) load one per idle slot after the current one is ready, so parsing never competes with the first frames
   useEffect(() => {
@@ -150,12 +155,12 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   const tap = () => { const t = performance.now(), a = taps.current; if (a.length && t - a[a.length - 1] > 2200) a.length = 0; a.push(t); if (a.length > 6) a.shift(); if (a.length >= 3) { const iv = (a[a.length - 1] - a[0]) / (a.length - 1), bpm = Math.round(60000 / iv); if (bpm >= 60 && bpm <= 180) { retempo(bpm); set({ bpm }); } } };
   const shuffle = () => { const t = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)], idx = Math.floor(Math.random() * K_PALETTES.length); retempo(t.bpm); set({ template: t.id, bpm: t.bpm, palette: Math.random() < 0.5 ? -1 : idx, pattern: 'auto', font: 'auto' }); };
 
-  const render = async (w: number, h: number, t: number) => { await loadFont(clientFonts, font); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; renderKinetic(new CanvasBackend(g, clientFonts), clientFonts, kRef.current, t, w, h); return c; };
+  const render = async (w: number, h: number, t: number) => { await loadFont(clientFonts, font); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; renderKinetic(new CanvasBackend(g, clientFonts), clientFonts, kRef.current, t, w, h, 1, { mark: markFor(licRef.current) }); return c; };
   const png = async () => {
     if (busy.current) return; busy.current = true;
     try { const [w, h] = kSize(k), c = await render(w, h, editRef.current ? editT.current : settled(now(), k.bpm)), b = await new Promise<Blob | null>(r => c.toBlob(r, 'image/png')); if (b) { download(b, `grapotapy-kinetic-${k.template}.png`); toast('PNG saved'); } } catch { toast('Export failed'); } finally { busy.current = false; }
   };
-  const video = async () => {
+  const videoLive = async () => {
     if (busy.current) return; if (typeof MediaRecorder === 'undefined') { toast('Video export is not supported here, use PNG'); return; }
     const [fw, fh] = kSize(k), [w, h] = fitSize(fw, fh, REC_MAX), c = document.createElement('canvas'); c.width = w; c.height = h; recCv.current = c; if (!c.captureStream) { toast('Video export is not supported here, use PNG'); return; }
     const b = beat.current; if (!b) return; const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find(m => MediaRecorder.isTypeSupported(m)); if (!mime) { toast('No video encoder available, use PNG'); return; }
@@ -169,7 +174,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
       let shown = -1, prevRaw = 0;
       let lastR = 0; const hide = () => { if (document.hidden) cancelRec.current = true; }; document.addEventListener('visibilitychange', hide);
       try {
-        await new Promise<void>(res => { const loop = (ts = 0) => { if (cancelRec.current || !alive.current) { res(); return; } if (lastR && ts - lastR < 30) { requestAnimationFrame(loop); return; } lastR = ts; const raw = b.time() ?? 0; if (raw < prevRaw - 0.5) { res(); return; } prevRaw = raw; const wp = warpRef.current, t = wp ? wp(raw) : raw; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); renderKinetic(B, clientFonts, kRef.current, t, w, h, 1, { lv: lvNow() }); const pc = Math.min(100, Math.floor((raw / len) * 100)); if (pc !== shown) { shown = pc; setProg(pc); } if (raw >= len) res(); else requestAnimationFrame(loop); }; loop(); });
+        await new Promise<void>(res => { const loop = (ts = 0) => { if (cancelRec.current || !alive.current) { res(); return; } if (lastR && ts - lastR < 30) { requestAnimationFrame(loop); return; } lastR = ts; const raw = b.time() ?? 0; if (raw < prevRaw - 0.5) { res(); return; } prevRaw = raw; const wp = warpRef.current, t = wp ? wp(raw) : raw; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); renderKinetic(B, clientFonts, kRef.current, t, w, h, 1, { lv: lvNow(), mark: markFor(licRef.current) }); const pc = Math.min(100, Math.floor((raw / len) * 100)); if (pc !== shown) { shown = pc; setProg(pc); } if (raw >= len) res(); else requestAnimationFrame(loop); }; loop(); });
       } finally { document.removeEventListener('visibilitychange', hide); }
       const done = new Promise<void>(r => { rec!.onstop = () => r(); }); if (rec.state !== 'inactive') rec.stop(); await done;
       if (!alive.current) return;
@@ -178,6 +183,34 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
     } catch { if (rec && rec.state !== 'inactive') { try { rec.stop(); } catch { /* ignore */ } } if (alive.current) toast('Export failed'); }
     finally { busy.current = false; recCv.current = null; b.releaseStream(); if (alive.current) { b.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); setRecording(false); setProg(0); } }
   };
+
+  /** offline export: every frame rendered at its exact time, H.264 + AAC in MP4 (or VP9 + Opus in WebM). Resolves false when this browser cannot, so the caller records live instead. */
+  const videoFast = async (): Promise<boolean> => {
+    const b = beat.current; if (!b) return true;
+    const [fw, fh] = kSize(k), [w, h] = exportSize(fw, fh, vq === '1080' ? 1920 : REC_MAX), T = trackedRef.current ? trkRef.current : null, pat = kPattern(k, tpl), len = T ? Math.min(T.a.duration, EXPORT_TRACK_MAX) : loopSeconds(k), wantAudio = !!T || pat !== 'off';
+    const plan = await planExport(w, h, EXPORT_FPS, wantAudio); if (!plan || (wantAudio && !plan.audio)) return false;
+    const bud = exportBudget(len, plan.bitrate); if (!bud.ok) { toast(`Too long for this device (about ${bud.mb} MB, limit ${bud.maxSeconds} s). Pick 720p.`); return true; }
+    busy.current = true; cancelRec.current = false; setProg(0); setRecording(true); setEdit(false); setSel(null); b.stop(); setPlaying(false); playRef.current = false;
+    try {
+      const ks = kRef.current, wp = warpRef.current, mark = markFor(licRef.current), vol = ks.volume;
+      await Promise.all([font, 'mono' as const, ...(tpl.extra ?? [])].map(f => loadFont(clientFonts, f))); if (!alive.current) return true;
+      const audio = !wantAudio ? null : await renderAudio(len, ctx => {
+        if (T) { const g = ctx.createGain(), cp = ctx.createDynamicsCompressor(), s = ctx.createBufferSource(); cp.threshold.value = -3; cp.knee.value = 8; cp.ratio.value = 2; cp.attack.value = 0.002; cp.release.value = 0.2; g.gain.value = vol * 0.9; s.buffer = T.buffer; s.connect(g).connect(cp).connect(ctx.destination); s.start(0); }
+        else { const ob = new Beat(() => ctx); ob.renderBars(pat as PlayId, ks.bpm, ks.bars, vol, 0, vary(ks)); }
+      }, { onProgress: p => { if (alive.current) setProg(Math.floor(p * 35)); }, cancelled: () => cancelRec.current || !alive.current });
+      if (wantAudio && !audio) { if (alive.current) toast('Export cancelled'); return true; }
+      const c = document.createElement('canvas'); c.width = plan.width; c.height = plan.height; const g = c.getContext('2d', { alpha: false })!, B = new CanvasBackend(g, clientFonts);
+      const r = await encodeVideo({
+        plan, seconds: len, source: c, audio, cancelled: () => cancelRec.current || !alive.current, onProgress: p => { if (alive.current) setProg(Math.floor((wantAudio ? 35 : 0) + p * (wantAudio ? 65 : 100))); },
+        draw: (_i, raw) => { const t = wp ? wp(raw) : raw; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, plan.width, plan.height); renderKinetic(B, clientFonts, ks, t, plan.width, plan.height, 1, { lv: T ? energyOf(levelAt(T.a.level, LEVEL_HZ, raw)) : 1, mark }); }
+      });
+      if (!alive.current) return true; if (!r) { toast('Export cancelled'); return true; }
+      download(r.blob, `grapotapy-kinetic-${ks.template}.${r.container}`); toast(r.container === 'mp4' ? 'MP4 saved' : 'WebM saved');
+    } catch { if (alive.current) toast('Export failed'); }
+    finally { busy.current = false; if (alive.current) { idle0.current = performance.now(); setRecording(false); setProg(0); } }
+    return true;
+  };
+  const video = async () => { if (busy.current) return; let done = false; try { done = await videoFast(); } catch { done = false; } if (!done) await videoLive(); };
 
   const lost = ready ? skipped(clientFonts, font, recase(k.text, caseOf(k, tpl))) : 0;
   return (
@@ -265,6 +298,14 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
           <Chips label="Speed" value={String(k.pace)} options={PACE_OPTS} onChange={v => set({ pace: Number(v) })} />
           <Slider label="Camera" value={k.cam} min={0} max={2} step={0.05} onChange={v => set({ cam: v })} fmt={v => Math.round(v * 100) + '%'} />
           <div className="row"><Btn onClick={() => set({ tscale: 1, tx: 0, ty: 0, tilt: 0, tcase: 'auto', pace: 1, cam: 1 })} testid="k-layout-reset">Reset layout</Btn></div>
+        </Section>
+        <Section id="export" title="Export" hint={lic.ok ? 'licensed, no watermark' : 'free, watermarked'}>
+          <Chips label="Quality" value={vq} options={RES_OPTS} onChange={setVq} />
+          {lic.ok
+            ? <div className="row"><span className="lbl" data-testid="k-lic-state">Licence {lic.id}</span><Btn onClick={() => { clearLicense(); setLicMsg(''); }} testid="k-lic-clear">Remove</Btn></div>
+            : <label className="field"><span className="lbl">Licence code<b>removes the watermark</b></span><input className="txt" type="text" value={licIn} autoComplete="off" spellCheck={false} placeholder="Paste your code" onChange={e => setLicIn(e.target.value)} data-testid="k-lic-input" aria-label="Licence code" />
+              <div className="row"><Btn onClick={async () => { const r = await applyLicense(licIn); setLicMsg(r.message); if (r.ok) setLicIn(''); }} testid="k-lic-apply">Apply</Btn></div></label>}
+          {licMsg ? <div className="status" role="status" data-testid="k-lic-msg">{licMsg}</div> : null}
         </Section>
         <div className="row kexport"><Btn onClick={png} testid="k-png">Save PNG</Btn><Btn onClick={video} testid="k-video">Save video</Btn></div>
         </div>

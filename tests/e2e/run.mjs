@@ -357,7 +357,7 @@ try {
   await check('kinetic: silent pattern records video without an audio track; double-click starts one take only', async () => {
     const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 }, acceptDownloads: true }), q = await kOpen(c2); await q.click('[data-testid=beat-off]'); await q.click('[data-testid=length-4]'); await q.fill('[data-testid=slider-tempo]', '180'); await q.click('[data-testid="shape-16:9"]');
     let n = 0; q.on('download', () => n++); const [dl] = await Promise.all([q.waitForEvent('download', { timeout: 30000 }), q.dblclick('[data-testid=k-video]')]); const b = await readDownload(dl);
-    eq(b.subarray(0, 4).toString('hex'), '1a45dfa3'); ok(!b.includes(Buffer.from('A_OPUS')), 'no opus track'); await q.waitForTimeout(1500); eq(n, 1, 'one download'); await c2.close();
+    ok(b.subarray(0, 4).toString('hex') === '1a45dfa3' || b.subarray(4, 8).toString() === 'ftyp', 'webm or mp4'); ok(!b.includes(Buffer.from('A_OPUS')) && !b.includes(Buffer.from('mp4a')), 'no audio track'); await q.waitForTimeout(1500); eq(n, 1, 'one download'); await c2.close();
   });
   await check('kinetic: keyboard reaches template, colour and shape controls and activates them', async () => {
     const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2); await q.focus('[data-testid=k-tpl-liquid]'); await q.keyboard.press('Enter'); eq(await q.getAttribute('[data-testid=k-tpl-liquid]', 'aria-checked'), 'true');
