@@ -313,3 +313,12 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;padding:2px 7px;border-radius:6px
 .kinetic .pside>.kexport{position:sticky;bottom:-24px;z-index:2;background:linear-gradient(to top,var(--bg) 72%,transparent);padding:14px 0 24px;margin:6px 0 -24px}
 .kexport .btn{flex:1}
 .pside .sec{scroll-margin-top:84px}
+
+/* mobile zen: the pointer pill moves to the top so it never sits under the quote controls; short exit label */
+@media (max-width:720px){.ptr.zen{top:calc(max(10px,env(safe-area-inset-top)) + 50px);bottom:auto}.exit{white-space:nowrap}.exit .xl{display:none}}
+/* audit fixes: very small phones keep the help button on screen; mid-width dock never overflows; credit link meets a 24px target */
+@media (max-width:340px){.brand,.peers-badge{display:none}.top{gap:6px;padding-left:10px;padding-right:10px}.modes button{padding:9px 6px;font-size:12.5px}.helpbtn{flex:none;margin-left:auto!important}}
+@media (min-width:721px){.swatches{max-width:clamp(200px,calc(100vw - 480px),560px)}}
+.about a{min-height:24px}
+.helpbtn{min-width:34px;flex:none}
+@media (max-width:360px){.zset{flex-wrap:nowrap;max-width:100%}.zset button{padding:6px 8px;font-size:12px}}

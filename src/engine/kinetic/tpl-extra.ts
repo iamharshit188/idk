@@ -23,7 +23,7 @@ const caption: KTemplate = {
     const { B, W, H, S, beat, step, frac, pal, e } = f, n = f.words.length, idx = step % n, line = Math.floor(idx / 3), k = idx % 3, lw = f.words.slice(line * 3, line * 3 + 3);
     ground(f, pal.bg); B.vgradient(W, H, pal.bg2, pal.bg);
     for (let i = 0; i < 3; i++) { B.alpha(0.22); B.circle(W * (0.18 + 0.32 * i + 0.05 * Math.sin(beat * 0.31 + i * 2)), H * (0.28 + 0.1 * Math.cos(beat * 0.23 + i)), S * (0.3 + 0.05 * i), i % 2 ? pal.b : pal.line); } B.alpha(1);
-    const size = fit(wordEm(f, lw.join(' ')), W * 0.9, H * 0.09), sp = spaceW(f, size), widths = lw.map(x => wordEm(f, x) * size), total = widths.reduce((a, b) => a + b, 0) + sp * (lw.length - 1), y = H * 0.7, enter = k === 0 ? tw(frac, 0, 0.6) : 1;
+    const size = fit(wordEm(f, lw.join(' ')), W * 0.76, H * 0.09), sp = spaceW(f, size), widths = lw.map(x => wordEm(f, x) * size), total = widths.reduce((a, b) => a + b, 0) + sp * (lw.length - 1), y = H * 0.7, enter = k === 0 ? tw(frac, 0, 0.6) : 1;
     let x = W / 2 - total / 2;
     lw.forEach((wd, j) => {
       const cx = x + widths[j] / 2; x += widths[j] + sp; const on = j === k, past = j < k, pop = on ? 1 + 0.2 * (1 - spring(tw(frac, 0, 0.55), 2, 6)) * e : 1, rise = (1 - ease.out(stag(j, lw.length, enter, 0.5))) * S * 0.08;
@@ -59,15 +59,15 @@ const neon: KTemplate = {
   id: 'neon', label: 'Neon', desc: 'A glass-tube sign: letters light up in turn, the tubes flicker and hum', group: 'Motion', font: 'script', palette: 3, bpm: 128, pattern: 'electro', caps: false,
   cam: { punch: 0.012, hand: 0.5 }, look: { grain: 0.5, vig: 1.0 },
   draw(f) {
-    const { B, W, H, S, frac, beat, pal, e } = f, w = pick(f, Math.floor(beat / 2)), lb = beat - Math.floor(beat / 2) * 2, size = fit(wordEm(f, w), W * 0.82, H * 0.3), cy = H * 0.5, tick = Math.floor(f.t * 16);
+    const { B, W, H, S, frac, beat, pal, e } = f, w = pick(f, Math.floor(beat / 2)), lb = beat - Math.floor(beat / 2) * 2, size = fit(wordEm(f, w), W * 0.72, H * 0.2), cy = H * 0.5, tick = Math.floor(f.t * 16);
     ground(f, pal.bg); B.vgradient(W, H, pal.bg2, pal.bg);
     for (let i = 0; i < 9; i++) { B.alpha(0.1); B.rect(0, (H / 9) * i, W, 1.2, pal.line); } B.alpha(1);
     const tube = pal.a, alt = pal.b, n = [...w].length, flick = (i: number) => (rnd(tick, i, 3) < 0.05 ? 0.35 : 1) * (1 - 0.12 * Math.abs(Math.sin(f.t * 55)));
     const draw = (col: string, mul: number, alpha: number, off = 0) => drawWord(f, w, W / 2, cy + off, size, { stroke: col, sw: S * 0.012 * mul, alpha, per: (i, nn) => { const on = stag(i, nn, tw(lb, 0, 1.2), 0.9); return { alpha: (on > 0.98 ? 1 : 0.25 * on) * flick(i) }; } });
     draw(tube, 5.5, 0.1); draw(tube, 3.4, 0.2); draw(tube, 1.9, 0.5); draw('#FFFFFF', 0.55, 0.95);
     // the second line of the sign: a thin outline echoing the word
-    drawWord(f, w, W / 2, cy + size * 1.05, size * 0.5, { stroke: alt, sw: S * 0.004, alpha: 0.7 * flick(7) * (0.4 + 0.6 * kick(frac, 3)) });
-    const bw = W * 0.9, bh = H * 0.62, x0 = (W - bw) / 2, y0 = cy - bh / 2 + H * 0.06; B.alpha(0.5 * flick(11)); B.stroke(rr(x0, y0, bw, bh, S * 0.07), alt, S * 0.006 * (1 + 0.25 * kick(frac, 8) * e)); B.alpha(1);
+    drawWord(f, w, W / 2, cy + size * 0.95, size * 0.5, { stroke: alt, sw: S * 0.004, alpha: 0.7 * flick(7) * (0.4 + 0.6 * kick(frac, 3)) });
+    const bw = W * 0.9, bh = H * 0.62, x0 = (W - bw) / 2, y0 = cy - bh * 0.5 - H * 0.01; B.alpha(0.5 * flick(11)); B.stroke(rr(x0, y0, bw, bh, S * 0.07), alt, S * 0.006 * (1 + 0.25 * kick(frac, 8) * e)); B.alpha(1);
     tag(f, 'OPEN 24H', W / 2 - S * 0.09, H * 0.93, S * 0.026, tube, 0.6 * flick(1));
    
   }
