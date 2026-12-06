@@ -16,7 +16,8 @@ import { clientFonts, loadFont } from '@/lib/platform/fonts-client';
 import { loadKinetic, saveKinetic } from '@/lib/platform/kstorage';
 import { Btn, Chips, Section, Slider } from '@/components/ui/controls';
 import { encodeVideo, exportBudget, exportSize, planExport, renderAudio } from '@/lib/export/encode';
-import { applyLicense, clearLicense, markFor, startLicense, useLicense } from '@/lib/license/client';
+import { markFor, startLicense, useLicense } from '@/lib/license/client';
+import { LicenseBox } from '@/components/ui/LicenseBox';
 
 const download = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 const BLUR_OPTS = K_BLUR as unknown as Record<string, string>;
@@ -36,7 +37,7 @@ const fitSize = (w: number, h: number, max: number): [number, number] => { const
 /** The Kinetic mode: beat-synced typographic edits. Preview runs on the beat engine's clock so picture and drums stay locked. */
 export function KineticView({ toast }: { toast: (m: string) => void }) {
   const cv = useRef<HTMLCanvasElement>(null), beat = useRef<Beat | null>(null), idle0 = useRef(0), busy = useRef(false), taps = useRef<number[]>([]), alive = useRef(true), cancelRec = useRef(false), reduced = useRef(false), recCv = useRef<HTMLCanvasElement | null>(null);
-  const [k, setK] = useState<KSettings>(K_DEFAULTS), [playing, setPlaying] = useState(false), [thumbs, setThumbs] = useState<Record<string, string>>({}), [ready, setReady] = useState(false), [allFonts, setAllFonts] = useState(false), [recording, setRecording] = useState(false), [prog, setProg] = useState(0), [vq, setVq] = useState('1080'), [licIn, setLicIn] = useState(''), [licMsg, setLicMsg] = useState('');
+  const [k, setK] = useState<KSettings>(K_DEFAULTS), [playing, setPlaying] = useState(false), [thumbs, setThumbs] = useState<Record<string, string>>({}), [ready, setReady] = useState(false), [allFonts, setAllFonts] = useState(false), [recording, setRecording] = useState(false), [prog, setProg] = useState(0), [vq, setVq] = useState('1080');
   const lic = useLicense(), licRef = useRef(lic); licRef.current = lic;
   const [trk, setTrk] = useState<Track | null>(null), [useTrk, setUseTrk] = useState(true), [trkBusy, setTrkBusy] = useState(false), [trkProg, setTrkProg] = useState(0), [trkErr, setTrkErr] = useState('');
   const [edit, setEdit] = useState(false), [sel, setSel] = useState<number | null>(null), [probe, setProbe] = useState<({ t: number; area: number } | null)[]>([]), [hitSet, setHitSet] = useState<HitSet | null>(null), editT = useRef(0), editRef = useRef(false), selRef = useRef<number | null>(null), hitsRef = useRef<HitSet | null>(null);
@@ -306,11 +307,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
         </Section>
         <Section id="export" title="Export" hint={lic.ok ? 'licensed, no watermark' : 'free, watermarked'}>
           <Chips label="Quality" value={vq} options={RES_OPTS} onChange={setVq} />
-          {lic.ok
-            ? <div className="row"><span className="lbl" data-testid="k-lic-state">Licence {lic.id}</span><Btn onClick={() => { clearLicense(); setLicMsg(''); }} testid="k-lic-clear">Remove</Btn></div>
-            : <label className="field"><span className="lbl">Licence code<b>removes the watermark</b></span><input className="txt" type="text" value={licIn} autoComplete="off" spellCheck={false} placeholder="Paste your code" onChange={e => setLicIn(e.target.value)} data-testid="k-lic-input" aria-label="Licence code" />
-              <div className="row"><Btn onClick={async () => { const r = await applyLicense(licIn); setLicMsg(r.message); if (r.ok) setLicIn(''); }} testid="k-lic-apply">Apply</Btn></div></label>}
-          {licMsg ? <div className="status" role="status" data-testid="k-lic-msg">{licMsg}</div> : null}
+          <LicenseBox what="your videos and PNGs" />
         </Section>
         <div className="row kexport"><Btn onClick={png} testid="k-png">Save PNG</Btn><Btn onClick={video} testid="k-video">Save video</Btn></div>
         </div>

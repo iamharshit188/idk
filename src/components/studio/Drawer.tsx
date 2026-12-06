@@ -8,6 +8,9 @@ import { Btn, ChipGroups, Chips, Section, Slider, Toggle } from '@/components/ui
 import type { MouseMode } from '@/lib/app/garden-app';
 import { ThemePicker } from '@/components/studio/ThemePicker';
 import { Close, GitHub, Spark } from '@/components/ui/icons';
+import { LicenseBox } from '@/components/ui/LicenseBox';
+import { PAPERS, type PaperId } from '@/lib/export/print';
+const PAPER_OPTS = Object.fromEntries(Object.entries(PAPERS).map(([k, v]) => [k, v.label])) as Record<PaperId, string>;
 
 export type Tab = 'themes' | 'style' | 'palette' | 'sound' | 'share';
 const TABS: [Tab, string, string][] = [['themes', 'Themes', 'Ready-made looks, one tap'], ['style', 'Style', 'Flowers, lettering, scene, motion'], ['palette', 'Colour', 'Palettes and custom colours'], ['sound', 'Sound', 'Typing notes, music, ambience'], ['share', 'Share', 'Save, export and garden together']];
@@ -15,7 +18,7 @@ export const MOUSE_MODES: Record<MouseMode, string> = { play: 'Visitors', draw: 
 export interface LiveState { on: boolean; connected: boolean; peers: { id: string; n: string; c: string }[]; room: string; name: string; shareTyping: boolean }
 export interface DrawerProps {
   open: boolean; tab: Tab; setTab: (t: Tab) => void; onClose: () => void;
-  s: Settings; set: (p: Partial<Settings>) => void; reseed: () => void; preview: () => void; exportSvg: () => void; exportPng: () => void;
+  s: Settings; set: (p: Partial<Settings>) => void; reseed: () => void; preview: () => void; exportSvg: () => void; exportPng: () => void; exportPrint: (paper: PaperId) => void;
   gallery: GalleryItem[]; saveCurrent: () => void; openItem: (g: GalleryItem) => void; removeItem: (id: string) => void; copyItem: (g: GalleryItem) => void;
   links: { page: string; svg: string; png: string } | null; copy: (s: string) => void;
   live: LiveState; setLive: (p: Partial<{ on: boolean; room: string; name: string; shareTyping: boolean }>) => void; canSave: boolean;
@@ -24,7 +27,7 @@ export interface DrawerProps {
 const sw = (i: number, s: Settings) => { const p = i === CUSTOM_PALETTE ? { ...s.custom } : PALETTES[i]; return { background: `linear-gradient(135deg, ${p.bg} 0 45%, ${p.flower} 45% 70%, ${p.stem} 70%)` }; };
 
 export function Drawer(p: DrawerProps) {
-  const { s, set } = p; const [room, setRoom] = useState(p.live.room), [name, setName] = useState(p.live.name);
+  const { s, set } = p; const [paper, setPaper] = useState<PaperId>('a4'), [room, setRoom] = useState(p.live.room), [name, setName] = useState(p.live.name);
   const bodyRef = useRef<HTMLDivElement>(null), el = useRef<HTMLElement>(null), drag = useRef<{ y: number; id: number } | null>(null);
   const rnd = resolvePalette({ ...s, palette: RANDOM_PALETTE });
   // bottom-sheet drag: pull the handle down to dismiss
@@ -113,6 +116,10 @@ export function Drawer(p: DrawerProps) {
         {p.tab === 'share' && <>
           <div className="lbl">Export</div>
           <div className="row"><Btn onClick={p.exportPng} testid="lib-png" disabled={!p.canSave}>PNG</Btn><Btn onClick={p.exportSvg} testid="lib-svg" disabled={!p.canSave}>SVG</Btn></div>
+          <div className="lbl" style={{ marginTop: 14 }}>Print</div>
+          <Chips label="Paper" value={paper} options={PAPER_OPTS} onChange={setPaper} />
+          <div className="row"><Btn onClick={() => p.exportPrint(paper)} testid="lib-print" disabled={!p.canSave} wide>Print-ready PNG, 300 dpi</Btn></div>
+          <LicenseBox what="prints" />
           <div className="lbl" style={{ marginTop: 14 }}>Share</div>
           {p.links ? <>
             {([['Page link', 'page', p.links.page], ['SVG image', 'svg', p.links.svg], ['PNG image (1200x630)', 'png', p.links.png], ['HTML embed', 'embed', `<img src="${p.links.svg}" alt="Grapotapy" width="600">`]] as const).map(([l, k, v]) => (

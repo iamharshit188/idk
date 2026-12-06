@@ -44,7 +44,9 @@ Node 22. Set `NEXT_PUBLIC_SITE_URL` in production so Open Graph URLs are absolut
 | Sharing | `/g/<code>` regrows the exact garden with an OG image; `/api/garden` (SVG) and `/api/og` (PNG) render server-side; Share tab gives link, SVG, PNG and HTML embed |
 | Library | Gallery (this browser), replay of your typing, Ctrl+Z after clear, autosave |
 | Live | Server-sent-events relay: cursors, planted roses, optional shared typing, rooms |
-| Export | PNG (2x), outlined SVG (no live text), transparent option, poster video / frames |
+| Export | PNG (2x), outlined SVG (no live text), transparent option, poster video / frames. Kinetic video renders offline frame by frame (no drops on slow machines): 720p or 1080p H.264 + AAC MP4, falling back to VP9 + Opus WebM, then to live recording. Print-ready PNG at 300 dpi (A4, US Letter, 8 x 10, 5 x 7) with the dpi stored in the file |
+| Lyrics | Paste LRC (line or word stamps) or plain words and tap along to your uploaded song: each word lands on the moment it is sung; every template declares how many beats a word stays (`cue`) |
+| Licence | Free exports of Kinetic video/PNG and prints carry a small "Made with Grapotapy" mark; a signed licence code removes it (see `docs/LICENSING.md`) |
 | Quality | Reduced-motion respected, labelled controls, inert closed drawer, phone layout with soft-keyboard input and visual-viewport tracking |
 
 Mouse modes (pill on the canvas): Visitors (click spawns a butterfly, double-click plants a rose), Draw flowers (drag paints), Off (mouse is inert). Sound tab: master switch, typing notes and music toggle independently. Help (`?` in the header) explains the basics.
@@ -95,10 +97,11 @@ One renderer draws everything: the same code paints the canvas, the SVG exports 
 
 ```
 npm run typecheck
-npm test               # 245 unit tests: determinism, codec/sanitize hostile input, every style x font x finish x background, theme catalog, score planner, layout, relay, zip
+npm test               # 290 unit tests: determinism, codec/sanitize hostile input, every style x font x finish x background, theme catalog, score planner, layout, relay, zip
 npm run audio          # offline render of every instrument and score: fails on NaN, clipping, silence
 npm run layers         # backend parity: canvas vs SVG layers
-npm run build && npm run e2e   # 92 browser checks on a production server (Playwright)
+npm run build && npm run e2e   # 93 browser checks on a production server (Playwright)
+npm run export:check   # real MP4/WebM downloads probed with ffprobe/ffmpeg (size, codec, frame count, timing, audio), licence flow, print PNG size and dpi
 ```
 
 CI: copy `docs/ci.github-actions.yml` to `.github/workflows/` (needs a token with `workflow` scope to push).
@@ -108,7 +111,8 @@ CI: copy `docs/ci.github-actions.yml` to `.github/workflows/` (needs a token wit
 ## Limits
 
 * The relay keeps rooms in process memory: it works on a single Node server (`npm start`, Docker, a VM). On serverless hosts (Vercel) streams are cut and instances do not share state, so peers will not see each other; same-browser tabs still sync through BroadcastChannel. Set `NEXT_PUBLIC_LIVE=0` there.
-* Video export needs `MediaRecorder` (MP4 where supported, otherwise WebM); PNG frames work everywhere.
+* Kinetic video export needs WebCodecs (Chrome, Edge, Safari 16.4+, Firefox 130+) for the offline path and `MediaRecorder` for the live fallback; PNG works everywhere. Long exports are refused when they would not fit in memory (60 s on 4 GB devices, 180 s otherwise).
+* The licence mark is applied in the browser, so a determined user can bypass it. It deters casual use and sells convenience, it is not DRM.
 * Gallery, settings and the current garden live in `localStorage` only.
 
 ## Mobile

@@ -14,6 +14,8 @@ import { LiveClient, randomName, type Roster } from '@/lib/live/client';
 import { loadGallery, loadSettings, loadText, saveGallery, saveSettings, saveText, type GalleryItem } from '@/lib/platform/storage';
 import { Drawer, MOUSE_MODES, type Tab } from '@/components/studio/Drawer';
 import { HelpDialog } from '@/components/studio/HelpDialog';
+import { printPixels, svgToPrintPng, type PaperId } from '@/lib/export/print';
+import { markFor, startLicense, useLicense } from '@/lib/license/client';
 // the two heavy modes load on first use, so the garden opens fast
 const PosterView = dynamic(() => import('@/components/studio/PosterView').then(m => m.PosterView), { ssr: false });
 const KineticView = dynamic(() => import('@/components/studio/KineticView').then(m => m.KineticView), { ssr: false });
@@ -138,6 +140,11 @@ export default function Studio({ initial }: { initial?: { text: string; settings
 
   // ---- actions ----
   const savePng = async () => { const app = appRef.current; if (!app) return; const b = await app.png(2); if (b) { download(b, 'grapotapy.png'); toast('PNG saved'); } };
+  const lic = useLicense(), licRef = useRef(lic), printing = useRef(false); licRef.current = lic; useEffect(() => { startLicense(); }, []);
+  const savePrint = async (paper: PaperId) => {
+    const app = appRef.current; if (!app || !app.text().trim()) { toast('Type something first'); return; } if (printing.current) return; printing.current = true; toast('Rendering the print file');
+    try { await new Promise(r => setTimeout(r, 40)); const [w, h] = printPixels(paper), svg = renderGardenSvg(clientFonts, app.text(), sRef.current, { width: w, height: h }); download(await svgToPrintPng(svg, w, h, markFor(licRef.current)), `grapotapy-${paper}-300dpi.png`); toast('Print file saved'); } catch { toast('Print export failed'); } finally { printing.current = false; }
+  };
   const saveSvg = () => { const app = appRef.current; if (!app || !app.text().trim()) { toast('Type something first'); return; } const svg = renderGardenSvg(clientFonts, app.text(), sRef.current, { width: Math.round(app.W), height: Math.round(app.H) }); download(new Blob([svg], { type: 'image/svg+xml' }), 'grapotapy.svg'); toast('SVG saved'); };
   const linkFor = (t: string, st: Settings) => `${location.origin}/g/${encodeGarden(t, st)}`;
   const copy = async (url: string) => { try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { window.prompt('Copy this link', url); } };
@@ -221,7 +228,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
       {mode === 'poster' && <button className="gear" onClick={() => { setTab('palette'); setDrawer(d => !d); }} data-testid="act-settings" aria-label="Settings">Style</button>}
       <div className={'scrim' + (drawer && mode !== 'zen' ? ' on' : '')} onClick={() => setDrawer(false)} aria-hidden="true" data-testid="scrim" />
 
-      <Drawer open={drawer && mode !== 'zen'} tab={tab} setTab={setTab} onClose={() => setDrawer(false)} s={s} set={set} reseed={reseed} preview={preview} exportPng={() => void savePng()} exportSvg={saveSvg}
+      <Drawer open={drawer && mode !== 'zen'} tab={tab} setTab={setTab} onClose={() => setDrawer(false)} s={s} set={set} reseed={reseed} preview={preview} exportPng={() => void savePng()} exportSvg={saveSvg} exportPrint={p => void savePrint(p)}
         links={drawer && tab === 'share' && text.trim() ? (() => { const code = encodeGarden(text, s), o = location.origin; return { page: `${o}/g/${code}`, svg: `${o}/api/garden?code=${code}`, png: `${o}/api/og?code=${code}` }; })() : null} copy={u => void copy(u)}
         gallery={gallery} saveCurrent={saveCurrent} openItem={openItem} removeItem={removeItem} copyItem={g => void copy(linkFor(g.text, g.settings))} canSave={!!text.trim()}
         live={{ ...live, connected, peers: Object.entries(peers).map(([id, v]) => ({ id, ...v })) }} setLive={setLive} mouse={mouse} setMouse={setMouse} saver={saver} setSaver={setSaver} />

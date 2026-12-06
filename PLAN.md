@@ -51,6 +51,12 @@ Scratch dir for temp files: `/tmp/claude-0/s/415008381083/scratchpad` (contact-s
 - Measured, not guessed: analyser 0.9 s for a 4 minute track, word probe 7-86 ms per template, all 20 templates hold 28-31 fps at 4x CPU throttle, frozen edit mode idles at 4 percent CPU. No code change needed on the hot paths.
 - UI: Kinetic panel regrouped into Look and Sound sections (open), editor opens and scrolls into view, inspector sliders paired two per row (Left/right, Up/down), sticky Save PNG / Save video bar, shorter canvas hint.
 - Verified: tsc, 245 unit, 92 e2e, layers worst diff 2, desktop and mobile screenshots.
+### Milestone 8: SaaS features (export, licence, lyrics, print)
+- Offline WebCodecs export (`src/lib/export/encode.ts`): frame i rendered at t=i/fps, H.264 + AAC MP4 (VP9 + Opus WebM fallback, then MediaRecorder), generated beat or the listener's track rendered offline, cancellable with progress, memory budget.
+- Licence: Ed25519-signed codes verified on `/api/license` (`LICENSE_PUBLIC_KEY`, optional `REVOKED_LICENSES`), `scripts/license.mjs` keygen/sign. Free exports carry a corner mark.
+- Lyric sync: LRC import and tap-along, per-template `cue`, `makeLyricWarp` (speed clamped 0.25-4x, hold through gaps).
+- Print: 300 dpi PNG with pHYs for A4/Letter/8x10/5x7 from the garden SVG.
+- Verified: tsc, 290 unit, 93 e2e, `npm run export:check` (ffprobe). NOT verified: AAC audio in MP4 (sandbox Chromium has no AAC encoder, so MP4 was checked video-only and the WebM path with Opus), Safari/Firefox, real payment flow.
 ### Possible follow-ups
 - Thumbnails as small PNGs instead of SVG image documents (about 4.7k fewer nodes); opentype in the browser (217 KB); memo Studio/Drawer; per-letter allocations in drawWord; caret shadowBlur sprite.
 - Extract a shared governor/frame-loop used by Garden and Kinetic; apply layout as a group transform instead of inside drawWord; lazy thumbnails by visibility; unit test for Zen quotes module and voxel background in the style sweep.

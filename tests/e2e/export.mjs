@@ -53,6 +53,16 @@ try {
   const pngB = readFileSync(await (async () => { const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-testid=k-png]')]); return d.path(); })());
   ok(!pngA.equals(pngB), 'licensed PNG differs from the watermarked one'); 
   await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); await p.click('[data-testid=mode-kinetic]'); await p.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); await p.evaluate(() => document.querySelectorAll('details.sec').forEach(d => { d.open = true; })); await p.waitForSelector('[data-testid=k-lic-state]', { timeout: 8000 }); ok(true, 'licence survives reload');
+  console.log('print');
+  const c2 = await browser.newContext({ viewport: { width: 1100, height: 800 }, acceptDownloads: true, reducedMotion: 'reduce' }), q = await c2.newPage(); q.on('pageerror', e => errors.push(e.message));
+  await q.goto(BASE); await q.waitForSelector('[data-testid=studio][data-ready="1"]'); await q.keyboard.type('bloom'); await q.waitForTimeout(500);
+  let printN = 0; const printOnce = async paper => { await q.click('[data-testid=act-settings]'); await q.click('[data-testid=tab-share]'); await q.click(`[data-testid="paper-${paper}"]`); const [d] = await Promise.all([q.waitForEvent('download', { timeout: 60000 }), q.click('[data-testid=lib-print]')]); const f = join(dir, (printN++) + '-' + d.suggestedFilename()); writeFileSync(f, readFileSync(await d.path())); return f; };
+  const dims = f => { const b = readFileSync(f); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), sig: b.subarray(1, 4).toString(), ppm: b.indexOf('pHYs') > 0 ? b.readUInt32BE(b.indexOf('pHYs') + 4) : 0 }; };
+  const pa = await printOnce('a4'), da = dims(pa); ok(da.sig === 'PNG' && da.w === 2480 && da.h === 3508, `A4 print is ${da.w}x${da.h}`); ok(da.ppm === 11811, `pHYs says 300 dpi (${da.ppm} px/m)`); ok(/a4-300dpi/.test(pa), 'file name');
+  const p57 = await printOnce('5x7'), d57 = dims(p57); ok(d57.w === 1500 && d57.h === 2100, `5x7 print is ${d57.w}x${d57.h}`);
+  if (haveFf) { const j = JSON.parse(probe(pa, ['-show_streams', '-of', 'json']).stdout || '{}'); ok(j.streams?.[0]?.width === 2480, 'ffprobe reads the print'); const dec = spawnSync('ffmpeg', ['-v', 'error', '-i', pa, '-f', 'null', '-'], { encoding: 'utf8' }); ok(dec.status === 0 && !dec.stderr.trim(), 'print decodes clean'); spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', pa, '-vf', 'scale=620:-1', join(dir, 'print-small.png')]); }
+  await q.fill('[data-testid=k-lic-input]', good); await q.click('[data-testid=k-lic-apply]'); await q.waitForSelector('[data-testid=k-lic-state]'); const pb = await printOnce('5x7'); ok(!readFileSync(p57).equals(readFileSync(pb)), 'licensed print has no mark');
+  if (process.env.KEEP) { writeFileSync(join(process.env.KEEP, 'print-free.png'), readFileSync(p57)); writeFileSync(join(process.env.KEEP, 'print-licensed.png'), readFileSync(pb)); }
   ok(errors.length === 0, 'no page errors ' + errors.join(' | ')); await browser.close();
 } finally { server.kill(); }
 console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);
