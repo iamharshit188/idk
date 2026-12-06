@@ -9,7 +9,10 @@ export type MixId = keyof typeof K_MIX;
 export const K_CASES = { auto: 'Template', upper: 'UPPER', lower: 'lower', title: 'Title' } as const;
 export type CaseId = keyof typeof K_CASES;
 export type PatternId = keyof typeof K_PATTERNS;
+/** what the text box takes when typing; pasted lyrics may run to K_MAX_LYRIC_TEXT */
 export const K_MAX_TEXT = 120;
+/** a song's lyrics: far more words than a typed line, each with its own start time */
+export const K_MAX_LYRIC_TEXT = 2400, K_MAX_LYRIC_WORDS = 240;
 export const K_BLUR = { off: 'Off', soft: 'Soft', heavy: 'Heavy' } as const;
 export type BlurId = keyof typeof K_BLUR;
 /** Palettes made for motion: a dark or light ground, a text colour, two accents (a = hero, b = alert) and a hairline colour. */
@@ -47,8 +50,9 @@ export interface KSettings { template: string; text: string; bpm: number; aspect
   /** song feel */ mood: MoodId | 'auto'; mix: MixId; key: number;
   /** layout: text size, offset (fraction of the frame), tilt (degrees), letter case, animation speed, camera strength */ tscale: number; tx: number; ty: number; tilt: number; tcase: CaseId; pace: number; cam: number;
   /** word-by-word edits (size, place, tilt, behaviour) */ edits: Record<string, WordEdit>;
-  /** uploaded track: which of the four beats is the bar start (0..3 nudge on top of the detected one) */ abar: number }
-export const K_DEFAULTS: KSettings = { template: 'ctos', text: 'make it loud', bpm: 120, aspect: '9:16', palette: -1, font: 'auto', pattern: 'auto', energy: 1, bars: 8, volume: 0.7, seed: 7, mblur: 'soft', fx: 1, mood: 'auto', mix: 'full', key: 0, tscale: 1, tx: 0, ty: 0, tilt: 0, tcase: 'auto', pace: 1, cam: 1, edits: {}, abar: 0 };
+  /** uploaded track: which of the four beats is the bar start (0..3 nudge on top of the detected one) */ abar: number;
+  /** lyric timing: the second each word starts on the uploaded track (ascending, one per word); empty = words follow the beat */ lyr: number[] }
+export const K_DEFAULTS: KSettings = { template: 'ctos', text: 'make it loud', bpm: 120, aspect: '9:16', palette: -1, font: 'auto', pattern: 'auto', energy: 1, bars: 8, volume: 0.7, seed: 7, mblur: 'soft', fx: 1, mood: 'auto', mix: 'full', key: 0, tscale: 1, tx: 0, ty: 0, tilt: 0, tcase: 'auto', pace: 1, cam: 1, edits: {}, abar: 0, lyr: [] };
 
 export const K_PACE = [0.5, 1, 2] as const;
 const nearest = (a: readonly number[], v: number) => a.reduce((p, c) => (Math.abs(c - v) < Math.abs(p - v) ? c : p));
@@ -58,16 +62,17 @@ export function sanitizeK(raw: unknown, templates: string[], base: KSettings = K
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const bars = K_BARS.includes(r.bars as KBars) ? (r.bars as KBars) : base.bars;
   const pal = typeof r.palette === 'number' && Number.isInteger(r.palette) && (r.palette === -1 || (r.palette >= 0 && r.palette < K_PALETTES.length)) ? r.palette : base.palette;
+  const lyr = sanitizeLyr(r.lyr, base.lyr);
   return {
     template: typeof r.template === 'string' && templates.includes(r.template) ? r.template : base.template,
-    text: typeof r.text === 'string' ? r.text.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, K_MAX_TEXT) : base.text,
+    text: typeof r.text === 'string' ? r.text.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, K_MAX_LYRIC_TEXT) : base.text,
     bpm: Math.round(num(r.bpm, base.bpm, 60, 180)), aspect: own(ASPECTS, r.aspect) ? (r.aspect as AspectId) : base.aspect, palette: pal,
     font: r.font === 'auto' || own(FONT_IDS, r.font) ? (r.font as FontId | 'auto') : base.font,
     pattern: r.pattern === 'auto' || own(K_PATTERNS, r.pattern) ? (r.pattern as PatternId | 'auto') : base.pattern,
     energy: num(r.energy, base.energy, 0.4, 1.6), bars, volume: num(r.volume, base.volume, 0, 1), seed: Math.floor(num(r.seed, base.seed, -1e9, 1e9)),
     mblur: own(K_BLUR, r.mblur) ? (r.mblur as BlurId) : base.mblur, fx: num(r.fx, base.fx, 0, 1.5),
     mood: own(K_MOODS, r.mood) ? (r.mood as KSettings['mood']) : base.mood, mix: own(K_MIX, r.mix) ? (r.mix as MixId) : base.mix, key: Math.round(num(r.key, base.key, -3, 3)),
-    edits: sanitizeEdits(r.edits, base.edits), abar: Math.round(num(r.abar, base.abar, 0, 3)),
+    edits: sanitizeEdits(r.edits, base.edits), abar: Math.round(num(r.abar, base.abar, 0, 3)), lyr,
     tscale: num(r.tscale, base.tscale, 0.5, 1.6), tx: num(r.tx, base.tx, -0.4, 0.4), ty: num(r.ty, base.ty, -0.4, 0.4), tilt: num(r.tilt, base.tilt, -25, 25), tcase: own(K_CASES, r.tcase) ? (r.tcase as CaseId) : base.tcase, pace: nearest(K_PACE, num(r.pace, base.pace, 0.5, 2)), cam: num(r.cam, base.cam, 0, 2)
   };
 }
@@ -83,3 +88,10 @@ export function sanitizeEdits(raw: unknown, base: Record<string, WordEdit> = {})
   return out;
 }
 const round = (v: number) => Math.round(v * 1000) / 1000;
+
+/** Accepts anything and returns up to K_MAX_LYRIC_WORDS word start times (seconds, 0..7200, never going backwards). */
+export function sanitizeLyr(raw: unknown, base: number[] = []): number[] {
+  if (raw === undefined) return base; if (!Array.isArray(raw)) return []; const out: number[] = [];
+  for (const v of raw.slice(0, K_MAX_LYRIC_WORDS)) { if (typeof v !== 'number' || !Number.isFinite(v)) return []; const t = Math.round(clamp(v, 0, 7200) * 1000) / 1000; out.push(out.length ? Math.max(t, out[out.length - 1]) : t); }
+  return out;
+}

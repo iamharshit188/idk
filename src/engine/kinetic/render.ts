@@ -1,7 +1,7 @@
 import { SvgBackend, type Backend } from '@/engine/draw/backend';
 import type { FontStore } from '@/engine/core/fonts';
 import { ASPECTS, type FontId } from '@/engine/config/settings';
-import { K_DEFAULTS, K_PALETTES, sanitizeK, type KSettings, type PatternId } from '@/engine/kinetic/config';
+import { K_DEFAULTS, K_MAX_LYRIC_WORDS, K_PALETTES, sanitizeK, type KSettings, type PatternId } from '@/engine/kinetic/config';
 import { TEMPLATES, templateById, type KTemplate } from '@/engine/kinetic/templates';
 import { mT, mR, mS, mul, type KF, type Pal, type M, type WordHit } from '@/engine/kinetic/kit';
 import { ease, formGain, kick, wiggle } from '@/engine/kinetic/anim';
@@ -21,7 +21,7 @@ export type Cased = 'upper' | 'lower' | 'title' | 'keep';
 export const caseOf = (s: KSettings, tpl: KTemplate): Cased => (s.tcase === 'auto' ? (tpl.caps ? 'upper' : 'keep') : s.tcase);
 export const recase = (x: string, c: Cased) => (c === 'upper' ? x.toUpperCase() : c === 'lower' ? x.toLowerCase() : c === 'title' ? x.charAt(0).toUpperCase() + x.slice(1).toLowerCase() : x);
 export const kWords = (fonts: FontStore, s: KSettings, tpl: KTemplate): string[] => { const font = kFont(s, tpl), cs = caseOf(s, tpl); return words(drawable(fonts, font, recase(s.text, cs)), cs); };
-const words = (text: string, c: Cased) => { const w = text.split(/\s+/).filter(Boolean).slice(0, 40).map(x => recase(x, c)); return w.length ? w : [recase('type', c), recase('something', c)]; };
+const words = (text: string, c: Cased) => { const w = text.split(/\s+/).filter(Boolean).slice(0, K_MAX_LYRIC_WORDS).map(x => recase(x, c)); return w.length ? w : [recase('type', c), recase('something', c)]; };
 
 const SAMPLES = { off: 1, soft: 3, heavy: 6 } as const;
 /** how many motion-blur samples a frame uses at quality q (0..1) */

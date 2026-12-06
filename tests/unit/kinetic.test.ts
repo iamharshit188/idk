@@ -30,8 +30,8 @@ describe('kinetic engine', () => {
     for (const p of [-1, 0, 5, K_PALETTES.length - 1]) expect(renderKineticSvg(F, S({ palette: p }), 1.2, 200, 300)).not.toMatch(/NaN|Infinity/);
   });
   it('sanitize rejects hostile input and clamps ranges', () => {
-    const s = cleanK({ template: '__proto__', bpm: 1e9, aspect: 'x', palette: 9999, font: 'nope', pattern: 'nope', energy: -4, bars: 7, volume: 9, text: 'a'.repeat(500) + '\u0000' });
-    expect(s).toMatchObject({ template: K_DEFAULTS.template, bpm: 180, aspect: K_DEFAULTS.aspect, palette: -1, font: 'auto', pattern: 'auto', energy: 0.4, bars: 8, volume: 1 }); expect(s.text.length).toBe(120);
+    const s = cleanK({ template: '__proto__', bpm: 1e9, aspect: 'x', palette: 9999, font: 'nope', pattern: 'nope', energy: -4, bars: 7, volume: 9, text: 'a'.repeat(5000) + '\u0000' });
+    expect(s).toMatchObject({ template: K_DEFAULTS.template, bpm: 180, aspect: K_DEFAULTS.aspect, palette: -1, font: 'auto', pattern: 'auto', energy: 0.4, bars: 8, volume: 1 }); expect(s.text.length).toBe(2400);
     expect(cleanK({ mblur: 'nope', fx: 99 })).toMatchObject({ mblur: K_DEFAULTS.mblur, fx: 1.5 }); expect(cleanK({ mblur: 'heavy', fx: -3 })).toMatchObject({ mblur: 'heavy', fx: 0 }); expect(cleanK({ palette: K_PALETTES.length }).palette).toBe(-1);
     expect(cleanK(null)).toEqual(K_DEFAULTS); expect(cleanK({ bpm: 'fast' }).bpm).toBe(K_DEFAULTS.bpm);
   });

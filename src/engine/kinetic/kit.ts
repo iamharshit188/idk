@@ -25,7 +25,7 @@ import type { FontId as FId } from '@/engine/config/settings';
 import type { PatternId } from '@/engine/kinetic/config';
 import type { Look } from '@/engine/kinetic/fx';
 export interface KTemplate {
-  id: string; label: string; desc: string; group: string; font: FId; /** extra typefaces the template draws with, so the UI can preload them */ extra?: FId[];
+  id: string; label: string; desc: string; group: string; /** beats each word stays on screen (or a function of the word count): lets lyric timing put word i on its own start time */ cue?: number | ((words: number) => number); font: FId; /** extra typefaces the template draws with, so the UI can preload them */ extra?: FId[];
   /** index into K_PALETTES */ palette: number; bpm: number; pattern: PatternId; caps: boolean;
   /** virtual camera: punch (zoom on the kick), shake, hand (always-on handheld), drift (slow push), roll */
   cam?: { punch?: number; shake?: number; hand?: number; drift?: number; roll?: number }; look?: Look; /** motion-blur shutter in seconds */ shutter?: number;

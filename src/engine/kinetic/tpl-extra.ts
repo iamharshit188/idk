@@ -17,7 +17,7 @@ const spaceW = (f: KF, size: number) => f.fonts.width(f.font, ' ') * size;
 
 /* --------------------------------------------------------------- Caption */
 const caption: KTemplate = {
-  id: 'caption', label: 'Caption', desc: 'Social-style subtitles: three words at a time, the current word pops in a coloured pill', group: 'Motion', font: 'heavy', palette: 7, bpm: 108, pattern: 'afrobeat', caps: true,
+  id: 'caption', cue: 1, label: 'Caption', desc: 'Social-style subtitles: three words at a time, the current word pops in a coloured pill', group: 'Motion', font: 'heavy', palette: 7, bpm: 108, pattern: 'afrobeat', caps: true,
   cam: { punch: 0.012, hand: 0.35 }, look: { grain: 0.4, vig: 0.7 },
   draw(f) {
     const { B, W, H, S, beat, step, frac, pal, e } = f, n = f.words.length, idx = step % n, line = Math.floor(idx / 3), k = idx % 3, lw = f.words.slice(line * 3, line * 3 + 3);
@@ -37,7 +37,7 @@ const caption: KTemplate = {
 
 /* ------------------------------------------------------------------- Pop */
 const pop: KTemplate = {
-  id: 'pop', label: 'Pop', desc: 'Bouncy letters hop in one by one with squash and stretch, confetti on the beat', group: 'Motion', font: 'heavy', palette: 6, bpm: 140, pattern: 'jersey', caps: true,
+  id: 'pop', cue: 1, label: 'Pop', desc: 'Bouncy letters hop in one by one with squash and stretch, confetti on the beat', group: 'Motion', font: 'heavy', palette: 6, bpm: 140, pattern: 'jersey', caps: true,
   cam: { punch: 0.025, hand: 0.4 }, look: { grain: 0.35, vig: 0.4 },
   draw(f) {
     const { B, W, H, S, step, frac, pal } = f, w = pick(f, step), size = fit(wordEm(f, w), W * 0.84, H * 0.34), cy = H * 0.5, n = [...w].length, cols = [pal.a, pal.b, pal.fg, pal.a];
@@ -56,7 +56,7 @@ const pop: KTemplate = {
 
 /* ------------------------------------------------------------------ Neon */
 const neon: KTemplate = {
-  id: 'neon', label: 'Neon', desc: 'A glass-tube sign: letters light up in turn, the tubes flicker and hum', group: 'Motion', font: 'script', palette: 3, bpm: 128, pattern: 'electro', caps: false,
+  id: 'neon', cue: 2, label: 'Neon', desc: 'A glass-tube sign: letters light up in turn, the tubes flicker and hum', group: 'Motion', font: 'script', palette: 3, bpm: 128, pattern: 'electro', caps: false,
   cam: { punch: 0.012, hand: 0.5 }, look: { grain: 0.5, vig: 1.0 },
   draw(f) {
     const { B, W, H, S, frac, beat, pal, e } = f, w = pick(f, Math.floor(beat / 2)), lb = beat - Math.floor(beat / 2) * 2, size = fit(wordEm(f, w), W * 0.72, H * 0.2), cy = H * 0.5, tick = Math.floor(f.t * 16);
@@ -75,7 +75,7 @@ const neon: KTemplate = {
 
 /* --------------------------------------------------------------- Extrude */
 const extrude: KTemplate = {
-  id: 'extrude', label: 'Extrude', desc: 'Chunky 3D blocks: layered depth that swings with the beat and flips between words', group: 'Motion', font: 'heavy', palette: 9, bpm: 138, pattern: 'trance', caps: true,
+  id: 'extrude', cue: 2, label: 'Extrude', desc: 'Chunky 3D blocks: layered depth that swings with the beat and flips between words', group: 'Motion', font: 'heavy', palette: 9, bpm: 138, pattern: 'trance', caps: true,
   cam: { punch: 0.03, roll: 0.03, hand: 0.5 }, look: { grain: 0.45, vig: 0.8 },
   draw(f) {
     const { B, W, H, S, beat, frac, pal, e } = f, bi = Math.floor(beat / 2), lb = beat - bi * 2, w = pick(f, bi), size = fit(wordEm(f, w), W * 0.8, H * 0.36), cx = W / 2, cy = H / 2;
@@ -92,7 +92,7 @@ const extrude: KTemplate = {
 
 /* ---------------------------------------------------------------- Marker */
 const marker: KTemplate = {
-  id: 'marker', label: 'Marker', desc: 'Hand-drawn notes: highlighter swipes, scribbled circles and underlines that redraw like ink', group: 'Motion', font: 'caveat', palette: 10, bpm: 76, pattern: 'reggae', caps: false,
+  id: 'marker', cue: 2, label: 'Marker', desc: 'Hand-drawn notes: highlighter swipes, scribbled circles and underlines that redraw like ink', group: 'Motion', font: 'caveat', palette: 10, bpm: 76, pattern: 'reggae', caps: false,
   cam: { drift: 0.03, hand: 0.4 }, look: { grain: 0.55, vig: 0.4 },
   draw(f) {
     const { B, W, H, S, beat, pal } = f, bi = Math.floor(beat / 2), lb = beat - bi * 2, w = pick(f, bi), size = fit(wordEm(f, w), W * 0.8, H * 0.26), cx = W / 2, cy = H * 0.48, tw0 = wordEm(f, w) * size, boil = Math.floor(f.t * 7);
@@ -112,7 +112,7 @@ const marker: KTemplate = {
 
 /* ------------------------------------------------------------------- VHS */
 const vhs: KTemplate = {
-  id: 'vhs', label: 'VHS', desc: 'Worn tape: tracking bar, colour bleed, tears and a camcorder overlay', group: 'Hack', font: 'mono', palette: 4, bpm: 140, pattern: 'phonk', caps: true,
+  id: 'vhs', cue: 2, label: 'VHS', desc: 'Worn tape: tracking bar, colour bleed, tears and a camcorder overlay', group: 'Hack', font: 'mono', palette: 4, bpm: 140, pattern: 'phonk', caps: true,
   cam: { shake: 0.8, hand: 0.9, punch: 0.02 }, look: { grain: 1.0, scan: 0.6, vig: 1.0 },
   draw(f) {
     const { B, W, H, S, step, frac, beat, pal, e } = f, w = pick(f, Math.floor(beat / 2)), size = fit(wordEm(f, w), W * 0.84, H * 0.2), cy = H * 0.5, hit = kick(frac, 7) * e, bar = (((beat * 0.19) % 1) + 1) % 1;
@@ -129,7 +129,7 @@ const vhs: KTemplate = {
 
 /* ---------------------------------------------------------------- Aurora */
 const aurora: KTemplate = {
-  id: 'aurora', label: 'Aurora', desc: 'Slow northern lights: soft ribbons drift behind words that rise and dissolve letter by letter', group: 'Motion', font: 'cormorant', palette: 8, bpm: 72, pattern: 'ambient', caps: false,
+  id: 'aurora', cue: 4, label: 'Aurora', desc: 'Slow northern lights: soft ribbons drift behind words that rise and dissolve letter by letter', group: 'Motion', font: 'cormorant', palette: 8, bpm: 72, pattern: 'ambient', caps: false,
   cam: { drift: 0.06, hand: 0.35 }, look: { grain: 0.3, vig: 0.9 },
   draw(f) {
     const { B, W, H, S, beat, pal } = f, bi = Math.floor(beat / 4), lb = beat - bi * 4, w = pick(f, bi), size = fit(wordEm(f, w), W * 0.8, H * 0.2), cy = H * 0.52;
@@ -148,7 +148,7 @@ const aurora: KTemplate = {
 
 /* ----------------------------------------------------------------- Pulse */
 const pulse: KTemplate = {
-  id: 'pulse', label: 'Pulse', desc: 'Shockwave rings leave the word on every beat; the word thumps, rings carry the colour', group: 'Motion', font: 'syne', palette: 5, bpm: 130, pattern: 'garage', caps: true,
+  id: 'pulse', cue: 1, label: 'Pulse', desc: 'Shockwave rings leave the word on every beat; the word thumps, rings carry the colour', group: 'Motion', font: 'syne', palette: 5, bpm: 130, pattern: 'garage', caps: true,
   cam: { punch: 0.04, shake: 0.5, hand: 0.4 }, look: { grain: 0.4, vig: 0.8 },
   draw(f) {
     const { B, W, H, S, step, frac, beat, pal, e } = f, w = pick(f, step), size = fit(wordEm(f, w), W * 0.78, H * 0.3), cx = W / 2, cy = H / 2, thump = 1 + 0.16 * kick(frac, 8) * e;

@@ -307,7 +307,7 @@ try {
   await check('kinetic: hostile or corrupt stored settings fall back to safe defaults', async () => {
     for (const raw of ['{"template":"__proto__","bpm":1e99,"aspect":"x","palette":"no","text":"a\u0000b","bars":3,"__proto__":{"x":1}}', 'not json', '[]', 'null', '{"text":' + JSON.stringify('x'.repeat(5000)) + '}']) {
       const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2, `localStorage.setItem('tgn.kinetic', ${JSON.stringify(raw)})`);
-      const bpm = +(await q.inputValue('[data-testid=slider-tempo]')); ok(bpm >= 60 && bpm <= 180, 'bpm ' + bpm); ok((await q.inputValue('[data-testid=k-text]')).length <= 120, 'text'); ok(await q.evaluate(() => document.querySelectorAll('.ktpl [aria-checked=true]').length === 1), 'one template selected'); await c2.close();
+      const bpm = +(await q.inputValue('[data-testid=slider-tempo]')); ok(bpm >= 60 && bpm <= 180, 'bpm ' + bpm); ok((await q.inputValue('[data-testid=k-text]')).length <= 2400, 'text'); ok(await q.evaluate(() => document.querySelectorAll('.ktpl [aria-checked=true]').length === 1), 'one template selected'); await c2.close();
     }
   });
   await check('kinetic: awkward text (empty, blank, emoji, RTL, CJK, markup, 120 chars) never breaks the canvas', async () => {
@@ -438,6 +438,24 @@ try {
     await q.reload(); await q.waitForSelector('[data-testid=studio][data-ready="1"]'); await q.click('[data-testid=mode-kinetic]'); await q.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); ok((await kst(q)).edits['0'].b === 'wave', 'edits survive a reload');
     await q.click('[data-testid=k-edit-toggle]'); await q.click('[data-testid=k-edit-reset-all]'); eq((await kst(q)).edits, {}, 'reset all'); await c.close();
   });
+  await check('kinetic: lyrics from LRC and tap-along time the words to the song and survive a reload and a video export', async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true }), q = await kOpen(c);
+    ok(!(await q.$('[data-testid=k-lyrics]')), 'lyrics panel waits for a song');
+    await q.setInputFiles('[data-testid=k-audio-input]', { name: 'demo.wav', mimeType: 'audio/wav', buffer: makeWav(120, 12, 0.35) }); await q.waitForSelector('[data-testid=k-lyrics]', { timeout: 20000 });
+    await q.fill('[data-testid=k-lrc-text]', '[ti:x]\n[00:01.00]hello big world\n[00:04.00]second line here\n[00:08.00]<00:08.00>last <00:09.50>words'); await q.click('[data-testid=k-lrc-use]');
+    await q.waitForFunction(() => /8 words timed/.test(document.querySelector('[data-testid=k-lyr-msg]')?.textContent || ''), null, { timeout: 4000});
+    let st = await kst(q); eq(st.text, 'hello big world second line here last words'); eq(st.lyr.length, 8); ok(st.lyr[0] === 1 && st.lyr[3] === 4 && st.lyr[6] === 8 && st.lyr[7] === 9.5, 'times ' + st.lyr); ok(!(await q.$('[data-testid=k-lyr-mismatch]')), 'counts agree');
+    await q.click('[data-testid=k-play]'); const seen = new Set(); for (let i = 0; i < 14; i++) { seen.add(await kPix(q)); await q.waitForTimeout(150); } ok(seen.size >= 4, 'picture moves with the lyrics ' + seen.size); await q.click('[data-testid=k-play]');
+    await q.reload(); await q.waitForSelector('[data-testid=studio][data-ready="1"]'); await q.click('[data-testid=mode-kinetic]'); await q.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); eq((await kst(q)).lyr.length, 8, 'timing persists');
+    await q.setInputFiles('[data-testid=k-audio-input]', { name: 'demo.wav', mimeType: 'audio/wav', buffer: makeWav(120, 12, 0.35) }); await q.waitForSelector('[data-testid=k-lyrics]', { timeout: 20000 });
+    const [dl] = await Promise.all([q.waitForEvent('download', { timeout: 120000 }), q.click('[data-testid=k-video]')]); ok((await readDownload(dl)).length > 20000, 'lyric-timed video exports');
+    await q.click('[data-testid=k-lyr-clear]'); eq((await kst(q)).lyr.length, 0, 'cleared'); eq((await kst(q)).text.split(' ').length, 8, 'words kept');
+    await q.click('[data-testid=k-tap-start]'); await q.waitForSelector('[data-testid=k-tap]'); ok(/hello/i.test(await q.textContent('[data-testid=k-tap-word]')), 'first word is shown');
+    for (let i = 0; i < 8; i++) { await q.waitForTimeout(260); await q.click('[data-testid=k-tap]'); }
+    await q.waitForFunction(() => /8 words timed/.test(document.querySelector('[data-testid=k-lyr-msg]')?.textContent || ''), null, { timeout: 4000 }); st = await kst(q); eq(st.lyr.length, 8); ok(st.lyr.every((t, i, a) => !i || t >= a[i - 1]) && st.lyr[7] > 1.5, 'tapped times ascend ' + st.lyr);
+    await q.click('[data-testid=k-tap-start]'); await q.waitForSelector('[data-testid=k-tap]'); await q.click('[data-testid=k-tap]'); await q.click('[data-testid=k-tap-cancel]'); eq((await kst(q)).lyr.length, 8, 'cancel keeps the old timing'); ok((await q.textContent('[data-testid=k-play]')).includes('Play'), 'cancel stops the song');
+    await c.close();
+  });
   await check('kinetic: the editor works on every template, in every shape, and survives text and template changes', async () => {
     const c = await browser.newContext({ viewport: { width: 1280, height: 900 } }), q = await kOpen(c); await q.fill('[data-testid=k-text]', 'one two three four'); await q.click('[data-testid=k-edit-toggle]');
     for (const id of ['ctos', 'slam', 'karaoke', 'cine', 'caption', 'neon', 'vhs', 'marker']) { await q.click(`[data-testid=k-tpl-${id}]`); await q.waitForSelector('[data-testid=k-overlay] polygon', { timeout: 8000 }); ok((await q.$$('[data-testid=k-overlay] polygon')).length >= 1, id + ' has boxes'); }
@@ -486,7 +504,7 @@ try {
     await p.keyboard.press('Escape'); await p.waitForSelector('[data-testid=help]', { state: 'detached' }); eq(await p.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'act-help', 'focus returns');
   });
   await check('drawer tabs are a keyboard-navigable tablist', async () => {
-    await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-themes]'); await p.keyboard.press('ArrowRight'); eq(await p.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'tab-style');
+    await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-themes]'); await p.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'tab-themes' || document.querySelector('[data-testid=tab-themes]')?.getAttribute('aria-selected') === 'true'); await p.focus('[data-testid=tab-themes]'); await p.keyboard.press('ArrowRight'); await p.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'tab-style', null, { timeout: 2000 }); eq(await p.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'tab-style');
     await p.keyboard.press('End'); eq(await p.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'tab-share'); await p.keyboard.press('Home'); eq(await p.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'tab-themes');
     eq(await p.evaluate(() => document.querySelector('[role=tabpanel]')?.getAttribute('aria-labelledby')), 'tab-themes');
   });

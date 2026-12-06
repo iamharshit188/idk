@@ -2,12 +2,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CanvasBackend } from '@/engine/draw/backend';
 import { ASPECTS, FONT_IDS, type AspectId } from '@/engine/config/settings';
-import { K_BARS, K_BEHAVIORS, K_BLUR, K_CASES, K_DEFAULTS, K_INKS, K_MAX_TEXT, K_MIX, K_MOODS, K_PALETTES, K_PATTERNS, WORD_EDIT_NONE, isNeutral, type KSettings, type WordEdit } from '@/engine/kinetic/config';
+import { K_BARS, K_BEHAVIORS, K_BLUR, K_CASES, K_DEFAULTS, K_INKS, K_MAX_LYRIC_TEXT, K_MAX_TEXT, K_MAX_WORDS, K_MIX, K_MOODS, K_PALETTES, K_PATTERNS, WORD_EDIT_NONE, isNeutral, type KSettings, type WordEdit } from '@/engine/kinetic/config';
 import { TEMPLATES, caseOf, cleanK, kWords, probeWords, recase, kFont, skipped, kPattern, kSize, loopSeconds, renderKinetic, renderKineticSvg, templateById } from '@/engine/kinetic/render';
 import type { WordHit } from '@/engine/kinetic/kit';
-import { energyOf, levelAt, makeWarp } from '@/engine/kinetic/sync';
+import { energyOf, levelAt, makeLyricWarp, makeWarp } from '@/engine/kinetic/sync';
 import { LEVEL_HZ } from '@/lib/audio/analyze';
 import { AudioPanel } from '@/components/studio/kinetic/AudioPanel';
+import { LyricsPanel } from '@/components/studio/kinetic/LyricsPanel';
 import { WordOverlay, type HitSet } from '@/components/studio/kinetic/WordOverlay';
 import { foldBpm, loadTrack, type Track } from '@/components/studio/kinetic/track';
 import { Beat, PATTERNS, type PlayId, type Vary } from '@/lib/audio/beat';
@@ -44,7 +45,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   const kRef = useRef(k), qRef = useRef(1); kRef.current = k; const recRef = useRef(recording); recRef.current = recording; const playRef = useRef(playing); playRef.current = playing;
   const tpl = templateById(k.template), set = useCallback((p: Partial<KSettings>, persist = true) => setK(prev => { const n = cleanK({ ...prev, ...p }, prev); if (persist) saveKinetic(n); return n; }), []);
   const font = kFont(k, tpl);
-  trkRef.current = trk; trackedRef.current = tracked; warpRef.current = tracked ? makeWarp(trk!.a.beats, trk!.a.downbeat, k.abar, 60 / k.bpm) : null;
+  trkRef.current = trk; trackedRef.current = tracked; 
 
   useEffect(() => { startLicense(); }, []);
   useEffect(() => { alive.current = true; reduced.current = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches; setK(loadKinetic()); beat.current = new Beat(); idle0.current = performance.now(); return () => { alive.current = false; beat.current?.dispose(); beat.current = null; }; }, []);
@@ -140,6 +141,8 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
 
   // word editor: a frozen frame with a box on every word; the probe says where in the loop each word is clearest
   const words = useMemo(() => (ready ? kWords(clientFonts, k, tpl) : []), [ready, k.text, k.template, k.font, k.tcase]); // eslint-disable-line react-hooks/exhaustive-deps
+  const warp = useMemo(() => { if (!tracked || !trk) return null; if (k.lyr.length) { const c = typeof tpl.cue === 'function' ? tpl.cue(words.length || 8) : tpl.cue ?? 1; return makeLyricWarp(k.lyr, c, 60 / k.bpm / k.pace); } return makeWarp(trk.a.beats, trk.a.downbeat, k.abar, 60 / k.bpm); }, [tracked, trk, k.lyr, k.abar, k.bpm, k.pace, k.template, words.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  warpRef.current = warp;
   const [moment, setMoment] = useState(3.55), spbE = 60 / k.bpm / Math.max(0.01, k.pace);
   const goBeat = (beatPos: number) => { setMoment(beatPos); editT.current = beatPos * spbE; };
   useEffect(() => { editT.current = moment * spbE; }, [moment, spbE]);
@@ -212,6 +215,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   };
   const video = async () => { if (busy.current) return; let done = false; try { done = await videoFast(); } catch { done = false; } if (!done) await videoLive(); };
 
+  const lyrBox = k.lyr.length > 0 || [...k.text].length > K_MAX_TEXT; // pasted lyrics keep their room; typed text stays short
   const lost = ready ? skipped(clientFonts, font, recase(k.text, caseOf(k, tpl))) : 0;
   return (
     <section className="poster kinetic" data-testid="kinetic">
@@ -227,7 +231,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
           ? <><div className="kprog" role="progressbar" aria-label="Recording" aria-valuemin={0} aria-valuemax={100} aria-valuenow={prog} data-testid="k-progress"><i style={{ width: prog + '%' }} /><span>Recording {prog}%</span></div><Btn onClick={() => { cancelRec.current = true; }} testid="k-cancel">Cancel</Btn></>
           : <><Btn onClick={play} on={playing} testid="k-play">{playing ? 'Stop beat' : 'Play with beat'}</Btn><Btn onClick={shuffle} testid="k-shuffle">Shuffle</Btn><Btn onClick={toggleEdit} on={edit} testid="k-edit-toggle">{edit ? 'Done editing' : 'Edit words'}</Btn></>}</div>
         <div className="kctl" inert={recording}>
-        <label className="field"><span className="lbl">Text<b>{[...k.text].length}/{K_MAX_TEXT}</b></span><textarea className="txt" rows={2} value={k.text} maxLength={K_MAX_TEXT} onChange={e => set({ text: e.target.value })} data-testid="k-text" aria-label="Kinetic text" />
+        <label className="field"><span className="lbl">Text<b>{[...k.text].length}/{lyrBox ? K_MAX_LYRIC_TEXT : K_MAX_TEXT}</b></span><textarea className="txt" rows={2} value={k.text} maxLength={lyrBox ? K_MAX_LYRIC_TEXT : K_MAX_TEXT} onChange={e => set({ text: e.target.value })} data-testid="k-text" aria-label="Kinetic text" />
           {lost > 0 && <span className="khint warn" role="note" data-testid="k-skipped">{lost} character{lost > 1 ? 's' : ''} not in this typeface, skipped</span>}</label>
         <div className="field"><div className="lbl">Template<b>{tpl.group}</b></div>
           <div className="ktpl" role="radiogroup" aria-label="Kinetic template">{TEMPLATES.map(t => (
@@ -259,13 +263,14 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
         </Section>
         <Section id="audio" title="Your song" hint="sync the words to an audio file" open>
           <AudioPanel track={trk} use={useTrk} busy={trkBusy} progress={trkProg} error={trkErr} abar={k.abar} onFile={onFile} onClear={clearTrack} onUse={setUseTrk} onAbar={n => set({ abar: n })} head={head} />
+          {tracked && trk ? <LyricsPanel words={words} lyr={k.lyr} clock={() => beat.current?.time() ?? null} onApply={(text, lyr) => set({ text, lyr })} onClear={() => set({ lyr: [] })} onStart={() => { const b = beat.current; if (!b || !trk) return; if (playRef.current) b.stop(); b.track = trk.buffer; setEdit(false); setSel(null); b.start(k.bpm, kPattern(k, tpl), k.volume, 0, vary(k)); playRef.current = true; setPlaying(true); }} onStop={() => { const b = beat.current; if (b && playRef.current) { b.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); } }} /> : null}
         </Section>
         <Section id="words" title="Edit words" hint="place, size, tilt, behaviour" open={edit}>
           {!edit && <div className="khint">Press Edit words above to pause on a frame and drag any word. Edits ride on top of the template and follow the music.</div>}
           {edited > 0 && <div className="row"><Btn onClick={() => { set({ edits: {} }); }} testid="k-edit-reset-all">Reset all ({edited})</Btn></div>}
           {edit && <>
             <div className="field"><div className="lbl">Words<b>{words.length}</b></div>
-              <div className="kwords" role="radiogroup" aria-label="Words">{words.map((w, i) => (
+              <div className="kwords" role="radiogroup" aria-label="Words">{words.slice(0, K_MAX_WORDS).map((w, i) => (
                 <button key={i} role="radio" aria-checked={sel === i} className={'chip' + (sel === i ? ' on' : '') + (k.edits[i] ? ' edited' : '')} onClick={() => pickWord(sel === i ? null : i)} data-testid={`k-word-${i}`}>{w}{k.edits[i]?.h ? ' (hidden)' : ''}{probe.length > 0 && !probe[i] ? ' *' : ''}</button>))}</div>
               {probe.length > 0 && probe.some(x => !x) && <div className="khint">* not on screen within this loop. Use Length 16 bars, or scrub the moment below.</div>}</div>
             <Slider label="Moment" value={moment} min={0} max={k.bars * 4} step={0.05} onChange={goBeat} fmt={v => 'beat ' + v.toFixed(2)} />

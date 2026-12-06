@@ -25,3 +25,50 @@ export function levelAt(level: Float32Array, hz: number, tau: number) {
 }
 /** the energy multiplier a loudness gives: quiet passages calm the picture, loud ones push it (smoothed by the caller if needed) */
 export const energyOf = (lv: number) => 0.8 + 0.5 * Math.max(0, Math.min(1, lv));
+
+/**
+ * Lyric timing. `starts[i]` is the second word i begins on the track. A template shows word i during grid beats [i*cue, (i+1)*cue), so the
+ * warp lays each word's window onto the time between its start and the next word's start: the word lands exactly when it is sung.
+ * Inside a window the grid runs at the natural rate clamped to 0.25..4x (so pulses never crawl or blur), and holds at the window end
+ * when the word is held longer than that allows; the next word then snaps in on its own start.
+ */
+export function makeLyricWarp(starts: readonly number[], cue: number, spb: number): Warp {
+  const n = starts.length, win = Math.max(1e-3, cue * spb); if (n < 1) return tau => Math.max(0, tau);
+  const gaps: number[] = []; for (let i = 1; i < n; i++) gaps.push(starts[i] - starts[i - 1]); gaps.sort((a, b) => a - b);
+  const tail = Math.min(3, Math.max(0.4, gaps.length ? gaps[gaps.length >> 1] : 1));
+  return tau => {
+    if (!(tau > starts[0])) return 0;
+    let lo = 0, hi = n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (starts[m] <= tau) lo = m; else hi = m - 1; }
+    const end = lo + 1 < n ? starts[lo + 1] : starts[lo] + tail, dur = Math.max(1e-3, end - starts[lo]), slope = Math.min(4, Math.max(0.25, win / dur));
+    return lo * win + Math.min(win * 0.999, (tau - starts[lo]) * slope);
+  };
+}
+
+export interface Lrc { text: string; lyr: number[]; timed: boolean; words: number; clipped: boolean }
+const STAMP = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g, WORD_STAMP = /<(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?>/g, HAS_LETTER = /[\p{L}\p{N}]/u;
+const secs = (m: string, s: string, f?: string) => Number(m) * 60 + Number(s) + (f ? Number(f) / 10 ** f.length : 0);
+/** Reads LRC (line stamps `[01:23.45]`, optional word stamps `<01:23.80>`) or plain text. Timed words come back with one start time each; plain text has none. */
+export function parseLrc(input: string, maxWords = 240): Lrc {
+  const lines: { t: number; text: string }[] = []; let timed = false, plain: string[] = [];
+  for (const raw of String(input).slice(0, 60000).split(/\r?\n/)) {
+    const line = raw.trim(); if (!line || /^\[(?:ar|ti|al|au|by|length|offset|re|ve|#)[^\]]*\]/i.test(line) && !/^\[\d/.test(line)) continue;
+    const stamps = [...line.matchAll(STAMP)], head = /^(?:\s*\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\])+/.exec(line);
+    if (stamps.length && head) { timed = true; const body = line.slice(head[0].length).trim(); for (const m of stamps.slice(0, 4)) lines.push({ t: secs(m[1], m[2], m[3]), text: body }); }
+    else plain.push(line.replace(/\[[^\]]*\]/g, ' '));
+  }
+  if (!timed) { const words = plain.join(' ').split(/\s+/).filter(w => HAS_LETTER.test(w)); return { text: words.slice(0, maxWords).join(' '), lyr: [], timed: false, words: Math.min(words.length, maxWords), clipped: words.length > maxWords }; }
+  lines.sort((a, b) => a.t - b.t); const words: string[] = [], lyr: number[] = []; let clipped = false;
+  lines.forEach((ln, i) => {
+    const next = i + 1 < lines.length ? lines[i + 1].t : ln.t + 4, span = Math.min(6, Math.max(0.4, next - ln.t));
+    const enhanced = [...ln.text.matchAll(WORD_STAMP)];
+    if (enhanced.length) { // `<t>word` pairs: each word starts at its own stamp (words before the first stamp start with the line)
+      const parts = ln.text.split(WORD_STAMP), pre = parts[0].trim(); let at = ln.t; if (pre) for (const w of pre.split(/\s+/).filter(x => HAS_LETTER.test(x))) { words.push(w); lyr.push(at); }
+      for (let j = 0; j < enhanced.length; j++) { at = secs(enhanced[j][1], enhanced[j][2], enhanced[j][3]); for (const w of (parts[1 + j * 4 + 3] ?? '').trim().split(/\s+/).filter(x => HAS_LETTER.test(x))) { words.push(w); lyr.push(at); } }
+      return;
+    }
+    const toks = ln.text.split(/\s+/).filter(x => HAS_LETTER.test(x)); if (!toks.length) return; const weight = toks.map(w => [...w].length + 1), sum = weight.reduce((a, b) => a + b, 0); let acc = 0;
+    toks.forEach((w, j) => { words.push(w); lyr.push(ln.t + (acc / sum) * span); acc += weight[j]; });
+  });
+  if (words.length > maxWords) clipped = true; const w = words.slice(0, maxWords), l = lyr.slice(0, maxWords).map((t, i, a) => Math.max(t, i ? a[i - 1] : 0));
+  return { text: w.join(' '), lyr: l.map(t => Math.round(t * 1000) / 1000), timed: w.length > 0, words: w.length, clipped };
+}
