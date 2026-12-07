@@ -148,10 +148,13 @@ export class Beat {
     while (this.t0 + stepTime(this.id, this.bpm, this.next) - this.offset < c.currentTime + 0.25) { const t = this.t0 + stepTime(this.id, this.bpm, this.next) - this.offset; if (t >= c.currentTime - 0.01) this.hit(c, this.id, this.next, t); this.next++; }
   }
   /** schedule `bars` bars from time 0 on the injected context (offline rendering and tests) */
-  renderBars(pattern: PlayId, bpm: number, bars: number, volume = 0.7, t0 = 0.05, vary: Vary = {}) {
-    const c = this.ensure(); if (!c) return; this.bpm = bpm; this.vary = vary; this.out.gain.value = volume * 0.7;
-    for (let i = 0; i < bars * 16; i++) this.hit(c, pattern, i, t0 + stepTime(pattern, bpm, i));
-  }
+  renderBars(pattern: PlayId, bpm: number, bars: number, volume = 0.7, t0 = 0.05, vary: Vary = {}) { if (this.prepare(bpm, volume, vary)) this.renderSteps(pattern, bpm, 0, bars * 16, t0); }
+  /** set tempo, variation and level on the injected context before any renderSteps; false when there is no context */
+  prepare(bpm: number, volume = 0.7, vary: Vary = {}) { const c = this.ensure(); if (!c) return false; this.bpm = bpm; this.vary = vary; this.out.gain.value = volume * 0.7; return true; }
+  /** schedule steps [from, to) only: a long offline render adds a bar at a time so the audio graph stays small (it grows quadratically otherwise) */
+  renderSteps(pattern: PlayId, bpm: number, from: number, to: number, t0 = 0.05) { const c = this.ensure(); if (!c) return; for (let i = from; i < to; i++) this.hit(c, pattern, i, t0 + stepTime(pattern, bpm, i)); }
+  /** when step i sounds, in seconds from the start of the render */
+  stepAt(pattern: PlayId, bpm: number, i: number, t0 = 0.05) { return t0 + stepTime(pattern, bpm, i); }
   private nz(c: Ctx) { if (!this.noise || this.noise.sampleRate !== c.sampleRate) { const b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = b; } return this.noise; }
   private env(c: Ctx, t: number, peak: number, dec: number, att = 0.001) { const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + att + dec); return g; }
   private burst(c: Ctx, t: number, type: BiquadFilterType, freq: number, q: number, peak: number, dec: number) { const s = c.createBufferSource(); s.buffer = this.nz(c); const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; s.connect(f).connect(this.env(c, t, peak, dec)).connect(this.bus); s.start(t, Math.random() * 0.5); s.stop(t + dec + 0.05); }

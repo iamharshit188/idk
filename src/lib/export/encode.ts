@@ -50,10 +50,14 @@ export interface EncodeOpts {
 }
 
 /** an AudioBuffer at 48 kHz stereo, by rendering the generated beat or the listener's track offline. Pauses every few seconds so progress shows and a cancel lands at once; null when cancelled. */
-export async function renderAudio(seconds: number, build: (ctx: OfflineAudioContext) => void, o: { onProgress?: (p: number) => void; cancelled?: () => boolean } = {}): Promise<AudioBuffer | null> {
+export async function renderAudio(seconds: number, build: (ctx: OfflineAudioContext) => void, o: { onProgress?: (p: number) => void; cancelled?: () => boolean; /** work to do when the render reaches `at` seconds (adding the next bar to the graph) */ steps?: { at: number; run: () => void }[] } = {}): Promise<AudioBuffer | null> {
   const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(seconds * EXPORT_SR)), EXPORT_SR); build(ctx);
   let abort: (v: null) => void = () => undefined; const aborted = new Promise<null>(r => { abort = r; });
-  try { for (let t = 3; t < seconds - 1; t += 3) { const at = Math.floor((t * EXPORT_SR) / 128) * 128 / EXPORT_SR; ctx.suspend(at).then(() => { o.onProgress?.(at / seconds); if (o.cancelled?.()) abort(null); else void ctx.resume(); }, () => undefined); } } catch { /* no suspend: render in one go */ }
+  // one suspend per distinct 128-frame boundary (two suspends at the same frame reject): progress every 3 s plus the caller's steps
+  const stops = new Map<number, { progress: boolean; runs: (() => void)[] }>(), at128 = (t: number) => Math.floor((t * EXPORT_SR) / 128) * 128, put = (t: number) => { const f = at128(t); let e = stops.get(f); if (!e) { e = { progress: false, runs: [] }; stops.set(f, e); } return e; };
+  for (let t = 3; t < seconds - 1; t += 3) put(t).progress = true;
+  for (const st of o.steps ?? []) if (st.at > 0.01 && st.at < seconds - 0.01) put(st.at).runs.push(st.run); else if (st.at <= 0.01) st.run();
+  try { for (const [f, e] of [...stops].sort((a, b) => a[0] - b[0])) { const at = f / EXPORT_SR; ctx.suspend(at).then(() => { for (const r of e.runs) r(); if (e.progress) o.onProgress?.(at / seconds); if (o.cancelled?.()) abort(null); else void ctx.resume(); }, () => undefined); } } catch { /* a suspend past the end is simply skipped */ }
   return Promise.race([ctx.startRendering(), aborted]);
 }
 
@@ -77,12 +81,13 @@ export async function encodeVideo(o: EncodeOpts): Promise<Result | null> {
       const a = o.audio, total = Math.min(a.length, Math.ceil(seconds * EXPORT_SR)), L = a.getChannelData(0), R = a.numberOfChannels > 1 ? a.getChannelData(1) : L;
       for (let s = 0; s < total; s += EXPORT_SR) { const n = Math.min(EXPORT_SR, total - s), buf = new Float32Array(n * 2); buf.set(L.subarray(s, s + n), 0); buf.set(R.subarray(s, s + n), n); const ad = new AudioData({ format: 'f32-planar', sampleRate: EXPORT_SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((s * 1e6) / EXPORT_SR), data: buf }); aenc.encode(ad); ad.close(); }
     }
+    let lastYield = performance.now();
     for (let i = 0; i < N; i++) {
       if (o.cancelled?.()) { cleanup(); return null; } if (failure) throw failure;
       await o.draw(i, i / plan.fps);
       const frame = new VideoFrame(o.source as CanvasImageSource, { timestamp: us(i), duration: dur }); venc.encode(frame, { keyFrame: i % (plan.fps * 2) === 0 }); frame.close();
       while (venc.encodeQueueSize > 6) { await yieldNow(); if (failure) throw failure; }
-      if (i % 3 === 0) { o.onProgress?.(i / N); await yieldNow(); }
+      if (performance.now() - lastYield > 30 || i === N - 1) { o.onProgress?.(i / N); await yieldNow(); lastYield = performance.now(); } // yield on time, not on frame count: heavy frames must not starve Cancel and progress
     }
     await venc.flush(); if (aenc) await aenc.flush(); if (failure) throw failure;
     muxer.finalize(); cleanup(); o.onProgress?.(1);

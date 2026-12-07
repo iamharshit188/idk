@@ -60,7 +60,9 @@ Scratch dir for temp files: `/tmp/claude-0/s/415008381083/scratchpad` (contact-s
 ### Milestone 9: Kinetic panel rebuild + review fixes
 - Panel is six tabs (Words, Style, Sound, Song, Export, More); every panel stays mounted (`hidden`), `.kpanel` is the only scroller. Lyrics and audio controls live in `kinetic/LyricsPanel.tsx` and `AudioPanel.tsx`.
 - Review fixes: edit mode shows unscrambled words (`decodeF`), plain-language labels (Intensity, Grain and glow, Bars start on, Video quality), tap-tempo progress text, licence Apply waits for a code, 44px touch targets on coarse pointers, phone/landscape layouts.
-- Opus review (bugs, performance) findings are tracked in the commits that follow.
+- Opus bug hunt fixed: double-start export guard, LRC parsing (leading stamps, inline word stamps, offset, text cap, equal times), word/time drift for undrawable tokens, tap-along loop, stale timings on a new song, licence script/route/race, pHYs replace, too-long exports trimmed.
+- Opus performance fixed: offline beat render adds one bar at a time (about 10x faster at 16 bars), export yields on time (30 ms) not frame count, idle preview at half rate with no motion blur, waveform loop stops when idle, muxers load on first export.
+- Not done (measured, estimated gains): StreamTarget muxing to cut export memory, VHS fringe layer composites, cached vignette+scanline canvas, motion-blur sub-frame skipping, immutable font caching (needs versioned URLs), thumbnails as small canvases.
 ### Possible follow-ups
 - Thumbnails as small PNGs instead of SVG image documents (about 4.7k fewer nodes); opentype in the browser (217 KB); memo Studio/Drawer; per-letter allocations in drawWord; caret shadowBlur sprite.
 - Extract a shared governor/frame-loop used by Garden and Kinetic; apply layout as a group transform instead of inside drawWord; lazy thumbnails by visibility; unit test for Zen quotes module and voxel background in the style sweep.

@@ -15,7 +15,6 @@ import { Beat, PATTERNS, type PlayId, type Vary } from '@/lib/audio/beat';
 import { clientFonts, loadFont } from '@/lib/platform/fonts-client';
 import { loadKinetic, saveKinetic } from '@/lib/platform/kstorage';
 import { Btn, Chips, Section, Slider } from '@/components/ui/controls';
-import { encodeVideo, exportBudget, exportSize, planExport, renderAudio } from '@/lib/export/encode';
 import { markFor, startLicense, useLicense } from '@/lib/license/client';
 import { LicenseBox } from '@/components/ui/LicenseBox';
 
@@ -93,7 +92,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
     const loop = (ts: number) => {
       raf = requestAnimationFrame(loop); const d = ts - prevTs; prevTs = ts; if (d > 3 && d < 34) { iv = iv ? Math.min(iv * 1.002, d) : d; target = iv * Math.max(1, Math.round(1000 / 30 / iv - 0.1)); }
       if (!vis.current || document.hidden) { last = 0; return; }
-      const dt = ts - last; if (last && dt < target - 3) return; if (recRef.current) { last = 0; if ((flip = !flip) || !recCv.current) return; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(recCv.current, 0, 0, c.width, c.height); return; }
+      const idle = !playRef.current && !reduced.current, dt = ts - last; if (last && dt < (idle ? target * 2 : target) - 3) return; // not playing: half the frame rate and no motion blur, the picture only needs to feel alive if (recRef.current) { last = 0; if ((flip = !flip) || !recCv.current) return; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(recCv.current, 0, 0, c.width, c.height); return; }
       if (editRef.current && !playRef.current) { // editing: a frozen frame, redrawn only when something changed, with every word's box collected for the overlay
         const s = kRef.current, et = editT.current; if (ekey && ekey[0] === s && ekey[1] === et && ekey[2] === c.width && ekey[3] === readyRef.current) { last = ts; return; }
         ekey = [s, et, c.width, readyRef.current]; last = ts; const hits: WordHit[] = []; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, c.width, c.height);
@@ -101,10 +100,10 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
       }
       ekey = null;
       const s = kRef.current, t = now(); if (reduced.current && !playRef.current && key && key[0] === s && key[1] === t && key[2] === c.width && key[3] === readyRef.current) { last = ts; return; }
-      if (reduced.current) key = [s, t, c.width, readyRef.current]; if (last) { const x = Math.min(dt, 2 * target); gap = gap ? gap * 0.9 + x * 0.1 : x; } last = ts;
+      if (reduced.current) key = [s, t, c.width, readyRef.current]; if (idle) gap = 0; else if (last) { const x = Math.min(dt, 2 * target); gap = gap ? gap * 0.9 + x * 0.1 : x; } last = ts;
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, c.width, c.height);
-      const t0 = performance.now(); renderKinetic(B, clientFonts, s, t, c.width, c.height, qRef.current, { lv: lvNow() }); const ms = performance.now() - t0; ema = ema ? ema * 0.9 + ms * 0.1 : ms;
-      if (++n % 6 === 0) {
+      const t0 = performance.now(); renderKinetic(B, clientFonts, s, t, c.width, c.height, idle ? 0 : qRef.current, { lv: lvNow() }); const ms = performance.now() - t0; if (!idle) ema = ema ? ema * 0.9 + ms * 0.1 : ms;
+      if (!idle && ++n % 6 === 0) {
         const q0 = qRef.current;
         if (ema > 14 || gap > target * 1.3) { if (q0 > 0.2) qRef.current = Math.max(0.2, q0 - 0.35); else if (++lo >= 3) { lo = 0; setRes(r => Math.max(0.5, r - 0.25)); } hi = 0; }
         else if (ema < 6 && gap < target * 1.14) { qRef.current = Math.min(1, q0 + 0.05); if (qRef.current === 1 && ++hi >= 40) { hi = 0; setRes(r => Math.min(1, r + 0.25)); } }
@@ -200,6 +199,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   /** offline export: every frame rendered at its exact time, H.264 + AAC in MP4 (or VP9 + Opus in WebM). Resolves false when this browser cannot, so the caller records live instead. */
   const videoFast = async (): Promise<boolean> => {
     const b = beat.current; if (!b) return true;
+    const { encodeVideo, exportBudget, exportSize, planExport, renderAudio } = await import('@/lib/export/encode'); // the muxers load on the first export, not with the page
     const [fw, fh] = kSize(k), [w, h] = exportSize(fw, fh, vq === '1080' ? 1920 : REC_MAX), T = trackedRef.current ? trkRef.current : null, pat = kPattern(k, tpl), len0 = T ? Math.min(T.a.duration, EXPORT_TRACK_MAX) : loopSeconds(k), wantAudio = !!T || pat !== 'off';
     const plan = await planExport(w, h, EXPORT_FPS, wantAudio); if (!plan || (wantAudio && !plan.audio)) return false;
     const bud = exportBudget(len0, plan.bitrate), len = bud.ok ? len0 : bud.maxSeconds; if (!bud.ok) toast(`Too long for this device at this quality: saving the first ${len} s.`);
@@ -207,10 +207,10 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
     try {
       const ks = kRef.current, wp = warpRef.current, mark = markFor(licRef.current), vol = ks.volume;
       await Promise.all([font, 'mono' as const, ...(tpl.extra ?? [])].map(f => loadFont(clientFonts, f))); if (!alive.current) return true;
-      const audio = !wantAudio ? null : await renderAudio(len, ctx => {
+      const steps: { at: number; run: () => void }[] = [], audio = !wantAudio ? null : await renderAudio(len, ctx => {
         if (T) { const g = ctx.createGain(), cp = ctx.createDynamicsCompressor(), s = ctx.createBufferSource(); cp.threshold.value = -3; cp.knee.value = 8; cp.ratio.value = 2; cp.attack.value = 0.002; cp.release.value = 0.2; g.gain.value = vol * 0.9; s.buffer = T.buffer; s.connect(g).connect(cp).connect(ctx.destination); s.start(0); }
-        else { const ob = new Beat(() => ctx); ob.renderBars(pat as PlayId, ks.bpm, ks.bars, vol, 0, vary(ks)); }
-      }, { onProgress: p => { if (alive.current) setProg(Math.floor(p * 35)); }, cancelled: () => cancelRec.current || !alive.current });
+        else { const ob = new Beat(() => ctx), id = pat as PlayId; if (ob.prepare(ks.bpm, vol, vary(ks))) { ob.renderSteps(id, ks.bpm, 0, Math.min(32, ks.bars * 16), 0); for (let b = 1; b < ks.bars; b++) steps.push({ at: ob.stepAt(id, ks.bpm, b * 16, 0), run: () => ob.renderSteps(id, ks.bpm, (b + 1) * 16, Math.min(ks.bars * 16, (b + 2) * 16), 0) }); } }
+      }, { steps, onProgress: p => { if (alive.current) setProg(Math.floor(p * 35)); }, cancelled: () => cancelRec.current || !alive.current });
       if (wantAudio && !audio) { if (alive.current) toast('Export cancelled'); return true; }
       const c = document.createElement('canvas'); c.width = plan.width; c.height = plan.height; const g = c.getContext('2d', { alpha: false })!, B = new CanvasBackend(g, clientFonts);
       const r = await encodeVideo({
