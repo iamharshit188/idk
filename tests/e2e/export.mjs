@@ -21,6 +21,7 @@ try {
   for (let i = 0; i < 80; i++) { try { if ((await fetch(BASE + '/api/health')).ok) break; } catch { /* wait */ } await new Promise(r => setTimeout(r, 250)); }
   const browser = await chromium.launch({ executablePath: exe, headless: true, args: process.getuid?.() === 0 ? ['--no-sandbox'] : [] });
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 800 }, acceptDownloads: true, reducedMotion: 'reduce' }), p = await ctx.newPage(), errors = [];
+  for (const m of ['click', 'fill', 'waitForSelector', 'textContent']) { const orig = p[m].bind(p); p[m] = async (sel, ...rest) => { if (typeof sel === 'string' && sel.startsWith('[data-testid')) { try { await p.evaluate(x => { const el = document.querySelector(x), pan = el && el.closest('[data-ktab]'); if (pan && pan.hidden) document.querySelector(`[data-testid=ktab-${pan.dataset.ktab}]`).click(); }, sel); } catch { /* not CSS */ } } return orig(sel, ...rest); }; } // controls live in tabs: open the tab a control is in, like a person would
   p.on('pageerror', e => errors.push(e.message));
   await p.goto(BASE); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); await p.click('[data-testid=mode-kinetic]'); await p.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]');
   await p.evaluate(() => document.querySelectorAll('details.sec').forEach(d => { d.open = true; }));

@@ -34,8 +34,11 @@ const ok = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${m || 'not equal'}: got ${JSON.stringify(a)} expected ${JSON.stringify(b)}`); };
 
 const errors = [];
+/** Kinetic controls live in tabs; a person clicks the tab first. Wrapping the page keeps the long test scripts readable: before an action on a control inside a hidden tab panel, open that tab. */
+const reveal = async (pg, sel) => { if (typeof sel !== 'string' || !sel.startsWith('[data-testid')) return; try { await pg.evaluate(q => { const el = document.querySelector(q), pan = el && el.closest('[data-ktab]'); if (pan && pan.hidden) document.querySelector(`[data-testid=ktab-${pan.dataset.ktab}]`).click(); }, sel); } catch { /* not a CSS selector, or navigating */ } };
+const withTabs = pg => { for (const m of ['click', 'dblclick', 'tap', 'fill', 'inputValue', 'focus', 'hover', 'setInputFiles', 'textContent', 'waitForSelector', 'getAttribute']) { const orig = pg[m].bind(pg); pg[m] = async (sel, ...rest) => { await reveal(pg, sel); return orig(sel, ...rest); }; } return pg; };
 const open = async (ctx, path = '/', watch = true) => {
-  const p = await ctx.newPage();
+  const p = withTabs(await ctx.newPage());
   if (watch) { p.on('pageerror', e => errors.push(`[${current}] pageerror ${e.message}`)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|EventSource|net::ERR/.test(m.text())) errors.push(`[${current}] console ${m.text()}`); }); }
   await p.goto(BASE + path); await p.waitForSelector('[data-testid=studio][data-ready="1"]', { timeout: 15000 }); return p;
 };
@@ -344,8 +347,8 @@ try {
   });
   await check('kinetic: video cancel discards the take, restores the controls and leaves no stuck state', async () => {
     const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 }, acceptDownloads: true }), q = await kOpen(c2); await q.click('[data-testid=length-16]'); await q.fill('[data-testid=slider-tempo]', '60');
-    let downloads = 0; q.on('download', () => downloads++); await q.click('[data-testid=k-video]'); await q.waitForSelector('[data-testid=k-progress]'); ok(await q.evaluate(() => document.querySelector('.kctl').hasAttribute('inert')), 'controls inert while recording'); await q.waitForTimeout(900);
-    await q.click('[data-testid=k-cancel]'); await q.waitForSelector('[data-testid=k-play]', { timeout: 6000 }); await q.waitForTimeout(400); eq(downloads, 0, 'no download'); ok(!(await q.evaluate(() => document.querySelector('.kctl').hasAttribute('inert'))), 'controls live again'); eq(await q.textContent('[data-testid=k-play]'), 'Play with beat');
+    let downloads = 0; q.on('download', () => downloads++); await q.click('[data-testid=k-video]'); await q.waitForSelector('[data-testid=k-progress]'); ok(await q.evaluate(() => document.querySelector('.kpanel').hasAttribute('inert')), 'controls inert while recording'); await q.waitForTimeout(900);
+    await q.click('[data-testid=k-cancel]'); await q.waitForSelector('[data-testid=k-play]', { timeout: 6000 }); await q.waitForTimeout(400); eq(downloads, 0, 'no download'); ok(!(await q.evaluate(() => document.querySelector('.kpanel').hasAttribute('inert'))), 'controls live again'); eq(await q.textContent('[data-testid=k-play]'), 'Play with beat');
     await q.click('[data-testid=length-4]'); await q.fill('[data-testid=slider-tempo]', '180'); const [dl] = await Promise.all([q.waitForEvent('download', { timeout: 30000 }), q.click('[data-testid=k-video]')]); ok((await readDownload(dl)).length > 10000, 'second take works'); await c2.close();
   });
   await check('kinetic: leaving the mode mid-recording aborts cleanly, silences the beat and the app keeps working', async () => {
@@ -374,7 +377,7 @@ try {
   for (const [name, vp] of [['320x568', { width: 320, height: 568 }], ['360x640', { width: 360, height: 640 }], ['390x844', { width: 390, height: 844 }], ['844x390', { width: 844, height: 390 }], ['768x1024', { width: 768, height: 1024 }]]) await check(`kinetic: ${name} has no horizontal scroll, header fits, canvas and play are on screen`, async () => {
     const c2 = await browser.newContext({ viewport: vp, isMobile: true, hasTouch: true }), q = await kOpen(c2);
     for (const a of ['9:16', '16:9']) { await q.tap(`[data-testid="shape-${a}"]`); await q.waitForTimeout(150); const m = await q.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(), cv = r('[data-testid=kinetic-canvas]'), pl = r('[data-testid=k-play]'), modes = r('.modes'), badge = document.querySelector('.peers-badge'); return { hx: document.documentElement.scrollWidth > innerWidth, cv: [cv.left >= 0, cv.right <= innerWidth, cv.top >= 0, cv.bottom <= innerHeight, cv.width > 90], pl: [pl.top >= 0, pl.bottom <= innerHeight, pl.left >= 0, pl.right <= innerWidth], top: modes.right <= innerWidth && (!badge || badge.getBoundingClientRect().right <= innerWidth) }; }); ok(!m.hx, 'hx'); ok(m.cv.every(Boolean), 'canvas ' + m.cv); ok(m.pl.every(Boolean), 'play ' + m.pl); ok(m.top, 'header overflow'); }
-    const small = await q.evaluate(() => [...document.querySelectorAll('.pside button')].filter(e => { const b = e.getBoundingClientRect(); return b.height < 30; }).map(e => e.dataset.testid)); eq(small, [], 'touch targets'); await c2.close();
+    for (const t of ['style', 'look', 'sound', 'audio', 'words', 'export']) { await q.tap(`[data-testid=ktab-${t}]`); const small = await q.evaluate(() => [...document.querySelectorAll('.pside button')].filter(e => e.offsetParent !== null).filter(e => { const b = e.getBoundingClientRect(); return b.height < 30; }).map(e => e.dataset.testid)); eq(small, [], 'touch targets in ' + t); } await c2.close();
   });
   await check('kinetic: viewport resize while playing keeps rendering with no errors', async () => {
     const c2 = await browser.newContext({ viewport: { width: 1200, height: 800 } }), q = await kOpen(c2); await q.click('[data-testid=k-play]');
@@ -454,6 +457,22 @@ try {
     for (let i = 0; i < 8; i++) { await q.waitForTimeout(260); await q.click('[data-testid=k-tap]'); }
     await q.waitForFunction(() => /8 words timed/.test(document.querySelector('[data-testid=k-lyr-msg]')?.textContent || ''), null, { timeout: 4000 }); st = await kst(q); eq(st.lyr.length, 8); ok(st.lyr.every((t, i, a) => !i || t >= a[i - 1]) && st.lyr[7] > 1.5, 'tapped times ascend ' + st.lyr);
     await q.click('[data-testid=k-tap-start]'); await q.waitForSelector('[data-testid=k-tap]'); await q.click('[data-testid=k-tap]'); await q.click('[data-testid=k-tap-cancel]'); eq((await kst(q)).lyr.length, 8, 'cancel keeps the old timing'); ok((await q.textContent('[data-testid=k-play]')).includes('Play'), 'cancel stops the song');
+    await c.close();
+  });
+  await check('kinetic: controls sit in six tabs, one panel at a time, no tab is a long scroll, and the steps strip shows once', async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 800 } }), q = await kOpen(c);
+    ok(await q.isVisible('[data-testid=k-coach]'), 'first visit shows the four steps'); eq(await q.getAttribute('[data-testid=ktab-style]', 'aria-selected'), 'true'); ok(await q.isVisible('[data-testid=k-tpl-slam]'), 'style tab shows the templates');
+    const names = await q.evaluate(() => [...document.querySelectorAll('[role=tab].ktab')].map(e => e.textContent.trim())); eq(names, ['Style', 'Look', 'Sound', 'My song', 'Words', 'Export']);
+    for (const t of ['style', 'look', 'sound', 'audio', 'words', 'export']) {
+      await q.click(`[data-testid=ktab-${t}]`); eq(await q.evaluate(() => [...document.querySelectorAll('[data-ktab]')].filter(e => !e.hidden).map(e => e.dataset.ktab)), [t], 'only one panel shows');
+      const m = await q.evaluate(() => { const k = document.querySelector('.kpanel'), s = document.querySelector('.pside'); return { content: k.scrollHeight, shown: k.clientHeight, sideScroll: s.scrollHeight - s.clientHeight, doc: document.documentElement.scrollHeight - innerHeight }; });
+      ok(m.sideScroll <= 1 && m.doc <= 1, `${t}: the page itself never scrolls (${JSON.stringify(m)})`); ok(m.content <= m.shown * 1.6, `${t}: at most 1.6 screens of controls (${m.content} in ${m.shown})`);
+    }
+    await q.click('[data-testid=ktab-style]'); await q.focus('[data-testid=ktab-style]'); await q.keyboard.press('ArrowRight'); eq(await q.evaluate(() => document.activeElement.dataset.testid), 'ktab-look'); await q.keyboard.press('End'); eq(await q.evaluate(() => document.activeElement.dataset.testid), 'ktab-export'); await q.keyboard.press('Home'); eq(await q.evaluate(() => document.activeElement.dataset.testid), 'ktab-style');
+    await q.click('[data-testid=k-edit-toggle]'); await q.waitForFunction(() => document.querySelector('[data-testid=ktab-words]').getAttribute('aria-selected') === 'true'); ok(await q.isVisible('[data-testid=k-word-0]'), 'Edit words opens the Words tab'); await q.click('[data-testid=k-edit-toggle]');
+    await q.click('[data-testid=ktab-words]'); ok(await q.isVisible('[data-testid=k-edit-start]'), 'Words tab explains itself and offers to start'); await q.click('[data-testid=k-edit-start]'); await q.waitForSelector('[data-testid=k-word-0]'); await q.click('[data-testid=k-edit-toggle]');
+    await q.click('[data-testid=ktab-style]'); await q.click('[data-testid=k-coach-ok]'); ok(!(await q.isVisible('[data-testid=k-coach]')), 'dismissed'); await q.reload(); await q.waitForSelector('[data-testid=studio][data-ready="1"]'); await q.click('[data-testid=mode-kinetic]'); await q.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); ok(!(await q.isVisible('[data-testid=k-coach]')), 'stays dismissed');
+    await q.click('[data-testid="group-Hack"]'); const hack = await q.evaluate(() => [...document.querySelectorAll('.ktpl .kt')].length); await q.click('[data-testid="group-Motion"]'); const mot = await q.evaluate(() => [...document.querySelectorAll('.ktpl .kt')].length); await q.click('[data-testid="group-all"]'); const all = await q.evaluate(() => [...document.querySelectorAll('.ktpl .kt')].length); ok(hack > 3 && mot > 3 && hack + mot === all && all === 20, `group filter ${hack}+${mot}=${all}`);
     await c.close();
   });
   await check('kinetic: the editor works on every template, in every shape, and survives text and template changes', async () => {
