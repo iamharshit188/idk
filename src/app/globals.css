@@ -364,3 +364,14 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;padding:2px 7px;border-radius:6px
   .ktabs{margin-bottom:8px}.ktab{min-height:34px}
   .kside .kexport{padding-top:8px}.kside .kexport .btn{min-height:42px}
 }
+
+/* review fixes: readable warnings, bigger touch targets on phones, cramped screens */
+.khint.warn{opacity:1;color:color-mix(in srgb,var(--accent) 55%,#fff)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.kedithint{white-space:normal;text-align:center;line-height:1.25;border-radius:14px;max-width:92%}
+.kt{font-size:11px}
+@media (pointer:coarse){.ktab,.kside .chip,.kside .btn{min-height:44px}.ksw{width:40px;height:40px}.kside input[type=range]{min-height:44px}}
+@media (max-width:400px){.kside .kbar .btn{font-size:12px;padding:6px 4px}}
+@media (max-width:720px) and (max-height:620px){.kinetic{grid-template-rows:clamp(130px,26vh,220px) minmax(0,1fr)}}
+@media (max-width:720px){.kinetic [data-ktab=style]:not([hidden]){display:flex;flex-direction:column}.kinetic .kcoach{order:0}.kinetic .kstyle{order:1}.kinetic .kfield-text{order:2}}
+@media (max-height:500px) and (orientation:landscape){.brand{display:none}.kinetic{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kside .kbar{margin-bottom:6px}.kside .kbar .btn{min-height:40px}.ktab{min-height:34px}}

@@ -12,7 +12,7 @@ export function LyricsPanel({ words, lyr, onApply, onClear, onStart, onStop, clo
   useEffect(() => () => { marksRef.current = []; }, []);
   const use = () => {
     const r = parseLrc(raw); if (!r.words) { setMsg('Nothing to use. Paste lyrics, with [mm:ss.xx] stamps if you have them.'); return; }
-    onApply(r.text, r.lyr); setMsg(r.timed ? `${r.words} words timed from your LRC${r.clipped ? ' (extra words dropped)' : ''}` : `${r.words} words set${r.clipped ? ' (extra words dropped)' : ''}. Tap to time them.`);
+    onApply(r.text, r.lyr); setMsg(r.timed ? `${r.words} words timed from your LRC${r.clipped ? ' (extra words dropped)' : ''}. Your text on the Style tab was replaced.` : `${r.words} words set${r.clipped ? ' (extra words dropped)' : ''}. Press Tap to time to place them. Your text on the Style tab was replaced.`);
   };
   const begin = () => { marksRef.current = []; setMarks([]); setTapping(true); setMsg(''); onStart(); setTimeout(() => tapBtn.current?.focus(), 60); };
   const end = (save: boolean) => { setTapping(false); onStop(); if (save && marksRef.current.length === words.length && words.length) { onApply(words.join(' '), marksRef.current); setMsg(`${words.length} words timed`); } else if (save) setMsg('Not saved: tap every word'); };

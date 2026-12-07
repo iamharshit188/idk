@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Btn, Chips, Toggle } from '@/components/ui/controls';
 import type { Track } from '@/components/studio/kinetic/track';
 
-const BAR_OPTS: Record<string, string> = { '0': 'Bar start A', '1': 'B', '2': 'C', '3': 'D' };
+const BAR_OPTS: Record<string, string> = { '0': '1st beat', '1': '2nd beat', '2': '3rd beat', '3': '4th beat' };
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** waveform with the detected beats (bar starts brighter) and a moving playhead */
@@ -35,7 +35,7 @@ export function AudioPanel({ track, use, busy, progress, error, abar, onFile, on
       <input ref={input} type="file" aria-label="Choose an audio file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.opus" hidden onChange={e => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} data-testid="k-audio-input" />
       {!track && <div className={'kdrop' + (over ? ' over' : '')} onDragOver={e => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={e => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files?.[0]; if (f) onFile(f); }}>
         <b>{busy ? `Listening to your track ${Math.round(progress * 100)}%` : 'Sync to your own song'}</b>
-        <span>{busy ? 'finding the beats' : 'Drop an audio file here, or choose one. It stays on this device.'}</span>
+        <span>{busy ? 'finding the beats' : 'Drop an audio file here, or choose one. It stays on this device. Then paste lyrics and each word lands when it is sung.'}</span>
         {busy ? <div className="kprog" role="progressbar" aria-label="Analysing" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}><i style={{ width: progress * 100 + '%' }} /></div> : <Btn onClick={() => input.current?.click()} testid="k-audio-pick">Choose audio</Btn>}
       </div>}
       {error && <div className="khint warn" role="alert" data-testid="k-audio-error">{error}</div>}
@@ -44,8 +44,8 @@ export function AudioPanel({ track, use, busy, progress, error, abar, onFile, on
         {!track.a.confident && <div className="khint warn" role="note" data-testid="k-audio-weak">No steady pulse found, so words follow a plain 120 bpm grid. Try a track with clearer drums.</div>}
         <Wave track={track} nudge={abar} head={head} />
         <Toggle label="Use my track" value={use} onChange={onUse} hint="words land on its beats; the generated drums step aside" />
-        <Chips label="Bar start" value={String(abar)} options={BAR_OPTS} onChange={v => onAbar(Number(v))} />
-        <div className="khint">Bright lines are bar starts. If big moments land a beat early or late, pick another letter.</div>
+        <Chips label="Bars start on" value={String(abar)} options={BAR_OPTS} onChange={v => onAbar(Number(v))} />
+        <div className="khint">Bright lines are bar starts. If big moments land a beat early or late, pick another beat.</div>
         <div className="row"><Btn onClick={() => input.current?.click()} testid="k-audio-change">Change track</Btn><Btn onClick={onClear} testid="k-audio-clear">Remove</Btn></div>
       </>}
     </div>

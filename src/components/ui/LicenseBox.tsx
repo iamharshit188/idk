@@ -11,8 +11,9 @@ export function LicenseBox({ what }: { what: string }) {
       {lic.ok
         ? <div className="row"><span className="lbl" data-testid="k-lic-state">Licence {lic.id}</span><Btn onClick={() => { clearLicense(); setMsg(''); }} testid="k-lic-clear">Remove</Btn></div>
         : <label className="field"><span className="lbl">Licence code<b>removes the mark from {what}</b></span><input className="txt" type="text" value={code} autoComplete="off" spellCheck={false} placeholder="Paste your code" onChange={e => setCode(e.target.value)} data-testid="k-lic-input" aria-label="Licence code" />
-          <div className="row"><Btn onClick={async () => { const r = await applyLicense(code); setMsg(r.message); if (r.ok) setCode(''); }} testid="k-lic-apply">Apply</Btn></div></label>}
-      {msg ? <div className="status" role="status" data-testid="k-lic-msg">{msg}</div> : null}
+          {msg ? <div className="khint warn" role="alert" data-testid="k-lic-msg">{msg}</div> : null}
+          <div className="row"><Btn onClick={async () => { const r = await applyLicense(code); setMsg(r.message); if (r.ok) setCode(''); }} testid="k-lic-apply" disabled={!code.trim()}>Apply</Btn></div></label>}
+      {lic.ok && msg ? <div className="status" role="status" data-testid="k-lic-msg">{msg}</div> : null}
     </div>
   );
 }

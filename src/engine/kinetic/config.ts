@@ -2,7 +2,7 @@ import { ASPECTS, FONT_IDS, type AspectId, type FontId } from '@/engine/config/s
 import { clamp, own } from '@/engine/core/rng';
 
 export const K_PATTERNS = { off: 'Silent', kick: 'Four floor', lofi: 'Lo-fi', house: 'House', techno: 'Techno', dnb: 'Drum and bass', boombap: 'Boom bap', garage: 'Garage', dembow: 'Dembow', synthwave: 'Synthwave', trap: 'Trap', halftime: 'Half-time', broken: 'Broken', ambient: 'Ambient', phonk: 'Phonk', afrobeat: 'Afrobeat', jersey: 'Jersey club', electro: 'Electro', reggae: 'Reggae', trance: 'Trance' } as const;
-export const K_MOODS = { auto: 'Genre', dark: 'Dark', dream: 'Dreamy', bright: 'Bright', dorian: 'Soulful' } as const;
+export const K_MOODS = { auto: 'Match genre', dark: 'Dark', dream: 'Dreamy', bright: 'Bright', dorian: 'Soulful' } as const;
 export type MoodId = Exclude<keyof typeof K_MOODS, 'auto'>;
 export const K_MIX = { drums: 'Drums', groove: 'Drums + bass', full: 'Full band' } as const;
 export type MixId = keyof typeof K_MIX;
@@ -38,7 +38,7 @@ export type KBars = (typeof K_BARS)[number];
 /** what a word can do on top of its template, one behaviour per word */
 export const K_BEHAVIORS = { none: 'As template', pulse: 'Pulse', bounce: 'Bounce', shake: 'Shake', float: 'Float', wave: 'Wave', spin: 'Spin', jitter: 'Jitter', glitch: 'Glitch' } as const;
 export type BehaviorId = keyof typeof K_BEHAVIORS;
-export const K_INKS = { auto: 'Auto', fg: 'Text', a: 'Accent', b: 'Alert' } as const;
+export const K_INKS = { auto: 'Auto', fg: 'Text', a: 'Accent', b: 'Highlight' } as const;
 export type InkId = keyof typeof K_INKS;
 /** per-word overrides, keyed by the word's index in the text: offset (fraction of the frame), size factor, rotation (degrees), behaviour, ink, hidden */
 export interface WordEdit { dx: number; dy: number; s: number; r: number; b: BehaviorId; c: InkId; h: boolean }

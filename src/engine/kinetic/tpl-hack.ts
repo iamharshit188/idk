@@ -2,7 +2,7 @@ import type { Pt } from '@/engine/core/geom';
 import { mixHex } from '@/engine/core/color';
 import { TAU } from '@/engine/core/rng';
 import { drawWord, fit, pick, wordEm, type KTemplate } from '@/engine/kinetic/kit';
-import { clamp01, decode, ease, kick, lerp, noise, rnd, scrambleSet, tw, wiggle } from '@/engine/kinetic/anim';
+import { clamp01, decodeF, ease, kick, lerp, noise, rnd, scrambleSet, tw, wiggle } from '@/engine/kinetic/anim';
 import { arc, box, brackets, flash, fringe, ground, hexStr, slices, tag, withFont } from '@/engine/kinetic/fx';
 
 const pad2 = (n: number) => String(Math.max(0, n)).padStart(2, '0');
@@ -27,7 +27,7 @@ const ctos: KTemplate = {
     for (let y = gs / 2; y < H; y += gs) for (let x = gs / 2; x < W; x += gs) { const near = Math.max(0, 1 - Math.abs(Math.hypot(x - cx, y - cy) - wr) / (gs * 2.2)) * wf; B.alpha(0.18 + 0.75 * near); B.rect(x - ds / 2, y - ds / 2, ds, ds, near > 0.3 ? pal.a : pal.line); } B.alpha(1);
     const sy = (lb / 4) * H * 1.08 - H * 0.04; B.alpha(0.06); B.rect(0, sy - S * 0.2, W, S * 0.2, pal.a); B.alpha(0.7); B.rect(0, sy, W, S * 0.003, pal.a); B.alpha(1);
     // the target
-    const size = fit(wordEm(f, w), W * 0.7, H * 0.15), em = wordEm(f, w) * size, pdec = ease.io(tw(lb, 0.15, 1.3)), shown = decode(f.fonts, f.font, w, pdec, f.t, cue), locked = lb >= 1.5;
+    const size = fit(wordEm(f, w), W * 0.7, H * 0.15), em = wordEm(f, w) * size, pdec = ease.io(tw(lb, 0.15, 1.3)), shown = decodeF(f, w, pdec, f.t, cue), locked = lb >= 1.5;
     const hw = em / 2 + S * 0.05, hh = size * 0.5 + S * 0.035, bp = ease.back(tw(lb, 0, 0.8)), bs = lerp(2.6, 1, bp), col = locked ? pal.b : pal.a, out = tw(lb, 3.55, 0.45);
     const heroDraw = (b: typeof B, c: string | null) => { const g = { ...f, B: b }; if (out > 0) slices(g, 10, 0.07 * out, cue, bb => drawWord({ ...g, B: bb }, shown, cx, cy, size, { fill: c ?? mixHex(pal.a, pal.fg, pdec), alpha: 1 - out * 0.6 }), 0.4); else drawWord(g, shown, cx, cy, size, { fill: c ?? mixHex(pal.a, pal.fg, pdec) }); };
     fringe(f, S * (0.004 + 0.02 * (1 - pdec) + 0.01 * kick(frac, 8)), 0, [pal.b, pal.a], heroDraw, 0.55);
@@ -50,7 +50,7 @@ const breach: KTemplate = {
   cam: { shake: 1.7, punch: 0.04, hand: 1 }, look: { grain: 1.1, scan: 0.8, vig: 0.9 },
   draw(f) {
     const { B, W, H, S, step, frac, pal, e } = f, g = kick(frac, 4.2) * e, w = pick(f, step), pw = pick(f, step - 1), tick = Math.floor(f.t * 24), cy = H / 2, RED = '#FF2A3C', CYAN = '#19E0FF';
-    ground(f, pal.bg); const word = frac < 0.1 ? decode(f.fonts, f.font, w, 0.02, f.t, step, 30) : w, size = fit(wordEm(f, w), W * 0.84, H * 0.4), jit = (rnd(tick, 1) - 0.5) * S * 0.02 * g;
+    ground(f, pal.bg); const word = frac < 0.1 ? decodeF(f, w, 0.02, f.t, step, 30) : w, size = fit(wordEm(f, w), W * 0.84, H * 0.4), jit = (rnd(tick, 1) - 0.5) * S * 0.02 * g;
     drawWord(f, pw, W / 2, cy, size * 0.9, { sx: 1.35, fill: pal.fg, alpha: 0.14 * g });
     fringe(f, S * 0.035 * g, (rnd(step, 3) - 0.5) * 0.6, [RED, CYAN], (b, col) => { const ff = { ...f, B: b }; slices(ff, 14, 0.13 * g, step * 13 + (g > 0.35 ? tick : 0), bb => drawWord({ ...ff, B: bb }, word, W / 2 + jit, cy, size, { fill: col ?? pal.fg }), g > 0.5 ? 0.45 : 0.8); }, 0.8);
     if (g > 0.12) for (let i = 0, n = Math.round(11 * g); i < n; i++) { const c = [pal.fg, RED, CYAN][Math.floor(rnd(tick, i, 5) * 3)]; B.alpha(0.45 + 0.5 * rnd(tick, i, 6)); B.rect(W * rnd(tick, i, 1), H * rnd(tick, i, 2), S * (0.04 + 0.42 * rnd(tick, i, 3)), S * (0.004 + 0.03 * rnd(tick, i, 4)), c); } B.alpha(1);
@@ -75,7 +75,7 @@ const rain: KTemplate = {
         let a = Math.pow(1 - r / (trail + 1), 1.4); if (Math.abs(y - cy) < size * 0.65 && Math.abs(x - W / 2) < em / 2 + cell) a *= 0.3; B.alpha(a * (r === 0 ? 1 : 0.8)); drawWord(mono, ch, x, y, cell * 0.95, { fill: r === 0 ? pal.fg : pal.a });
       }
     } B.alpha(1);
-    const pdec = ease.io(tw(lb, 0.2, 1.8)), shown = decode(f.fonts, f.font, w, pdec, f.t, cue), fade = 1 - tw(lb, 3.6, 0.4), pw = em + cell * 2, ph = size * 1.3;
+    const pdec = ease.io(tw(lb, 0.2, 1.8)), shown = decodeF(f, w, pdec, f.t, cue), fade = 1 - tw(lb, 3.6, 0.4), pw = em + cell * 2, ph = size * 1.3;
     B.alpha(0.8 * clamp01(pdec * 3) * fade); B.rect(W / 2 - pw / 2, cy - ph / 2, pw, ph, pal.bg); B.alpha(clamp01(pdec * 3) * fade); brackets(B, W / 2, cy, pw / 2, ph / 2, S * 0.04, pal.a, S * 0.004); B.alpha(1);
     const hero = mixHex(pal.a, pal.fg, pdec);
     if (!f.sub && f.q > 0.5) B.group({ blur: S * 0.012, alpha: 0.8 * fade }, b => drawWord({ ...f, B: b }, shown, W / 2, cy, size, { fill: pal.a })); B.alpha(fade); drawWord(f, shown, W / 2, cy, size, { fill: hero }); B.alpha(1);
@@ -104,7 +104,7 @@ const net: KTemplate = {
       B.stroke(partial([p, [p[0] + side * S * 0.05, ly], [lx, ly]], lp), pal.a, S * 0.0025);
       if (lp > 0.7) { drawWord(f, wd, lx + lw / 2 + S * 0.02, ly, lsz, { fill: pal.fg }); brackets(B, lx + lw / 2 + S * 0.02, ly, lw / 2 + S * 0.03, lsz * 0.62, S * 0.02, pal.a, S * 0.003); tag(f, hexStr(s2, 10, 0), lx, ly + lsz * 0.95, S * 0.02, pal.a, 0.8); } B.alpha(1);
     }
-    const cue = Math.floor(beat / 4), lb = beat - cue * 4, w = pick(f, cue + 7), size = fit(wordEm(f, w), W * 0.8, H * 0.09), pdec = ease.io(tw(lb, 0, 1.4)); drawWord(f, decode(f.fonts, f.font, w, pdec, f.t, cue), W / 2, H * 0.88, size, { fill: mixHex(pal.a, pal.fg, pdec) });
+    const cue = Math.floor(beat / 4), lb = beat - cue * 4, w = pick(f, cue + 7), size = fit(wordEm(f, w), W * 0.8, H * 0.09), pdec = ease.io(tw(lb, 0, 1.4)); drawWord(f, decodeF(f, w, pdec, f.t, cue), W / 2, H * 0.88, size, { fill: mixHex(pal.a, pal.fg, pdec) });
     B.rect(W * 0.1, H * 0.88 + size * 0.7, W * 0.8 * ease.io(tw(lb, 0.2, 1.2)), S * 0.004, pal.a); tag(f, `NETWORK // ${N} NODES  ${seen.size} LINKS`, W * 0.06, H * 0.04, S * 0.024, pal.fg, 0.85);
   }
 };

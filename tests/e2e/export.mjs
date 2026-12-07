@@ -27,7 +27,7 @@ try {
   await p.evaluate(() => document.querySelectorAll('details.sec').forEach(d => { d.open = true; }));
   const dir = mkdtempSync(join(tmpdir(), 'tgx-')), save = async (name, click) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), click()]); const f = join(dir, name + '-' + d.suggestedFilename()); writeFileSync(f, readFileSync(await d.path())); return f; };
   const video = async (opts, tag) => {
-    await p.click(`[data-testid="shape-${opts.shape}"]`); await p.click(`[data-testid="quality-${opts.q}"]`); await p.click(`[data-testid=length-${opts.bars}]`); await p.click(`[data-testid=beat-${opts.beat}]`); await p.fill('[data-testid=slider-tempo]', String(opts.bpm));
+    await p.click(`[data-testid="shape-${opts.shape}"]`); await p.click(`[data-testid="video quality-${opts.q}"]`); await p.click(`[data-testid=length-${opts.bars}]`); await p.click(`[data-testid=beat-${opts.beat}]`); await p.fill('[data-testid=slider-tempo]', String(opts.bpm));
     return save(tag, () => p.click('[data-testid=k-video]'));
   };
   const check = async (f, o) => {
