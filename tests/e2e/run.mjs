@@ -29,7 +29,7 @@ function makeWav(bpm, secs, first = 0.35, sr = 22050) {
 }
 
 const results = []; let current = '';
-const check = async (name, fn) => { current = name; const t = Date.now(); try { await fn(); results.push([name, true]); console.log(`  ok   ${name} (${Date.now() - t}ms)`); } catch (e) { results.push([name, false, e]); console.log(`  FAIL ${name}\n       ${String(e.message || e).split('\n').slice(0, 4).join('\n       ')}`); } };
+const check = async (name, fn) => { current = name; const t = Date.now(); try { await fn(); results.push([name, true]); console.log(`  ok   ${name} (${Date.now() - t}ms)`); } catch (e) { results.push([name, false, e]); console.log(`  FAIL ${name}\n       ${String(e.message || e).split('\n').slice(0, 14).join('\n       ')}`); } };
 const ok = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${m || 'not equal'}: got ${JSON.stringify(a)} expected ${JSON.stringify(b)}`); };
 
@@ -524,7 +524,8 @@ try {
   });
   await check('drawer tabs are a keyboard-navigable tablist', async () => {
     await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-themes]'); await p.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'tab-themes' || document.querySelector('[data-testid=tab-themes]')?.getAttribute('aria-selected') === 'true'); await p.focus('[data-testid=tab-themes]'); await p.keyboard.press('ArrowRight'); await p.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'tab-style', null, { timeout: 2000 }); eq(await p.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'tab-style');
-    await p.keyboard.press('End'); eq(await p.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'tab-share'); await p.keyboard.press('Home'); eq(await p.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'tab-themes');
+    const focused = async id => { await p.waitForFunction(x => document.activeElement?.getAttribute('data-testid') === x, id, { timeout: 3000 }).catch(() => undefined); return p.evaluate(() => document.activeElement?.getAttribute('data-testid')); };
+    await p.keyboard.press('End'); eq(await focused('tab-share'), 'tab-share'); await p.keyboard.press('Home'); eq(await focused('tab-themes'), 'tab-themes');
     eq(await p.evaluate(() => document.querySelector('[role=tabpanel]')?.getAttribute('aria-labelledby')), 'tab-themes');
   });
   await check('typing notes and music toggle independently', async () => {

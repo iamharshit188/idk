@@ -92,7 +92,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
     const loop = (ts: number) => {
       raf = requestAnimationFrame(loop); const d = ts - prevTs; prevTs = ts; if (d > 3 && d < 34) { iv = iv ? Math.min(iv * 1.002, d) : d; target = iv * Math.max(1, Math.round(1000 / 30 / iv - 0.1)); }
       if (!vis.current || document.hidden) { last = 0; return; }
-      const idle = !playRef.current && !reduced.current, dt = ts - last; if (last && dt < (idle ? target * 2 : target) - 3) return; // not playing: half the frame rate and no motion blur, the picture only needs to feel alive if (recRef.current) { last = 0; if ((flip = !flip) || !recCv.current) return; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(recCv.current, 0, 0, c.width, c.height); return; }
+      const idle = !playRef.current && !reduced.current && !editRef.current, dt = ts - last; if (last && dt < (idle ? target * 2 : target) - 3) return; // not playing: half the frame rate and no motion blur, the picture only needs to feel alive if (recRef.current) { last = 0; if ((flip = !flip) || !recCv.current) return; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(recCv.current, 0, 0, c.width, c.height); return; }
       if (editRef.current && !playRef.current) { // editing: a frozen frame, redrawn only when something changed, with every word's box collected for the overlay
         const s = kRef.current, et = editT.current; if (ekey && ekey[0] === s && ekey[1] === et && ekey[2] === c.width && ekey[3] === readyRef.current) { last = ts; return; }
         ekey = [s, et, c.width, readyRef.current]; last = ts; const hits: WordHit[] = []; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, c.width, c.height);
@@ -155,10 +155,9 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   useEffect(() => {
     if (!edit || !ready) return; const id = window.setTimeout(() => { try { setProbe(probeWords(clientFonts, kRef.current, 3)); } catch { setProbe([]); } }, 120); return () => clearTimeout(id);
   }, [edit, ready, k.text, k.template, k.font, k.tcase, k.bars, k.bpm, k.pace, k.aspect]);
-  useEffect(() => { if (edit) setTab('words'); }, [edit]);
   const pickWord = (i: number | null) => { setSel(i); if (i === null) return; let pb = probe; if (!pb.length) { try { pb = probeWords(clientFonts, kRef.current, 3); setProbe(pb); } catch { pb = []; } } const pr = pb[i]; if (pr) goBeat(Math.round(((pr.t / spbE) * 1000)) / 1000); };
   const patchWord = useCallback((i: number, p: Partial<WordEdit>, persist: boolean) => { const cur = kRef.current.edits; set({ edits: { ...cur, [i]: { ...(cur[i] ?? WORD_EDIT_NONE), ...p } } }, persist); }, [set]);
-  const toggleEdit = () => { if (edit) { setEdit(false); setSel(null); return; } const b = beat.current; if (playRef.current && b) { b.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); } setEdit(true); };
+  const toggleEdit = () => { if (edit) { setEdit(false); setSel(null); return; } const b = beat.current; if (playRef.current && b) { b.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); } setTab('words'); setEdit(true); };
   const E = (i: number) => k.edits[i] ?? WORD_EDIT_NONE, edited = Object.keys(k.edits).length;
 
   const [tapMsg, setTapMsg] = useState(''), tapT = useRef(0);

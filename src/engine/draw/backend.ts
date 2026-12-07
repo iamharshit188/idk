@@ -18,13 +18,19 @@ export interface Backend {
   /** glyph under an affine matrix [a b c d e f] that maps glyph units (1000 per em, y down, origin at the left of the baseline) to the canvas */
   glyphM(font: FontId, ch: string, m: readonly number[], st: GlyphStyle): void;
   alpha(a: number): void;
+  /** scale every alpha set from now on by m (1 turns it off): a cheap ghost without a layer, at the cost of overlaps inside the ghost showing through */
+  mul(m: number): void;
   gradient(W: number, H: number, inner: string, outer: string): void;
   vgradient(W: number, H: number, top: string, bottom: string): void;
   grain(W: number, H: number, amount: number, dark: boolean, seed?: number): void;
+  /** draw something that only changes with `key` (a vignette, scanlines): a canvas keeps it painted once and later frames copy it; vector backends just draw it */
+  stamp(key: string, W: number, H: number, draw: (B: Backend) => void): void;
 }
 export class CanvasBackend implements Backend {
   /** test switch: composite whole layers instead of tracked boxes, to prove both give identical pixels */
   static fullLayers = false;
+  /** test switch: draw stamps directly every frame, to prove the cached copy gives the same pixels */
+  static noStamp = false;
   private paths = new Map<string, Path2D>();
   private child: { c: HTMLCanvasElement; B: CanvasBackend; /** device rect the last use drew into: the only part that needs clearing next time */ prev: Rect | null } | null = null;
   /** layer backends track the device-space box of everything drawn, so compositing and clearing touch only that box, not the whole canvas */
@@ -68,13 +74,21 @@ export class CanvasBackend implements Backend {
     const pat = this.cached(this.pats, 's' + gap + col, () => { const t = document.createElement('canvas'); t.width = 1; t.height = Math.max(2, Math.round(gap)); const x = t.getContext('2d')!; x.fillStyle = col; x.fillRect(0, 0, 1, 1); return g.createPattern(t, 'repeat'); });
     if (!pat) return; g.save(); g.globalAlpha *= amount; g.fillStyle = pat; g.fillRect(0, 0, W, H); g.restore();
   }
+  private stampCv: { key: string; c: HTMLCanvasElement } | null = null;
+  stamp(key: string, W: number, H: number, draw: (B: Backend) => void) {
+    if (typeof document === 'undefined' || CanvasBackend.noStamp) { draw(this); return; } const g = this.g, w = Math.max(1, Math.ceil(W)), h = Math.max(1, Math.ceil(H)), k = key + '|' + w + 'x' + h;
+    if (!this.stampCv || this.stampCv.key !== k) { const c = this.stampCv?.c ?? document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); if (!x) { draw(this); return; } draw(new CanvasBackend(x, this.fonts, this.paths)); this.stampCv = { key: k, c }; }
+    this.markAll(); g.save(); g.drawImage(this.stampCv.c, 0, 0, W, H); g.restore();
+  }
   private sink(): PathSink { return this.g; }
   fill(p: Pt[], col: string) { const g = this.g; this.markPts(p, 1); g.beginPath(); trace(this.sink(), p, true); g.fillStyle = col; g.fill(); }
   stroke(p: Pt[], col: string, w: number) { const g = this.g; this.markPts(p, w + 1); g.beginPath(); trace(this.sink(), p, false); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); }
   line(a: Pt, b: Pt, col: string, w: number) { const g = this.g; this.mark(Math.min(a[0], b[0]) - w - 1, Math.min(a[1], b[1]) - w - 1, Math.max(a[0], b[0]) + w + 1, Math.max(a[1], b[1]) + w + 1); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); }
   rect(x: number, y: number, w: number, h: number, col: string) { this.mark(x - 1, y - 1, x + w + 1, y + h + 1); this.g.fillStyle = col; this.g.fillRect(x, y, w, h); }
   circle(x: number, y: number, r: number, col: string) { const g = this.g; this.mark(x - r - 1, y - r - 1, x + r + 1, y + r + 1); g.beginPath(); g.arc(x, y, Math.max(0, r), 0, Math.PI * 2); g.fillStyle = col; g.fill(); }
-  alpha(a: number) { this.g.globalAlpha = a; }
+  private am = 1;
+  alpha(a: number) { this.g.globalAlpha = a * this.am; }
+  mul(m: number) { const g = this.g, old = this.am; this.am = m; g.globalAlpha = (g.globalAlpha / old) * m; }
   glyph(font: FontId, ch: string, x: number, y: number, size: number, st: GlyphStyle) {
     const gl = this.fonts.glyph(font, ch); if (!gl.d) return;
     const key = font + ':' + ch; let p = this.paths.get(key); if (!p) { p = new Path2D(gl.d); this.paths.set(key, p); }
@@ -136,12 +150,15 @@ export class SvgBackend implements Backend {
     this.defs.push(`<pattern id="${id}" width="1" height="${g2}" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="${col}"/></pattern>`);
     this.parts.push(`<rect width="${n2(W)}" height="${n2(H)}" fill="url(#${id})" opacity="${n2(amount * this.op)}"/>`);
   }
+  stamp(_key: string, _W: number, _H: number, draw: (B: Backend) => void) { draw(this); }
   fill(p: Pt[], col: string) { this.parts.push(`<path d="${this.d(p, true)}" fill="${col}"${this.o()}/>`); }
   stroke(p: Pt[], col: string, w: number) { this.parts.push(`<path d="${this.d(p, false)}" fill="none" stroke="${col}" stroke-width="${n2(w)}" stroke-linecap="round" stroke-linejoin="round"${this.o()}/>`); }
   line(a: Pt, b: Pt, col: string, w: number) { this.parts.push(`<path d="M${n2(a[0])} ${n2(a[1])}L${n2(b[0])} ${n2(b[1])}" fill="none" stroke="${col}" stroke-width="${n2(w)}" stroke-linecap="round"${this.o()}/>`); }
   rect(x: number, y: number, w: number, h: number, col: string) { this.parts.push(`<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" fill="${col}"${this.o()}/>`); }
   circle(x: number, y: number, r: number, col: string) { if (!(r > 0.01)) return; this.parts.push(`<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(Math.max(0, r))}" fill="${col}"${this.o()}/>`); }
-  alpha(a: number) { this.op = a; }
+  private am = 1;
+  alpha(a: number) { this.op = a * this.am; }
+  mul(m: number) { const old = this.am; this.am = m; this.op = (this.op / old) * m; }
   glyph(font: FontId, ch: string, x: number, y: number, size: number, st: GlyphStyle) {
     const gl = this.fonts.glyph(font, ch); if (!gl.d) return;
     const key = font + ':' + ch; let id = this.gid.get(key);

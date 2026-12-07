@@ -5,7 +5,7 @@ const pending = new Map<string, Promise<void>>();
 export function loadFont(store: FontStore, id: FontId): Promise<void> {
   if (store.has(id)) return Promise.resolve();
   let p = pending.get(id);
-  if (!p) { p = fetch('/fonts/' + FONT_FILES[id]).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(b => { store.register(id, b); }).catch(() => { pending.delete(id); }); pending.set(id, p); }
+  if (!p) { p = fetch('/fonts/' + FONT_FILES[id] + '?v=' + (process.env.NEXT_PUBLIC_FONT_V ?? '0')).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then(b => { store.register(id, b); }).catch(() => { pending.delete(id); }); pending.set(id, p); }
   return p;
 }
 export const clientFonts = new FontStore();

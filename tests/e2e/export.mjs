@@ -46,6 +46,9 @@ try {
   let f = await video({ shape: '1:1', q: '720', bars: 4, beat: 'kick', bpm: 180 }, 'a'); await check(f, { tag: 'beat 1:1 720p', long: 1280, secs: 4 * 4 * 60 / 180, audio: true });
   f = await video({ shape: '16:9', q: '1080', bars: 4, beat: 'off', bpm: 180 }, 'b'); await check(f, { tag: 'silent 16:9 1080p', long: 1920, secs: 4 * 4 * 60 / 180, audio: false });
   f = await video({ shape: '9:16', q: '720', bars: 4, beat: 'kick', bpm: 120 }, 'c'); await check(f, { tag: 'beat 9:16 720p', long: 1280, secs: 4 * 4 * 60 / 120, audio: true });
+  await p.evaluate(() => { window.__streamMB = 0; }); // force the streamed (large file) muxing path
+  f = await video({ shape: '9:16', q: '720', bars: 4, beat: 'kick', bpm: 120 }, 'streamed'); await check(f, { tag: 'streamed 9:16 720p', long: 1280, secs: 4 * 4 * 60 / 120, audio: true });
+  await p.evaluate(() => { delete window.__streamMB; });
   console.log('licence');
   const pngA = readFileSync(await (async () => { const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-testid=k-png]')]); return d.path(); })());
   await p.fill('[data-testid=k-lic-input]', 'garbage'); await p.click('[data-testid=k-lic-apply]'); await p.waitForSelector('[data-testid=k-lic-msg]'); ok(/not valid/.test(await p.textContent('[data-testid=k-lic-msg]')), 'garbage code rejected');

@@ -39,9 +39,15 @@ export function slices(f: KF, bands: number, amt: number, seed: number, draw: (B
     f.B.group({ m: [1, 0, 0, 1, dx, 0], clip: [-W, y, W * 3, h + 1] }, draw); y += h;
   }
 }
+export const FX_FLAGS = { layerFringe: false };
 /** chromatic fringe: coloured ghosts either side of the real thing */
 export function fringe(f: KF, amt: number, ang: number, cols: [string, string], draw: (B: Backend, col: string | null) => void, alpha = 0.7) {
-  if (amt > 0.3) { const dx = Math.cos(ang) * amt, dy = Math.sin(ang) * amt; f.B.group({ m: [1, 0, 0, 1, -dx, -dy], alpha }, b => draw(b, cols[0])); f.B.group({ m: [1, 0, 0, 1, dx, dy], alpha }, b => draw(b, cols[1])); }
+  if (amt > 0.3) {
+    const dx = Math.cos(ang) * amt, dy = Math.sin(ang) * amt;
+    // test switch: composite each ghost as a layer (exact group alpha) instead of scaling its alpha per primitive (no layer, much cheaper)
+    if (FX_FLAGS.layerFringe) { f.B.group({ m: [1, 0, 0, 1, -dx, -dy], alpha }, b => draw(b, cols[0])); f.B.group({ m: [1, 0, 0, 1, dx, dy], alpha }, b => draw(b, cols[1])); }
+    else { f.B.mul(alpha); f.B.group({ m: [1, 0, 0, 1, -dx, -dy] }, b => draw(b, cols[0])); f.B.group({ m: [1, 0, 0, 1, dx, dy] }, b => draw(b, cols[1])); f.B.mul(1); }
+  }
   draw(f.B, null);
 }
 
@@ -49,8 +55,9 @@ export interface Look { grain?: number; scan?: number; vig?: number; scanCol?: s
 /** last pass: vignette, scanlines, animated film grain, scaled by the FX control */
 export function post(f: KF, L: Look) {
   const { B, W, H } = f, fx = f.fx; if (fx <= 0.01) return; const dark = lum(f.pal.bg) < 0.5;
-  if (L.vig) vignette(f, L.vig * fx * (dark ? 0.6 : 0.3), dark ? '#000000' : '#3a3020');
-  if (L.scan) B.scan(W, H, Math.max(3, Math.round(H / 240)), Math.min(0.5, L.scan * fx * 0.5), L.scanCol ?? '#000000');
+  const vig = L.vig ? L.vig * fx * (dark ? 0.6 : 0.3) : 0, vcol = dark ? '#000000' : '#3a3020', sgap = Math.max(3, Math.round(H / 240)), samt = L.scan ? Math.min(0.5, L.scan * fx * 0.5) : 0, scol = L.scanCol ?? '#000000';
+  // vignette and scanlines never change within a look: painted once into a cached layer, then one copy per frame
+  if (vig > 0.01 || samt > 0) B.stamp(`post|${vig.toFixed(3)}|${vcol}|${sgap}|${samt.toFixed(3)}|${scol}`, W, H, b => { if (vig > 0.01) b.gradient(W, H, vcol + '00', vcol + hex2(vig)); if (samt > 0) b.scan(W, H, sgap, samt, scol); });
   if (L.grain) B.grain(W, H, Math.min(0.5, L.grain * fx * 0.2), dark, Math.floor(f.t * 24) + 1);
 }
 export const flash = (f: KF, amount: number, col = '#FFFFFF') => { if (amount > 0.01) { f.B.alpha(clamp01(amount)); f.B.rect(-2, -2, f.W + 4, f.H + 4, col); f.B.alpha(1); } };

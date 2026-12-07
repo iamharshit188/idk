@@ -4,8 +4,8 @@
  * when H.264 or AAC is missing the same pipeline writes VP9 + Opus WebM. Returns null when WebCodecs cannot do either, so the caller
  * can fall back to the real-time MediaRecorder path.
  */
-import { Muxer as Mp4Muxer, ArrayBufferTarget as Mp4Target } from 'mp4-muxer';
-import { Muxer as WebmMuxer, ArrayBufferTarget as WebmTarget } from 'webm-muxer';
+import { Muxer as Mp4Muxer, ArrayBufferTarget as Mp4Target, StreamTarget as Mp4Stream } from 'mp4-muxer';
+import { Muxer as WebmMuxer, ArrayBufferTarget as WebmTarget, StreamTarget as WebmStream } from 'webm-muxer';
 
 export type Container = 'mp4' | 'webm';
 export interface Plan { container: Container; vcodec: string; width: number; height: number; fps: number; audio: 'aac' | 'opus' | null; bitrate: number }
@@ -20,6 +20,20 @@ export const exportSize = (w: number, h: number, long: number): [number, number]
 export const avcCodec = (w: number, h: number, fps: number) => { const mb = Math.ceil(w / 16) * Math.ceil(h / 16); return mb <= 8192 && mb * fps <= 245760 ? 'avc1.640028' : 'avc1.640033'; };
 /** bits per second that look clean for the size and rate */
 export const bitrateFor = (w: number, h: number, fps: number) => Math.round(Math.min(16e6, Math.max(2.5e6, w * h * fps * 0.11)));
+
+/** a file bigger than this (estimated) is written as it is made instead of held whole: the muxer's in-memory mode peaks at about 4x the file, streaming at about 1.7x */
+export const STREAM_MB = 100;
+export const estimateMB = (bitrate: number, seconds: number, audio = true) => ((bitrate + (audio ? 160000 : 0)) * seconds) / 8 / 1e6;
+/** collects a muxer's positional writes into a Blob without ever joining them into one buffer. Later writes win where they overlap (the muxer patches earlier headers). */
+export class BlobAssembler {
+  private segs: { pos: number; end: number; b: Blob }[] = [];
+  write(d: Uint8Array, pos: number) {
+    const end = pos + d.length, out: BlobAssembler['segs'] = [];
+    for (const s of this.segs) { if (s.end <= pos || s.pos >= end) out.push(s); else { if (s.pos < pos) out.push({ pos: s.pos, end: pos, b: s.b.slice(0, pos - s.pos) }); if (s.end > end) out.push({ pos: end, end: s.end, b: s.b.slice(end - s.pos) }); } }
+    out.push({ pos, end, b: new Blob([d as BlobPart]) }); this.segs = out;
+  }
+  blob(type: string) { return new Blob(this.segs.sort((a, b) => a.pos - b.pos).map(s => s.b), { type }); }
+}
 
 const hasCodecs = () => typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined';
 
@@ -63,9 +77,13 @@ export async function renderAudio(seconds: number, build: (ctx: OfflineAudioCont
 
 export async function encodeVideo(o: EncodeOpts): Promise<Result | null> {
   const { plan, seconds } = o, N = Math.max(1, Math.round(seconds * plan.fps)), us = (i: number) => Math.round((i * 1e6) / plan.fps), dur = Math.round(1e6 / plan.fps);
-  const mp4 = plan.container === 'mp4', t4 = mp4 ? new Mp4Target() : new WebmTarget(), withAudio = !!(plan.audio && o.audio);
+  const mp4 = plan.container === 'mp4', withAudio = !!(plan.audio && o.audio), big = estimateMB(plan.bitrate, seconds, withAudio) > ((globalThis as { __streamMB?: number }).__streamMB ?? STREAM_MB), // the global is a test hook
+     asm = big ? new BlobAssembler() : null;
+  const sink = (chunkSize = 1 << 22) => ({ onData: (d: Uint8Array, p: number) => asm!.write(d, p), chunked: true, chunkSize });
+  const t4 = mp4 ? (big ? new Mp4Stream(sink()) : new Mp4Target()) : (big ? new WebmStream(sink()) : new WebmTarget());
+  // long MP4s drop the in-memory fast start (moov at the end of the file): plays everywhere offline, only progressive web playback needs the header first
   const muxer = mp4
-    ? new Mp4Muxer({ target: t4 as Mp4Target, video: { codec: 'avc', width: plan.width, height: plan.height, frameRate: plan.fps }, ...(withAudio ? { audio: { codec: 'aac' as const, sampleRate: EXPORT_SR, numberOfChannels: 2 } } : {}), fastStart: 'in-memory', firstTimestampBehavior: 'offset' })
+    ? new Mp4Muxer({ target: t4 as Mp4Target, video: { codec: 'avc', width: plan.width, height: plan.height, frameRate: plan.fps }, ...(withAudio ? { audio: { codec: 'aac' as const, sampleRate: EXPORT_SR, numberOfChannels: 2 } } : {}), fastStart: big ? false : 'in-memory', firstTimestampBehavior: 'offset' })
     : new WebmMuxer({ target: t4 as WebmTarget, video: { codec: 'V_VP9', width: plan.width, height: plan.height, frameRate: plan.fps }, ...(withAudio ? { audio: { codec: 'A_OPUS' as const, sampleRate: EXPORT_SR, numberOfChannels: 2 } } : {}), firstTimestampBehavior: 'offset' });
   let failure: unknown = null, lastTs = -1;
   const venc = new VideoEncoder({
@@ -91,13 +109,15 @@ export async function encodeVideo(o: EncodeOpts): Promise<Result | null> {
     }
     await venc.flush(); if (aenc) await aenc.flush(); if (failure) throw failure;
     muxer.finalize(); cleanup(); o.onProgress?.(1);
-    return { blob: new Blob([(t4 as Mp4Target).buffer], { type: mp4 ? 'video/mp4' : 'video/webm' }), container: plan.container, audio: withAudio, frames: N };
+    return { blob: asm ? asm.blob(mp4 ? 'video/mp4' : 'video/webm') : new Blob([(t4 as Mp4Target).buffer], { type: mp4 ? 'video/mp4' : 'video/webm' }), container: plan.container, audio: withAudio, frames: N };
   } catch (e) { cleanup(); throw e; }
 }
 
-/** refuse jobs that would not fit in memory: about 2x the encoded size is held at once */
+/** refuse jobs that would not fit in memory: a file under STREAM_MB is held whole (about 4x its size at the peak), a larger one is streamed (about 1.7x) */
+const PEAK_MB = 700;
+const peakMB = (bitrate: number, seconds: number) => { const f = estimateMB(bitrate, seconds); return Math.round(f * (f > STREAM_MB ? 1.7 : 4.2)); };
 export function exportBudget(seconds: number, bitrate: number, deviceMemoryGB = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8): { ok: boolean; mb: number; maxSeconds: number } {
-  const mb = Math.round((bitrate * seconds * 2) / 8 / 1e6), cap = deviceMemoryGB <= 4 ? 60 : 180, bySize = Math.floor((300 * 1e6 * 8) / (2 * bitrate));
+  const mb = peakMB(bitrate, seconds), cap = deviceMemoryGB <= 4 ? 60 : 180; let lo = 1, hi = cap; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (peakMB(bitrate, m) <= PEAK_MB) lo = m; else hi = m - 1; }
   // maxSeconds: the longest clip that fits this device at this bitrate
-  return { ok: mb <= 300 && seconds <= cap, mb, maxSeconds: Math.max(1, Math.min(cap, bySize)) };
+  return { ok: mb <= PEAK_MB && seconds <= cap, mb, maxSeconds: lo };
 }

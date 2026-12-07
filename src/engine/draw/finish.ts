@@ -35,9 +35,11 @@ export class FinishBackend implements Backend {
   glyph(font: Parameters<Backend['glyph']>[0], ch: string, x: number, y: number, size: number, st: GlyphStyle) { this.B.glyph(font, ch, x, y, size, st); }
   glyphM(font: Parameters<Backend['glyph']>[0], ch: string, m: readonly number[], st: GlyphStyle) { this.B.glyphM(font, ch, m, st); }
   alpha(a: number) { this.a = a; this.B.alpha(a); }
+  mul(m: number) { this.B.mul(m); }
   gradient(W: number, H: number, i: string, o: string) { this.B.gradient(W, H, i, o); }
   vgradient(W: number, H: number, t: string, b: string) { this.B.vgradient(W, H, t, b); }
   grain(W: number, H: number, amount: number, dark: boolean, seed?: number) { this.B.grain(W, H, amount, dark, seed); }
+  stamp(key: string, W: number, H: number, draw: (B: Backend) => void) { draw(this); }
   group(o: GroupOpts, fn: (B: Backend) => void) { this.B.group(o, fn); }
   scan(W: number, H: number, gap: number, amount: number, col: string) { this.B.scan(W, H, gap, amount, col); }
 }
