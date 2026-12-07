@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Btn } from '@/components/ui/controls';
-import { parseLrc } from '@/engine/kinetic/sync';
+import { parseLrc, spreadStarts } from '@/engine/kinetic/sync';
 
 const REACT = 0.1; // a person taps about a tenth of a second after hearing the word
 /** Lyrics for an uploaded song: paste LRC for exact timing, or plain words and tap along to time them. */
@@ -15,9 +15,9 @@ export function LyricsPanel({ words, lyr, onApply, onClear, onStart, onStop, clo
     onApply(r.text, r.lyr); setMsg(r.timed ? `${r.words} words timed from your LRC${r.clipped ? ' (extra words dropped)' : ''}. Your text on the Style tab was replaced.` : `${r.words} words set${r.clipped ? ' (extra words dropped)' : ''}. Press Tap to time to place them. Your text on the Style tab was replaced.`);
   };
   const begin = () => { marksRef.current = []; setMarks([]); setTapping(true); setMsg(''); onStart(); setTimeout(() => tapBtn.current?.focus(), 60); };
-  const end = (save: boolean) => { setTapping(false); onStop(); if (save && marksRef.current.length === words.length && words.length) { onApply(words.join(' '), marksRef.current); setMsg(`${words.length} words timed`); } else if (save) setMsg('Not saved: tap every word'); };
+  const end = (save: boolean) => { setTapping(false); onStop(); if (save && marksRef.current.length === words.length && words.length) { onApply(words.join(' '), spreadStarts(marksRef.current)); setMsg(`${words.length} words timed`); } else if (save) setMsg('Not saved: tap every word'); };
   const tap = () => {
-    const t = clock(); if (t === null) return; const a = marksRef.current, v = Math.max(a.length ? a[a.length - 1] : 0, Math.max(0, t - REACT)); a.push(Math.round(v * 1000) / 1000); setMarks([...a]);
+    const t = clock(); if (t === null) return; const a = marksRef.current; if (a.length && t < a[a.length - 1] - 1) { setTapping(false); onStop(); setMsg('The song looped. Start again.'); return; } const v = Math.max(a.length ? a[a.length - 1] : 0, Math.max(0, t - REACT)); a.push(Math.round(v * 1000) / 1000); setMarks([...a]);
     if (a.length >= words.length) end(true);
   };
   const undo = () => { marksRef.current.pop(); setMarks([...marksRef.current]); };

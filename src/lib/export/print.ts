@@ -10,10 +10,14 @@ export function printPixels(id: PaperId, landscape = false, dpi = PRINT_DPI): [n
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = (b: Uint8Array) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 /** inserts a pHYs chunk (pixels per metre) right after IHDR; returns the input unchanged if it is not a PNG or already has one */
+/** a complete pHYs chunk (length, type, ppm x2, unit, crc) */
+function phys(dpi: number): Uint8Array {
+  const ppm = Math.round((dpi / 25.4) * 1000), chunk = new Uint8Array(21), cv = new DataView(chunk.buffer); cv.setUint32(0, 9); chunk.set([0x70, 0x48, 0x59, 0x73], 4); cv.setUint32(8, ppm); cv.setUint32(12, ppm); chunk[16] = 1; cv.setUint32(17, crc32(chunk.subarray(4, 17))); return chunk;
+}
 export function withDpi(png: Uint8Array, dpi = PRINT_DPI): Uint8Array {
   const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]; if (png.length < 33 || sig.some((v, i) => png[i] !== v)) return png;
-  const dv = new DataView(png.buffer, png.byteOffset, png.byteLength); let at = 8; while (at + 8 <= png.length) { const len = dv.getUint32(at), type = String.fromCharCode(png[at + 4], png[at + 5], png[at + 6], png[at + 7]); if (type === 'pHYs') return png; if (type === 'IDAT') break; at += 12 + len; }
-  const ppm = Math.round((dpi / 25.4) * 1000), chunk = new Uint8Array(21), cv = new DataView(chunk.buffer); cv.setUint32(0, 9); chunk.set([0x70, 0x48, 0x59, 0x73], 4); cv.setUint32(8, ppm); cv.setUint32(12, ppm); chunk[16] = 1; cv.setUint32(17, crc32(chunk.subarray(4, 17)));
+  const dv = new DataView(png.buffer, png.byteOffset, png.byteLength); let at = 8; while (at + 8 <= png.length) { const len = dv.getUint32(at), type = String.fromCharCode(png[at + 4], png[at + 5], png[at + 6], png[at + 7]); if (type === 'pHYs' && len === 9) { const o = png.slice(), pc = phys(dpi); o.set(pc, at); return o; } if (type === 'IDAT') break; at += 12 + len; }
+  const chunk = phys(dpi);
   const out = new Uint8Array(png.length + 21), ihdrEnd = 8 + 12 + 13; out.set(png.subarray(0, ihdrEnd), 0); out.set(chunk, ihdrEnd); out.set(png.subarray(ihdrEnd), ihdrEnd + 21); return out;
 }
 /** reads the dpi back from a PNG (null when absent); used by tests */

@@ -3,6 +3,7 @@
  * A track's real beats are not on that grid, so the warp maps track time onto it piecewise-linearly: the k-th detected
  * beat lands exactly on grid beat k, and everything between is interpolated. Words therefore hit when the music hits.
  */
+import { K_MAX_LYRIC_TEXT } from './config';
 export interface Warp { (tau: number): number }
 
 /** beats: detected beat times (s, ascending); downbeat/nudge: which beat is the bar start; spb: seconds per beat of the grid the templates run on */
@@ -44,19 +45,24 @@ export function makeLyricWarp(starts: readonly number[], cue: number, spb: numbe
   };
 }
 
+/** make start times strictly increasing: equal or backwards stamps are pushed forward so every word gets a moment of its own (the lyric warp only shows the last word of a tie) */
+export function spreadStarts(a: readonly number[], gap = 0.08): number[] { const o: number[] = []; for (let i = 0; i < a.length; i++) o.push(i ? Math.round(Math.max(a[i], o[i - 1] + gap) * 1000) / 1000 : a[i]); return o; }
+
 export interface Lrc { text: string; lyr: number[]; timed: boolean; words: number; clipped: boolean }
 const STAMP = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g, WORD_STAMP = /<(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?>/g, HAS_LETTER = /[\p{L}\p{N}]/u;
 const secs = (m: string, s: string, f?: string) => Number(m) * 60 + Number(s) + (f ? Number(f) / 10 ** f.length : 0);
 /** Reads LRC (line stamps `[01:23.45]`, optional word stamps `<01:23.80>`) or plain text. Timed words come back with one start time each; plain text has none. */
 export function parseLrc(input: string, maxWords = 240): Lrc {
-  const lines: { t: number; text: string }[] = []; let timed = false, plain: string[] = [];
+  const lines: { t: number; text: string }[] = []; let timed = false, offset = 0; const plain: string[] = [];
   for (const raw of String(input).slice(0, 60000).split(/\r?\n/)) {
-    const line = raw.trim(); if (!line || /^\[(?:ar|ti|al|au|by|length|offset|re|ve|#)[^\]]*\]/i.test(line) && !/^\[\d/.test(line)) continue;
-    const stamps = [...line.matchAll(STAMP)], head = /^(?:\s*\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\])+/.exec(line);
-    if (stamps.length && head) { timed = true; const body = line.slice(head[0].length).trim(); for (const m of stamps.slice(0, 4)) lines.push({ t: secs(m[1], m[2], m[3]), text: body }); }
+    const line = raw.trim(); if (!line) continue;
+    const om = /^\[offset\s*:\s*([+-]?\d+)\s*\]/i.exec(line); if (om) { offset = Number(om[1]) / 1000; continue; }
+    if (/^\[(?:ar|ti|al|au|by|length|re|ve)\s*:[^\]]*\]/i.test(line) || /^\[#[^\]]*\]/.test(line)) continue;
+    const head = /^(?:\s*\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\])+/.exec(line), stamps = head ? [...head[0].matchAll(STAMP)] : [];
+    if (stamps.length && head) { timed = true; const body = line.slice(head[0].length).replace(STAMP, (_m, a, b, c) => `<${a}:${b}${c ? '.' + c : ''}>`).trim(); for (const m of stamps.slice(0, 4)) lines.push({ t: secs(m[1], m[2], m[3]), text: body }); }
     else plain.push(line.replace(/\[[^\]]*\]/g, ' '));
   }
-  if (!timed) { const words = plain.join(' ').split(/\s+/).filter(w => HAS_LETTER.test(w)); return { text: words.slice(0, maxWords).join(' '), lyr: [], timed: false, words: Math.min(words.length, maxWords), clipped: words.length > maxWords }; }
+  if (!timed) { const all = plain.join(' ').split(/\s+/).filter(w => HAS_LETTER.test(w)); let n = Math.min(all.length, maxWords), chars = 0; for (let i = 0; i < n; i++) { chars += [...all[i]].length + (i ? 1 : 0); if (chars > K_MAX_LYRIC_TEXT) { n = i; break; } } return { text: all.slice(0, n).join(' '), lyr: [], timed: false, words: n, clipped: all.length > n }; }
   lines.sort((a, b) => a.t - b.t); const words: string[] = [], lyr: number[] = []; let clipped = false;
   lines.forEach((ln, i) => {
     const next = i + 1 < lines.length ? lines[i + 1].t : ln.t + 4, span = Math.min(6, Math.max(0.4, next - ln.t));
@@ -69,6 +75,8 @@ export function parseLrc(input: string, maxWords = 240): Lrc {
     const toks = ln.text.split(/\s+/).filter(x => HAS_LETTER.test(x)); if (!toks.length) return; const weight = toks.map(w => [...w].length + 1), sum = weight.reduce((a, b) => a + b, 0); let acc = 0;
     toks.forEach((w, j) => { words.push(w); lyr.push(ln.t + (acc / sum) * span); acc += weight[j]; });
   });
-  if (words.length > maxWords) clipped = true; const w = words.slice(0, maxWords), l = lyr.slice(0, maxWords).map((t, i, a) => Math.max(t, i ? a[i - 1] : 0));
+  // keep what the text box can hold: whole words only, so the text and the timings stay the same length
+  let n = Math.min(words.length, maxWords), chars = 0; for (let i = 0; i < n; i++) { chars += [...words[i]].length + (i ? 1 : 0); if (chars > K_MAX_LYRIC_TEXT) { n = i; break; } }
+  if (words.length > n) clipped = true; const w = words.slice(0, n), l = spreadStarts(lyr.slice(0, n).map(t => Math.max(0, t - offset)).map((t, i, a) => Math.max(t, i ? a[i - 1] : 0)));
   return { text: w.join(' '), lyr: l.map(t => Math.round(t * 1000) / 1000), timed: w.length > 0, words: w.length, clipped };
 }

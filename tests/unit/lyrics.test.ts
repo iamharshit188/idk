@@ -4,7 +4,7 @@ import { K_DEFAULTS, K_MAX_LYRIC_WORDS, sanitizeLyr } from '@/engine/kinetic/con
 import { TEMPLATES, cleanK, kWords, renderKinetic, renderKineticSvg, templateById } from '@/engine/kinetic/render';
 import { SvgBackend } from '@/engine/draw/backend';
 import type { WordHit } from '@/engine/kinetic/kit';
-import { makeLyricWarp, parseLrc } from '@/engine/kinetic/sync';
+import { makeLyricWarp, parseLrc, spreadStarts } from '@/engine/kinetic/sync';
 
 const F = serverFonts(), S = (o: object = {}) => cleanK({ ...K_DEFAULTS, ...o });
 describe('LRC import', () => {
@@ -51,4 +51,24 @@ describe('every template shows the sung word', () => {
     let ok = 0; for (let i = 0; i < n; i++) if ([0.55, 0.8].some(f => big(s, w(starts[i] + 1.5 * f)) === i)) ok++; expect(ok, `${id}: ${ok}/${n} words on time`).toBeGreaterThanOrEqual(n - 1);
   });
   it('lyric-timed frames render finite for every template', () => { for (const t of TEMPLATES) { const s = S({ template: t.id, text, bpm: 120 }), w = makeLyricWarp(Array.from({ length: n }, (_, i) => i), typeof t.cue === 'function' ? t.cue(n) : t.cue ?? 1, 0.5); for (const tau of [0, 0.4, 3.3, 7.9, 20]) expect(renderKineticSvg(F, s, w(tau), 160, 240)).not.toMatch(/NaN|undefined|Infinity/); } });
+});
+
+describe('review regressions', () => {
+  it('inline [mm:ss] word stamps are word timings, not words', () => {
+    const r = parseLrc('[00:10.00]Hello [00:10.50]world [00:11.00]again');
+    expect(r.text).toBe('Hello world again'); expect(r.lyr).toEqual([10, 10.5, 11]);
+  });
+  it('equal stamps are spread so every word gets a moment', () => {
+    const r = parseLrc('[00:01.00]<00:01.00>hello world'); expect(r.lyr.length).toBe(2);
+    expect(r.lyr[1]).toBeGreaterThan(r.lyr[0]);
+    expect(spreadStarts([1, 1, 1, 2])).toEqual([1, 1.08, 1.16, 2]);
+  });
+  it('text and timings stay the same length when the text box limit bites', () => {
+    const src = Array.from({ length: 240 }, (_, i) => `[00:${String(i % 60).padStart(2, '0')}.00]${'x'.repeat(12)}${i}`).join('\n'), r = parseLrc(src);
+    expect(r.lyr.length).toBe(r.text.split(' ').length); expect(r.text.length).toBeLessThanOrEqual(2400); expect(r.clipped).toBe(true);
+  });
+  it('[Verse 1] is a section label, [offset:] shifts the times', () => {
+    const r = parseLrc('[offset:500]\n[00:10.00]la la'); expect(r.lyr[0]).toBeCloseTo(9.5, 2);
+    expect(parseLrc('[ve:1]\n[ar: x]\n[00:01.00]ok').text).toBe('ok');
+  });
 });

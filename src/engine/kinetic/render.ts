@@ -21,6 +21,12 @@ export type Cased = 'upper' | 'lower' | 'title' | 'keep';
 export const caseOf = (s: KSettings, tpl: KTemplate): Cased => (s.tcase === 'auto' ? (tpl.caps ? 'upper' : 'keep') : s.tcase);
 export const recase = (x: string, c: Cased) => (c === 'upper' ? x.toUpperCase() : c === 'lower' ? x.toLowerCase() : c === 'title' ? x.charAt(0).toUpperCase() + x.slice(1).toLowerCase() : x);
 export const kWords = (fonts: FontStore, s: KSettings, tpl: KTemplate): string[] => { const font = kFont(s, tpl), cs = caseOf(s, tpl); return words(drawable(fonts, font, recase(s.text, cs)), cs); };
+/** lyric start times matched to the words that actually draw: a token the typeface cannot draw at all is dropped by kWords, so its time goes too (otherwise every later word lands on the previous word's time) */
+export const kLyr = (fonts: FontStore, s: KSettings, tpl: KTemplate): number[] => {
+  if (!s.lyr.length) return s.lyr; const font = kFont(s, tpl), toks = recase(s.text, caseOf(s, tpl)).split(/\s+/).filter(Boolean), out: number[] = [];
+  toks.forEach((tk, i) => { if (drawable(fonts, font, tk) && i < s.lyr.length) out.push(s.lyr[i]); });
+  return out.slice(0, K_MAX_LYRIC_WORDS);
+};
 const words = (text: string, c: Cased) => { const w = text.split(/\s+/).filter(Boolean).slice(0, K_MAX_LYRIC_WORDS).map(x => recase(x, c)); return w.length ? w : [recase('type', c), recase('something', c)]; };
 
 const SAMPLES = { off: 1, soft: 3, heavy: 6 } as const;

@@ -57,6 +57,10 @@ Scratch dir for temp files: `/tmp/claude-0/s/415008381083/scratchpad` (contact-s
 - Lyric sync: LRC import and tap-along, per-template `cue`, `makeLyricWarp` (speed clamped 0.25-4x, hold through gaps).
 - Print: 300 dpi PNG with pHYs for A4/Letter/8x10/5x7 from the garden SVG.
 - Verified: tsc, 290 unit, 93 e2e, `npm run export:check` (ffprobe). NOT verified: AAC audio in MP4 (sandbox Chromium has no AAC encoder, so MP4 was checked video-only and the WebM path with Opus), Safari/Firefox, real payment flow.
+### Milestone 9: Kinetic panel rebuild + review fixes
+- Panel is six tabs (Words, Style, Sound, Song, Export, More); every panel stays mounted (`hidden`), `.kpanel` is the only scroller. Lyrics and audio controls live in `kinetic/LyricsPanel.tsx` and `AudioPanel.tsx`.
+- Review fixes: edit mode shows unscrambled words (`decodeF`), plain-language labels (Intensity, Grain and glow, Bars start on, Video quality), tap-tempo progress text, licence Apply waits for a code, 44px touch targets on coarse pointers, phone/landscape layouts.
+- Opus review (bugs, performance) findings are tracked in the commits that follow.
 ### Possible follow-ups
 - Thumbnails as small PNGs instead of SVG image documents (about 4.7k fewer nodes); opentype in the browser (217 KB); memo Studio/Drawer; per-letter allocations in drawWord; caret shadowBlur sprite.
 - Extract a shared governor/frame-loop used by Garden and Kinetic; apply layout as a group transform instead of inside drawWord; lazy thumbnails by visibility; unit test for Zen quotes module and voxel background in the style sweep.

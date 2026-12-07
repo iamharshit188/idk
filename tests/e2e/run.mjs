@@ -328,7 +328,7 @@ try {
     eq(await q.textContent('[data-testid=k-play]'), 'Stop beat'); const a = await kHash(q); await q.waitForTimeout(250); ok(a !== await kHash(q), 'still animating'); await q.click('[data-testid=k-play]'); await c2.close();
   });
   await check('kinetic: tap tempo sets the tempo from the tap interval', async () => {
-    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2); await q.evaluate(() => new Promise(res => { let n = 0; const go = () => { document.querySelector('[data-testid=k-tap]').click(); if (++n < 5) setTimeout(go, 500); else res(); }; go(); }));
+    const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2); await q.evaluate(() => new Promise(res => { let n = 0; const go = () => { document.querySelector('[data-testid=k-tempo-tap]').click(); if (++n < 5) setTimeout(go, 500); else res(); }; go(); }));
     const bpm = +(await q.inputValue('[data-testid=slider-tempo]')); ok(bpm >= 105 && bpm <= 135, 'bpm ' + bpm); await c2.close();
   });
   await check('kinetic: reduced motion holds a still frame until play is pressed', async () => {

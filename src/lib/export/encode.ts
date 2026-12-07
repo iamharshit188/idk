@@ -36,8 +36,10 @@ export async function planExport(w: number, h: number, fps: number, wantAudio: b
 }
 
 /** let the page breathe without a timer (timers are throttled to 1 s in a hidden tab, message events are not) */
-const channel = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
-const yieldNow = () => (channel ? new Promise<void>(res => { channel.port1.onmessage = () => res(); channel.port2.postMessage(0); }) : new Promise<void>(res => setTimeout(res, 0)));
+const yieldNow = () => {
+  if (typeof MessageChannel === 'undefined') return new Promise<void>(res => setTimeout(res, 0));
+  return new Promise<void>(res => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); res(); }; c.port2.postMessage(0); });
+};
 
 export interface EncodeOpts {
   plan: Plan; seconds: number; source: HTMLCanvasElement | OffscreenCanvas;
@@ -90,6 +92,7 @@ export async function encodeVideo(o: EncodeOpts): Promise<Result | null> {
 
 /** refuse jobs that would not fit in memory: about 2x the encoded size is held at once */
 export function exportBudget(seconds: number, bitrate: number, deviceMemoryGB = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8): { ok: boolean; mb: number; maxSeconds: number } {
-  const mb = Math.round((bitrate * seconds * 2) / 8 / 1e6), maxSeconds = deviceMemoryGB <= 4 ? 60 : 180;
-  return { ok: mb <= 300 && seconds <= maxSeconds, mb, maxSeconds };
+  const mb = Math.round((bitrate * seconds * 2) / 8 / 1e6), cap = deviceMemoryGB <= 4 ? 60 : 180, bySize = Math.floor((300 * 1e6 * 8) / (2 * bitrate));
+  // maxSeconds: the longest clip that fits this device at this bitrate
+  return { ok: mb <= 300 && seconds <= cap, mb, maxSeconds: Math.max(1, Math.min(cap, bySize)) };
 }

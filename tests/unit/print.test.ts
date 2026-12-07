@@ -12,5 +12,5 @@ describe('print export', () => {
     const b = Buffer.from(out), at = 33; expect(b.subarray(at + 4, at + 8).toString()).toBe('pHYs'); expect(b.readUInt32BE(at + 8)).toBe(11811); expect(b[at + 16]).toBe(1); expect(b.readUInt32BE(at + 17)).toBe(crc32(b.subarray(at + 4, at + 17)));
     expect(Buffer.from(out.subarray(0, 33)).equals(Buffer.from(src.subarray(0, 33)))).toBe(true); expect(Buffer.from(out.subarray(54)).equals(Buffer.from(src.subarray(33)))).toBe(true);
   });
-  it('is idempotent and ignores things that are not PNGs', () => { const once = withDpi(new Uint8Array(png())); expect(withDpi(once)).toBe(once); const junk = new Uint8Array([1, 2, 3]); expect(withDpi(junk)).toBe(junk); });
+  it('is idempotent and ignores things that are not PNGs', () => { const once = withDpi(new Uint8Array(png())); expect(withDpi(once)).toEqual(once); const odd = withDpi(new Uint8Array(png()), 72); expect(readDpi(withDpi(odd))).toBe(300); const junk = new Uint8Array([1, 2, 3]); expect(withDpi(junk)).toBe(junk); });
 });

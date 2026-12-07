@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CanvasBackend } from '@/engine/draw/backend';
 import { ASPECTS, FONT_IDS, type AspectId } from '@/engine/config/settings';
 import { K_BARS, K_BEHAVIORS, K_BLUR, K_CASES, K_DEFAULTS, K_INKS, K_MAX_LYRIC_TEXT, K_MAX_TEXT, K_MAX_WORDS, K_MIX, K_MOODS, K_PALETTES, K_PATTERNS, WORD_EDIT_NONE, isNeutral, type KSettings, type WordEdit } from '@/engine/kinetic/config';
-import { TEMPLATES, caseOf, cleanK, kWords, probeWords, recase, kFont, skipped, kPattern, kSize, loopSeconds, renderKinetic, renderKineticSvg, templateById } from '@/engine/kinetic/render';
+import { TEMPLATES, caseOf, cleanK, kWords, kLyr, probeWords, recase, kFont, skipped, kPattern, kSize, loopSeconds, renderKinetic, renderKineticSvg, templateById } from '@/engine/kinetic/render';
 import type { WordHit } from '@/engine/kinetic/kit';
 import { energyOf, levelAt, makeLyricWarp, makeWarp } from '@/engine/kinetic/sync';
 import { LEVEL_HZ } from '@/lib/audio/analyze';
@@ -38,7 +38,7 @@ const fitSize = (w: number, h: number, max: number): [number, number] => { const
 
 /** The Kinetic mode: beat-synced typographic edits. Preview runs on the beat engine's clock so picture and drums stay locked. */
 export function KineticView({ toast }: { toast: (m: string) => void }) {
-  const cv = useRef<HTMLCanvasElement>(null), beat = useRef<Beat | null>(null), idle0 = useRef(0), busy = useRef(false), taps = useRef<number[]>([]), alive = useRef(true), cancelRec = useRef(false), reduced = useRef(false), recCv = useRef<HTMLCanvasElement | null>(null);
+  const cv = useRef<HTMLCanvasElement>(null), beat = useRef<Beat | null>(null), idle0 = useRef(0), busy = useRef(false), starting = useRef(false), taps = useRef<number[]>([]), alive = useRef(true), cancelRec = useRef(false), reduced = useRef(false), recCv = useRef<HTMLCanvasElement | null>(null);
   const [k, setK] = useState<KSettings>(K_DEFAULTS), [playing, setPlaying] = useState(false), [thumbs, setThumbs] = useState<Record<string, string>>({}), [ready, setReady] = useState(false), [allFonts, setAllFonts] = useState(false), [recording, setRecording] = useState(false), [prog, setProg] = useState(0), [vq, setVq] = useState('1080');
   const lic = useLicense(), licRef = useRef(lic); licRef.current = lic;
   const [tab, setTab] = useState<KTab>('style'), [group, setGroup] = useState('all'), [coach, setCoach] = useState(false), panelEl = useRef<HTMLDivElement>(null);
@@ -141,14 +141,14 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   /** an uploaded song: decode, find the beats, adopt its tempo */
   const onFile = async (f: File) => {
     const b = beat.current; if (!b || trkBusy) return; setTrkErr(''); setTrkBusy(true); setTrkProg(0);
-    try { if (playRef.current) { b.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); } const t = await loadTrack(b, f, setTrkProg); if (!alive.current) return; setTrk(t); setUseTrk(true); set({ bpm: foldBpm(t.a.bpm), abar: 0 }); toast(t.a.confident ? `Synced to ${Math.round(t.a.bpm)} bpm` : 'No steady pulse found'); }
+    try { if (playRef.current) { b.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); } const t = await loadTrack(b, f, setTrkProg); if (!alive.current) return; setTrk(t); setUseTrk(true); set(trk && trk.name !== t.name && kRef.current.lyr.length ? { bpm: foldBpm(t.a.bpm), abar: 0, lyr: [] } : { bpm: foldBpm(t.a.bpm), abar: 0 }); toast(t.a.confident ? `Synced to ${Math.round(t.a.bpm)} bpm` : 'No steady pulse found'); }
     catch (e) { if (alive.current) setTrkErr(e instanceof Error ? e.message : 'Could not read that file'); } finally { if (alive.current) setTrkBusy(false); }
   };
   const clearTrack = () => { const b = beat.current; if (playRef.current && b) { b.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); } if (b) b.track = null; setTrk(null); setTrkErr(''); };
 
   // word editor: a frozen frame with a box on every word; the probe says where in the loop each word is clearest
   const words = useMemo(() => (ready ? kWords(clientFonts, k, tpl) : []), [ready, k.text, k.template, k.font, k.tcase]); // eslint-disable-line react-hooks/exhaustive-deps
-  const warp = useMemo(() => { if (!tracked || !trk) return null; if (k.lyr.length) { const c = typeof tpl.cue === 'function' ? tpl.cue(words.length || 8) : tpl.cue ?? 1; return makeLyricWarp(k.lyr, c, 60 / k.bpm / k.pace); } return makeWarp(trk.a.beats, trk.a.downbeat, k.abar, 60 / k.bpm); }, [tracked, trk, k.lyr, k.abar, k.bpm, k.pace, k.template, words.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const warp = useMemo(() => { if (!tracked || !trk) return null; if (k.lyr.length) { const c = typeof tpl.cue === 'function' ? tpl.cue(words.length || 8) : tpl.cue ?? 1, ly = kLyr(clientFonts, k, tpl); return makeLyricWarp(ly.length ? ly : k.lyr, c, 60 / k.bpm / k.pace); } return makeWarp(trk.a.beats, trk.a.downbeat, k.abar, 60 / k.bpm); }, [tracked, trk, k.lyr, k.text, k.font, k.tcase, ready, k.abar, k.bpm, k.pace, k.template, words.length]); // eslint-disable-line react-hooks/exhaustive-deps
   warpRef.current = warp;
   const [moment, setMoment] = useState(3.55), spbE = 60 / k.bpm / Math.max(0.01, k.pace);
   const goBeat = (beatPos: number) => { setMoment(beatPos); editT.current = beatPos * spbE; };
@@ -200,9 +200,9 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
   /** offline export: every frame rendered at its exact time, H.264 + AAC in MP4 (or VP9 + Opus in WebM). Resolves false when this browser cannot, so the caller records live instead. */
   const videoFast = async (): Promise<boolean> => {
     const b = beat.current; if (!b) return true;
-    const [fw, fh] = kSize(k), [w, h] = exportSize(fw, fh, vq === '1080' ? 1920 : REC_MAX), T = trackedRef.current ? trkRef.current : null, pat = kPattern(k, tpl), len = T ? Math.min(T.a.duration, EXPORT_TRACK_MAX) : loopSeconds(k), wantAudio = !!T || pat !== 'off';
+    const [fw, fh] = kSize(k), [w, h] = exportSize(fw, fh, vq === '1080' ? 1920 : REC_MAX), T = trackedRef.current ? trkRef.current : null, pat = kPattern(k, tpl), len0 = T ? Math.min(T.a.duration, EXPORT_TRACK_MAX) : loopSeconds(k), wantAudio = !!T || pat !== 'off';
     const plan = await planExport(w, h, EXPORT_FPS, wantAudio); if (!plan || (wantAudio && !plan.audio)) return false;
-    const bud = exportBudget(len, plan.bitrate); if (!bud.ok) { toast(`Too long for this device (about ${bud.mb} MB, limit ${bud.maxSeconds} s). Pick 720p.`); return true; }
+    const bud = exportBudget(len0, plan.bitrate), len = bud.ok ? len0 : bud.maxSeconds; if (!bud.ok) toast(`Too long for this device at this quality: saving the first ${len} s.`);
     busy.current = true; cancelRec.current = false; setProg(0); setRecording(true); setEdit(false); setSel(null); b.stop(); setPlaying(false); playRef.current = false;
     try {
       const ks = kRef.current, wp = warpRef.current, mark = markFor(licRef.current), vol = ks.volume;
@@ -223,7 +223,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
     finally { busy.current = false; if (alive.current) { idle0.current = performance.now(); setRecording(false); setProg(0); } }
     return true;
   };
-  const video = async () => { if (busy.current) return; let done = false; try { done = await videoFast(); } catch { done = false; } if (!done) await videoLive(); };
+  const video = async () => { if (busy.current || starting.current) return; starting.current = true; try { let done = false; try { done = await videoFast(); } catch { done = false; } if (!done) await videoLive(); } finally { starting.current = false; } };
 
   const lyrBox = k.lyr.length > 0 || [...k.text].length > K_MAX_TEXT; // pasted lyrics keep their room; typed text stays short
   const lost = ready ? skipped(clientFonts, font, recase(k.text, caseOf(k, tpl))) : 0;
@@ -280,7 +280,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
             ? <Slider label="Track volume" value={k.volume} min={0} max={1} step={0.05} onChange={v => set({ volume: v })} fmt={v => Math.round(v * 100) + '%'} />
             : <>
           <Slider label="Tempo" value={k.bpm} min={60} max={180} step={1} onChange={v => { retempo(v); set({ bpm: v }); }} fmt={v => v + ' bpm'} />
-          <div className="row"><Btn onClick={tap} testid="k-tap">{tapMsg || 'Tap tempo'}</Btn></div>
+          <div className="row"><Btn onClick={tap} testid="k-tempo-tap">{tapMsg || 'Tap tempo'}</Btn></div>
           <Chips label="Beat" value={k.pattern as string} options={PATTERN_OPTS} onChange={v => { const g = Object.hasOwn(PATTERNS, v) ? PATTERNS[v as keyof typeof PATTERNS].bpm : null; if (g) retempo(g); set({ pattern: v as KSettings['pattern'], ...(g ? { bpm: g } : {}) }); }} />
           <Slider label="Beat volume" value={k.volume} min={0} max={1} step={0.05} onChange={v => set({ volume: v })} fmt={v => Math.round(v * 100) + '%'} /></>}
           <Slider label="Intensity" value={k.energy} min={0.4} max={1.6} step={0.05} onChange={v => set({ energy: v })} fmt={v => v.toFixed(2) + 'x'} />
@@ -326,7 +326,7 @@ export function KineticView({ toast }: { toast: (m: string) => void }) {
         </div>
         </div>
         <div className="row kexport"><Btn onClick={png} testid="k-png">Save PNG</Btn><Btn onClick={video} testid="k-video">Save video</Btn></div>
-        <div className="status" role="status" aria-live="polite" data-testid="k-status">{recording ? (tracked && trk ? `Recording ${Math.round(Math.min(trk.a.duration, REC_TRACK_MAX))} s of ${trk.name}` : `Recording ${k.bars} bars, ${Math.round(loopSeconds(k))} s`) : ''}</div>
+        <div className="status" role="status" aria-live="polite" data-testid="k-status">{recording ? (tracked && trk ? `Recording ${Math.round(Math.min(trk.a.duration, EXPORT_TRACK_MAX))} s of ${trk.name}` : `Recording ${k.bars} bars, ${Math.round(loopSeconds(k))} s`) : ''}</div>
       </div>
     </section>
   );

@@ -23,7 +23,7 @@ export function clearLicense() { save(NONE); }
 export function startLicense() {
   if (started || typeof window === 'undefined') return; started = true;
   let saved: { code?: string; id?: string } | null = null; try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { /* ignore */ }
-  if (saved?.code && saved.id) { state = { code: saved.code, id: saved.id, ok: true }; emit(); ask(saved.code).then(r => { if (!r.valid && r.reason !== 'unconfigured') save(NONE); }).catch(() => { /* offline: keep it */ }); }
+  if (saved?.code && saved.id) { state = { code: saved.code, id: saved.id, ok: true }; emit(); ask(saved.code).then(r => { if (!r.valid && r.reason !== 'unconfigured' && state.code === saved!.code) save(NONE); }).catch(() => { /* offline: keep it */ }); }
 }
 export const useLicense = (): LicenseState => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => state, () => NONE);
 /** the corner mark for free exports, null when licensed */
