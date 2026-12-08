@@ -71,7 +71,7 @@ export async function renderAudio(seconds: number, build: (ctx: OfflineAudioCont
   const stops = new Map<number, { progress: boolean; runs: (() => void)[] }>(), at128 = (t: number) => Math.floor((t * EXPORT_SR) / 128) * 128, put = (t: number) => { const f = at128(t); let e = stops.get(f); if (!e) { e = { progress: false, runs: [] }; stops.set(f, e); } return e; };
   for (let t = 3; t < seconds - 1; t += 3) put(t).progress = true;
   for (const st of o.steps ?? []) if (st.at > 0.01 && st.at < seconds - 0.01) put(st.at).runs.push(st.run); else if (st.at <= 0.01) st.run();
-  try { for (const [f, e] of [...stops].sort((a, b) => a[0] - b[0])) { const at = f / EXPORT_SR; ctx.suspend(at).then(() => { for (const r of e.runs) r(); if (e.progress) o.onProgress?.(at / seconds); if (o.cancelled?.()) abort(null); else void ctx.resume(); }, () => undefined); } } catch { /* a suspend past the end is simply skipped */ }
+  try { for (const [f, e] of [...stops].sort((a, b) => a[0] - b[0])) { const at = f / EXPORT_SR; ctx.suspend(at).then(() => { for (const r of e.runs) r(); if (e.progress) o.onProgress?.(at / seconds); if (o.cancelled?.()) { abort(null); void ctx.resume().catch(() => undefined); } else void ctx.resume(); }, () => undefined); } } catch { /* a suspend past the end is simply skipped */ }
   return Promise.race([ctx.startRendering(), aborted]);
 }
 
@@ -103,7 +103,7 @@ export async function encodeVideo(o: EncodeOpts): Promise<Result | null> {
     for (let i = 0; i < N; i++) {
       if (o.cancelled?.()) { cleanup(); return null; } if (failure) throw failure;
       await o.draw(i, i / plan.fps);
-      const frame = new VideoFrame(o.source as CanvasImageSource, { timestamp: us(i), duration: dur }); venc.encode(frame, { keyFrame: i % (plan.fps * 2) === 0 }); frame.close();
+      const frame = new VideoFrame(o.source as CanvasImageSource, { timestamp: us(i), duration: dur }); try { venc.encode(frame, { keyFrame: i % (plan.fps * 2) === 0 }); } finally { frame.close(); }
       while (venc.encodeQueueSize > 6) { await yieldNow(); if (failure) throw failure; }
       if (performance.now() - lastYield > 30 || i === N - 1) { o.onProgress?.(i / N); await yieldNow(); lastYield = performance.now(); } // yield on time, not on frame count: heavy frames must not starve Cancel and progress
     }

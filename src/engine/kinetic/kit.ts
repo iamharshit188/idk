@@ -3,7 +3,7 @@ import type { FontStore } from '@/engine/core/fonts';
 import type { FontId } from '@/engine/config/settings';
 import { lum } from '@/engine/core/color';
 import { hash1 } from '@/engine/core/rng';
-import type { WordEdit } from '@/engine/kinetic/config';
+import { K_MAX_WORDS, type WordEdit } from '@/engine/kinetic/config';
 
 export type M = [number, number, number, number, number, number];
 export const mT = (x: number, y: number): M => [1, 0, 0, 1, x, y];
@@ -50,7 +50,7 @@ export const fit = (em: number, maxW: number, maxH: number) => Math.min(maxW / M
 export const inkOn = (f: KF, col: string) => (Math.abs(lum(col) - lum(f.pal.fg)) > Math.abs(lum(col) - lum(f.pal.bg)) ? f.pal.fg : f.pal.bg);
 
 export interface LetterFx { dx?: number; dy?: number; rot?: number; sc?: number; sx?: number; sy?: number; alpha?: number; fill?: string; stroke?: string }
-export interface WordOpts { /** furniture (tags, counters): ignore the user layout */ noLay?: boolean; rot?: number; sx?: number; sy?: number; fill?: string; stroke?: string; sw?: number; alpha?: number; track?: number; align?: 'c' | 'l'; per?: (i: number, n: number, ch: string) => LetterFx | undefined }
+export interface WordOpts { /** decoration (rain, ring letters): follows the layout but is not a word, so edits and hit boxes skip it */ deco?: boolean; /** furniture (tags, counters): ignore the user layout */ noLay?: boolean; rot?: number; sx?: number; sy?: number; fill?: string; stroke?: string; sw?: number; alpha?: number; track?: number; align?: 'c' | 'l'; per?: (i: number, n: number, ch: string) => LetterFx | undefined }
 /** a word-level behaviour layered on whatever the template does: pure in the beat clock, so every frame is reproducible */
 function behave(f: KF, b: WordEdit['b'], size: number, cy: number, o: WordOpts): { size: number; cy: number; o: WordOpts } {
   const k = Math.exp(-6 * f.frac) * f.e, base = o.per;
@@ -72,7 +72,7 @@ export function drawWord(f: KF, word: string, cx: number, cy: number, size: numb
   const L = f.lay;
   if (L && !o.noLay && size >= f.S * 0.06) { const dx = (cx - f.W / 2) * L.s, dy = (cy - f.H / 2) * L.s, c = Math.cos(L.r), s = Math.sin(L.r); cx = f.W / 2 + dx * c - dy * s + L.x; cy = f.H / 2 + dx * s + dy * c + L.y; size *= L.s; o = { ...o, rot: (o.rot || 0) + L.r }; }
   let idx = -1;
-  if (f.ed && !o.noLay) {
+  if (f.ed && !o.noLay && !o.deco) {
     idx = f.pk?.get(word) ?? f.words.indexOf(word);
     // a decoded or scrambled word is not the picked string, but it has the same length: it belongs to the last pick
     if (idx < 0 && f.pk) { const k = f.pk.get('\0'); if (k !== undefined && [...f.words[k]].length === [...word].length) idx = k; }
@@ -87,7 +87,7 @@ export function drawWord(f: KF, word: string, cx: number, cy: number, size: numb
   if (!(size > 0.5) || size > 6 * Math.max(f.W, f.H) || !Number.isFinite(cx + cy + size)) return;
   const { fonts, font } = f, ch = [...word], track = (o.track || 0) * size, ws = ch.map(c => fonts.width(font, c) * size);
   const total = ws.reduce((a, b) => a + b, 0) + track * Math.max(0, ch.length - 1), base = mul(mul(mT(cx, cy), mR(o.rot || 0)), mS(o.sx ?? 1, o.sy ?? 1));
-  if (f.hits && idx >= 0) {
+  if (f.hits && idx >= 0 && idx < K_MAX_WORDS) {
     const x0 = o.align === 'l' ? 0 : -total / 2, hh = size * 0.42, cm = f.cm, pts: number[] = [];
     for (const [px, py] of [[x0, -hh], [x0 + total, -hh], [x0 + total, hh], [x0, hh]]) { let X = base[0] * px + base[2] * py + base[4], Y = base[1] * px + base[3] * py + base[5]; if (cm) { const nx = cm[0] * X + cm[2] * Y + cm[4]; Y = cm[1] * X + cm[3] * Y + cm[5]; X = nx; } pts.push(X, Y); }
     f.hits.push({ i: idx, p: pts as WordHit['p'], c: [(pts[0] + pts[4]) / 2, (pts[1] + pts[5]) / 2] });

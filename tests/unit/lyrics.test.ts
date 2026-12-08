@@ -22,7 +22,7 @@ describe('LRC import', () => {
 });
 describe('lyric settings', () => {
   it('keep ascending finite times and refuse junk', () => {
-    expect(sanitizeLyr([1, 0.5, 3])).toEqual([1, 1, 3]); expect(sanitizeLyr([1, 'x'])).toEqual([]); expect(sanitizeLyr('no')).toEqual([]); expect(sanitizeLyr([-5, 1e9])).toEqual([0, 7200]); expect(sanitizeLyr(new Array(999).fill(1)).length).toBe(K_MAX_LYRIC_WORDS); expect(sanitizeLyr(undefined, [2])).toEqual([2]);
+    expect(sanitizeLyr([1, 0.5, 3])).toEqual([1, 1.08, 3]); expect(sanitizeLyr([1, 'x'])).toEqual([]); expect(sanitizeLyr('no')).toEqual([]); expect(sanitizeLyr([-5, 1e9])).toEqual([0, 7200]); expect(sanitizeLyr(new Array(999).fill(1)).length).toBe(K_MAX_LYRIC_WORDS); expect(sanitizeLyr(undefined, [2])).toEqual([2]);
   });
   it('a lyric song may carry far more text than a typed line, and survives a round trip', () => {
     const text = Array.from({ length: 150 }, (_, i) => 'w' + i).join(' '), lyr = Array.from({ length: 150 }, (_, i) => i * 0.4), s = S({ text, lyr }); expect(s.text).toBe(text); expect(s.lyr.length).toBe(150);
@@ -70,5 +70,11 @@ describe('review regressions', () => {
   it('[Verse 1] is a section label, [offset:] shifts the times', () => {
     const r = parseLrc('[offset:500]\n[00:10.00]la la'); expect(r.lyr[0]).toBeCloseTo(9.5, 2);
     expect(parseLrc('[ve:1]\n[ar: x]\n[00:01.00]ok').text).toBe('ok');
+  });
+});
+describe('review round 3 engine fixes', () => {
+  it('repeated LRC lines keep each word stamp relative to their own line', () => {
+    const r = parseLrc('[00:20.0][00:05.0]<00:05.0>a <00:05.5>b'); expect(r.text).toBe('a b a b');
+    expect(r.lyr[2]).toBeGreaterThan(19.9); expect(r.lyr[3]).toBeGreaterThan(r.lyr[2]);
   });
 });

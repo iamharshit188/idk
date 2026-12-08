@@ -180,7 +180,7 @@ const orbit: KTemplate = {
       for (let i = 0; i < N; i++) { const th = a0 + (i * TAU) / N, s = Math.sin(th), d = (s + 1) / 2, mag = Math.max(0.1, Math.abs(s)); items.push({ d: s, ch: txt[i % txt.length], x: cx + Math.cos(th) * r, y: cy + s * r * tilt, sz: sz * (0.6 + 0.4 * d), sx: s < 0 ? -mag : mag, a: 0.25 + 0.75 * d, col: rg.col }); }
       const g: Pt[] = []; for (let i = 0; i <= 48; i++) { const th = (i / 48) * TAU; g.push([cx + Math.cos(th) * r, cy + Math.sin(th) * r * tilt]); } B.alpha(0.25); B.stroke(g, pal.line, S * 0.002); B.alpha(1);
     });
-    items.sort((p, q) => p.d - q.d); const mid = items.findIndex(i => i.d >= 0), draw = (it: It) => { B.alpha(it.a); drawWord(f, it.ch, it.x, it.y, it.sz, { sx: it.sx, fill: it.col }); B.alpha(1); };
+    items.sort((p, q) => p.d - q.d); const mid = items.findIndex(i => i.d >= 0), draw = (it: It) => { B.alpha(it.a); drawWord(f, it.ch, it.x, it.y, it.sz, { sx: it.sx, fill: it.col, deco: true }); B.alpha(1); };
     (mid < 0 ? items : items.slice(0, mid)).forEach(draw);
     const size = fit(wordEm(f, w), W * 0.78, H * 0.2), pop = 1 + 0.2 * kick(frac, 6) * e; drawWord(f, w, cx + S * 0.008, cy + S * 0.01, size * pop, { fill: mixHex(pal.bg, pal.fg, 0.2), alpha: 0.5 }); drawWord(f, w, cx, cy, size * pop, { fill: pal.fg });
     drawWord(f, w, cx, cy, size * pop * (1 + 0.5 * tw(frac, 0, 0.5)), { stroke: pal.a, sw: S * 0.003, alpha: 0.5 * (1 - tw(frac, 0, 0.5)) });

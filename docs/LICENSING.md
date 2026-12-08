@@ -13,7 +13,8 @@ Prints `LICENSE_PUBLIC_KEY` and `LICENSE_PRIVATE_KEY`.
 
 * Put `LICENSE_PUBLIC_KEY` in the Vercel project env (Production and Preview). Without it every code answers "not set up on this server" and exports stay marked.
 * Keep `LICENSE_PRIVATE_KEY` offline (password manager). Never commit it, never set it on Vercel. Anyone holding it can mint codes.
-* Optional `REVOKED_LICENSES`: comma separated order ids to switch off (refunds, chargebacks).
+* Optional `REVOKED_LICENSES`: comma separated order ids to switch off (refunds, chargebacks). Matching ignores case.
+* A code's expiry day is inclusive. A saved code stays active when the server answers `unconfigured`, with an error page, or with anything that is not a clear verdict; only `signature`, `revoked` and `expired` switch it off.
 
 ## Selling a code
 

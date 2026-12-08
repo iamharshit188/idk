@@ -93,5 +93,6 @@ const round = (v: number) => Math.round(v * 1000) / 1000;
 export function sanitizeLyr(raw: unknown, base: number[] = []): number[] {
   if (raw === undefined) return base; if (!Array.isArray(raw)) return []; const out: number[] = [];
   for (const v of raw.slice(0, K_MAX_LYRIC_WORDS)) { if (typeof v !== 'number' || !Number.isFinite(v)) return []; const t = Math.round(clamp(v, 0, 7200) * 1000) / 1000; out.push(out.length ? Math.max(t, out[out.length - 1]) : t); }
+  for (let i = 1; i < out.length; i++) out[i] = Math.round(Math.max(out[i], out[i - 1] + 0.08) * 1000) / 1000; // ties get a moment each (the lyric warp only shows the last of a tie)
   return out;
 }

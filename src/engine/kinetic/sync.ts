@@ -7,7 +7,8 @@ import { K_MAX_LYRIC_TEXT } from './config';
 export interface Warp { (tau: number): number }
 
 /** beats: detected beat times (s, ascending); downbeat/nudge: which beat is the bar start; spb: seconds per beat of the grid the templates run on */
-export function makeWarp(beats: readonly number[], downbeat: number, nudge: number, spb: number): Warp {
+export function makeWarp(raw: readonly number[], downbeat: number, nudge: number, spb: number): Warp {
+  const beats: number[] = []; for (const b of [...raw].filter(Number.isFinite).sort((a, c) => a - c)) if (!beats.length || b - beats[beats.length - 1] > 1e-3) beats.push(b); // finite, ascending, no zero gaps
   const n = beats.length, shift = (((downbeat + nudge) % 4) + 4) % 4;
   if (n < 2) return tau => Math.max(0, tau);
   const first = beats[1] - beats[0], last = beats[n - 1] - beats[n - 2];
@@ -53,13 +54,14 @@ const STAMP = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g, WORD_STAMP = /<(\d{1,3
 const secs = (m: string, s: string, f?: string) => Number(m) * 60 + Number(s) + (f ? Number(f) / 10 ** f.length : 0);
 /** Reads LRC (line stamps `[01:23.45]`, optional word stamps `<01:23.80>`) or plain text. Timed words come back with one start time each; plain text has none. */
 export function parseLrc(input: string, maxWords = 240): Lrc {
-  const lines: { t: number; text: string }[] = []; let timed = false, offset = 0; const plain: string[] = [];
+  const lines: { t: number; text: string; t0: number }[] = []; let timed = false, offset = 0; const plain: string[] = [];
   for (const raw of String(input).slice(0, 60000).split(/\r?\n/)) {
     const line = raw.trim(); if (!line) continue;
     const om = /^\[offset\s*:\s*([+-]?\d+)\s*\]/i.exec(line); if (om) { offset = Number(om[1]) / 1000; continue; }
     if (/^\[(?:ar|ti|al|au|by|length|re|ve)\s*:[^\]]*\]/i.test(line) || /^\[#[^\]]*\]/.test(line)) continue;
     const head = /^(?:\s*\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\])+/.exec(line), stamps = head ? [...head[0].matchAll(STAMP)] : [];
-    if (stamps.length && head) { timed = true; const body = line.slice(head[0].length).replace(STAMP, (_m, a, b, c) => `<${a}:${b}${c ? '.' + c : ''}>`).trim(); for (const m of stamps.slice(0, 4)) lines.push({ t: secs(m[1], m[2], m[3]), text: body }); }
+    if (stamps.length && head) { timed = true; const body = line.slice(head[0].length).replace(STAMP, (_m, a, b, c) => `<${a}:${b}${c ? '.' + c : ''}>`).trim(); const st = stamps.map(m => secs(m[1], m[2], m[3])), ws = [...body.matchAll(WORD_STAMP)], w0 = ws.length ? secs(ws[0][1], ws[0][2], ws[0][3]) : st[0], t0 = st.reduce((a, b) => (Math.abs(b - w0) < Math.abs(a - w0) ? b : a)); // word stamps belong to the line stamp nearest them; the other repeats shift with theirs
+      for (const m of stamps.slice(0, 4)) lines.push({ t: secs(m[1], m[2], m[3]), text: body, t0 }); }
     else plain.push(line.replace(/\[[^\]]*\]/g, ' '));
   }
   if (!timed) { const all = plain.join(' ').split(/\s+/).filter(w => HAS_LETTER.test(w)); let n = Math.min(all.length, maxWords), chars = 0; for (let i = 0; i < n; i++) { chars += [...all[i]].length + (i ? 1 : 0); if (chars > K_MAX_LYRIC_TEXT) { n = i; break; } } return { text: all.slice(0, n).join(' '), lyr: [], timed: false, words: n, clipped: all.length > n }; }
@@ -68,8 +70,8 @@ export function parseLrc(input: string, maxWords = 240): Lrc {
     const next = i + 1 < lines.length ? lines[i + 1].t : ln.t + 4, span = Math.min(6, Math.max(0.4, next - ln.t));
     const enhanced = [...ln.text.matchAll(WORD_STAMP)];
     if (enhanced.length) { // `<t>word` pairs: each word starts at its own stamp (words before the first stamp start with the line)
-      const parts = ln.text.split(WORD_STAMP), pre = parts[0].trim(); let at = ln.t; if (pre) for (const w of pre.split(/\s+/).filter(x => HAS_LETTER.test(x))) { words.push(w); lyr.push(at); }
-      for (let j = 0; j < enhanced.length; j++) { at = secs(enhanced[j][1], enhanced[j][2], enhanced[j][3]); for (const w of (parts[1 + j * 4 + 3] ?? '').trim().split(/\s+/).filter(x => HAS_LETTER.test(x))) { words.push(w); lyr.push(at); } }
+      const parts = ln.text.split(WORD_STAMP), pre = parts[0].trim(); let at = ln.t; const sh = ln.t - ln.t0; if (pre) for (const w of pre.split(/\s+/).filter(x => HAS_LETTER.test(x))) { words.push(w); lyr.push(at); }
+      for (let j = 0; j < enhanced.length; j++) { at = secs(enhanced[j][1], enhanced[j][2], enhanced[j][3]) + sh; for (const w of (parts[1 + j * 4 + 3] ?? '').trim().split(/\s+/).filter(x => HAS_LETTER.test(x))) { words.push(w); lyr.push(at); } }
       return;
     }
     const toks = ln.text.split(/\s+/).filter(x => HAS_LETTER.test(x)); if (!toks.length) return; const weight = toks.map(w => [...w].length + 1), sum = weight.reduce((a, b) => a + b, 0); let acc = 0;

@@ -3,7 +3,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#000;overscroll-behavior:none}
 body{font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;text-size-adjust:100%}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
-:focus-visible{outline:2px solid var(--accent,#7cffcb);outline-offset:2px}
+:focus-visible{outline:2px solid var(--fg,#fff);outline-offset:2px;box-shadow:0 0 0 4px var(--bg,#000)}
 .studio{--glass:color-mix(in srgb,var(--bg) 84%,transparent);--hair:color-mix(in srgb,var(--fg) 14%,transparent);--soft:color-mix(in srgb,var(--fg) 9%,transparent);--serif:"TG Serif",Georgia,"Times New Roman",serif;position:fixed;left:0;top:var(--vvt,0px);width:100%;height:var(--vvh,100dvh);background:var(--bg,#000);color:var(--fg,#fff);overflow:hidden;transition:background .5s}
 .stage{position:absolute;inset:0;touch-action:manipulation;cursor:crosshair;user-select:none;-webkit-user-select:none}
 .garden{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -373,5 +373,20 @@ kbd{font:600 12px ui-monospace,Menlo,monospace;padding:2px 7px;border-radius:6px
 @media (pointer:coarse){.ktab,.kside .chip,.kside .btn{min-height:44px}.ksw{width:40px;height:40px}.kside input[type=range]{min-height:44px}}
 @media (max-width:400px){.kside .kbar .btn{font-size:12px;padding:6px 4px}}
 @media (max-width:720px) and (max-height:620px){.kinetic{grid-template-rows:clamp(196px,35vh,260px) minmax(0,1fr)}}
-@media (max-width:720px){.kinetic [data-ktab=style]:not([hidden]){display:flex;flex-direction:column}.kinetic .kcoach{order:0}.kinetic .kstyle{order:1}.kinetic .kfield-text{order:2}}
+@media (max-width:720px){.kinetic .kcoach{gap:2px 10px;margin-bottom:8px;padding:4px 40px 4px 10px;font-size:12px}.kinetic .kcoach b{width:16px;height:16px;margin-right:4px;font-size:10px}.kinetic .kcoach .kx{width:36px;height:36px}}
 @media (max-height:500px) and (orientation:landscape){.brand{display:none}.kinetic{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kside .kbar{margin-bottom:6px}.kside .kbar .btn{min-height:40px}.ktab{min-height:34px}}
+/* review round 3: legibility, touch targets that survive the cascade */
+.kinetic .lbl{font-size:12px;opacity:.85}
+.kinetic .khint{margin-bottom:8px;opacity:.78}
+.kinetic label.field.slider input[type=range]{width:100%;box-sizing:border-box}
+@media (pointer:coarse){.kside .kbar .btn,.kside .kexport .btn,.kinetic .ktab{min-height:44px}.ksw{width:44px;height:44px}.ksw.auto{width:auto}}
+/* review round 3: phone header, zen exit on touch, high contrast */
+.helpbtn{flex:none}
+.newhere{white-space:nowrap;z-index:3}
+@media (max-width:420px){.brand span{display:none}.peers-badge{padding:5px 8px}}
+@media (max-height:520px){.hint{display:none}.newhere{top:calc(50% + 24px)}}
+@media (hover:none){.studio.mode-zen .top{opacity:.55}}
+@media (forced-colors:active){
+  .chip.on,.modes .on,.ptr .on,.zset .on,.tabs .on,.ktab.on,.kt.on,.ksw.on{forced-color-adjust:none;background:Highlight;color:HighlightText}
+  .toggle input,.toggle .sw{appearance:auto;border:1px solid CanvasText}
+}

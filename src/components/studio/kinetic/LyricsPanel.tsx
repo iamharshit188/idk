@@ -5,11 +5,12 @@ import { parseLrc, spreadStarts } from '@/engine/kinetic/sync';
 
 const REACT = 0.1; // a person taps about a tenth of a second after hearing the word
 /** Lyrics for an uploaded song: paste LRC for exact timing, or plain words and tap along to time them. */
-export function LyricsPanel({ words, lyr, onApply, onClear, onStart, onStop, clock }: {
-  words: string[]; lyr: number[]; onApply: (text: string, lyr: number[]) => void; onClear: () => void; onStart: () => void; onStop: () => void; clock: () => number | null;
+export function LyricsPanel({ words, lyr, draft, onDraft, playing, onApply, onClear, onStart, onStop, clock }: {
+  words: string[]; lyr: number[]; draft: string; onDraft: (s: string) => void; playing: boolean; onApply: (text: string, lyr: number[]) => void; onClear: () => void; onStart: () => void; onStop: () => void; clock: () => number | null;
 }) {
-  const [raw, setRaw] = useState(''), [msg, setMsg] = useState(''), [tapping, setTapping] = useState(false), [marks, setMarks] = useState<number[]>([]), marksRef = useRef<number[]>([]), tapBtn = useRef<HTMLButtonElement>(null);
+  const raw = draft, setRaw = onDraft, [msg, setMsg] = useState(''), [tapping, setTapping] = useState(false), [marks, setMarks] = useState<number[]>([]), marksRef = useRef<number[]>([]), tapBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => () => { marksRef.current = []; }, []);
+  useEffect(() => { if (tapping && !playing) { setTapping(false); setMsg('Playback stopped. Start tapping again.'); } }, [tapping, playing]);
   const use = () => {
     const r = parseLrc(raw); if (!r.words) { setMsg('Nothing to use. Paste lyrics, with [mm:ss.xx] stamps if you have them.'); return; }
     onApply(r.text, r.lyr); setMsg(r.timed ? `${r.words} words timed from your LRC${r.clipped ? ' (extra words dropped)' : ''}. Your text on the Style tab was replaced.` : `${r.words} words set${r.clipped ? ' (extra words dropped)' : ''}. Press Tap to time to place them. Your text on the Style tab was replaced.`);

@@ -33,9 +33,9 @@ export function tag(f: KF, text: string, x: number, y: number, size: number, col
 
 /** the same picture in horizontal bands, each pushed sideways: the datamosh tear */
 export function slices(f: KF, bands: number, amt: number, seed: number, draw: (B: Backend) => void, hit = 0.55) {
-  const { W, H, S } = f; let y = 0;
+  const { W, H, S } = f; let y = 0; const hs: number[] = []; for (let i = 0; i < bands; i++) hs.push(0.4 + rnd(i, seed, 1) * 1.2); const hk = H / hs.reduce((a, b) => a + b, 0); // heights always add up to the frame
   for (let i = 0; i < bands; i++) {
-    const h = (H / bands) * (0.4 + rnd(i, seed, 1) * 1.2), r = rnd(i, seed), dx = r > hit ? (rnd(i, seed, 2) - 0.5) * 2 * amt * S : 0; if (y > H) break;
+    const h = hs[i] * hk, r = rnd(i, seed), dx = r > hit ? (rnd(i, seed, 2) - 0.5) * 2 * amt * S : 0; if (y > H) break;
     f.B.group({ m: [1, 0, 0, 1, dx, 0], clip: [-W, y, W * 3, h + 1] }, draw); y += h;
   }
 }

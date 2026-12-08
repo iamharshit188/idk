@@ -65,7 +65,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
     const size = () => { const st = stage.current!; app.resize(st.clientWidth, st.clientHeight, Math.min(2, window.devicePixelRatio || 1)); };
     size(); ro = new ResizeObserver(size); ro.observe(stage.current!);
     loadFont(clientFonts, base.font).then(() => { if (cancelled) return; size(); app.setText(initial ? initial.text : loadText(), true); app.start(); setReady(true); });
-    const vv = window.visualViewport, root = document.documentElement; const onVv = () => { if (vv) { root.style.setProperty('--vvh', vv.height + 'px'); root.style.setProperty('--vvt', vv.offsetTop + 'px'); root.classList.toggle('kb', window.innerHeight - vv.height > 140); } };
+    const vv = window.visualViewport, root = document.documentElement; const onVv = () => { if (vv) { if (Math.abs(vv.scale - 1) > 0.01) { root.classList.remove('kb'); return; } /* pinch-zoomed: leave the layout alone */ root.style.setProperty('--vvh', vv.height + 'px'); root.style.setProperty('--vvt', vv.offsetTop + 'px'); root.classList.toggle('kb', window.innerHeight - vv.height > 140); } };
     vv?.addEventListener('resize', onVv); vv?.addEventListener('scroll', onVv); onVv();
     const mq = window.matchMedia('(pointer:coarse)'); setCoarse(mq.matches);
     const unlock = () => appRef.current?.sound.unlock(); window.addEventListener('pointerdown', unlock, { capture: true, once: true }); window.addEventListener('keydown', unlock, { capture: true, once: true });
@@ -107,8 +107,9 @@ export default function Studio({ initial }: { initial?: { text: string; settings
       if (e.key === 'F2') { e.preventDefault(); setDrawer(d => !d); return; }
       if (e.key === '?' && !mod && !typingInField(e.target) && modeRef.current !== 'garden') { e.preventDefault(); setHelp(true); return; }
       if (e.key === 'Escape') { if (modeRef.current === 'zen') exitZen(); else if (drawer) setDrawer(false); return; }
-      if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); if (e.shiftKey) saveSvg(); else savePng(); return; }
+      if (mod && e.key.toLowerCase() === 's') { if (modeRef.current === 'poster' || modeRef.current === 'kinetic') return; e.preventDefault(); if (e.shiftKey) saveSvg(); else savePng(); return; }
       if (mod && e.key.toLowerCase() === 'z' && modeRef.current === 'garden' && typable(e.target)) { e.preventDefault(); if (app.undo()) toast('Restored'); return; }
+      if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement | null)?.closest?.('button,a,[role=button],[role=tab],[role=radio]')) return; // activate the focused control, never type or clear
       if (modeRef.current !== 'garden' || !typable(e.target) || mod || e.altKey || app.replaying) return;
       if (e.key === 'Backspace') { e.preventDefault(); app.backspace(); }
       else if (e.key === 'Enter') { e.preventDefault(); app.clear(); }
@@ -130,7 +131,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const lastTap = useRef(0);
   const onPointerDown = (e: React.PointerEvent) => {
     if (modeRef.current === 'poster' || modeRef.current === 'kinetic') return; const app = appRef.current; if (!app) return; const [x, y] = xy(e);
-    if (e.pointerType === 'touch') app.point(x, y);
+    if (e.pointerType === 'touch') { app.point(x, y); if (modeRef.current === 'garden') e.preventDefault(); } // keeps the tap from stealing focus back from the typing sink
     const now = performance.now(), dbl = now - lastTap.current < 320; lastTap.current = now;
     app.press(x, y, dbl);
     if (modeRef.current === 'garden') { ta.current?.focus({ preventScroll: true }); setDrawer(false); }
@@ -153,10 +154,11 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const openItem = (g: GalleryItem) => { set(g.settings); appRef.current?.setText(g.text, false); setDrawer(false); };
   const removeItem = (id: string) => { const g = gallery.filter(x => x.id !== id); setGallery(g); saveGallery(g); };
   const doReplay = () => { const app = appRef.current; if (!app || app.replaying) return; setReplaying(true); app.replay(() => setReplaying(false)); };
-  const exitZen = () => { appRef.current?.zen(false); setMode('garden'); setZenState(z => ({ ...z, q: null })); const app = appRef.current; if (app) app.setText(loadText(), true); };
+  const zenSave = useRef<{ s: Settings; text: string } | null>(null);
+  const exitZen = () => { appRef.current?.zen(false); setMode('garden'); setZenState(z => ({ ...z, q: null })); const app = appRef.current, z = zenSave.current; zenSave.current = null; if (z) set(z.s, false); if (app) app.setText(z ? z.text : loadText(), true); };
   const startZen = (set_: ZenSet, pace: number) => { const app = appRef.current; if (!app) return; app.zen(true, (i, qt) => { zenIdx.current = i; setZenState(z => ({ ...z, q: { text: qt.text, by: qt.by, n: i + 1 } })); set({ palette: ZEN_PALETTES[i % ZEN_PALETTES.length] }, false); }, { quotes: quotesFor(set_, zenSeed.current), pace }); };
   const zenSeed = useRef(Math.floor(Math.random() * 1e6));
-  const enterZen = () => { const app = appRef.current; if (!app) return; setDrawer(false); setMode('zen'); if (sRef.current.bg !== 'voxel') set({ bg: 'voxel', finish: 'cut' }, false); startZen(zen.set, zen.pace); };
+  const enterZen = () => { const app = appRef.current; if (!app) return; zenSave.current = { s: { ...sRef.current }, text: app.text() }; setDrawer(false); setMode('zen'); if (sRef.current.bg !== 'voxel') set({ bg: 'voxel', finish: 'cut' }, false); startZen(zen.set, zen.pace); };
   const setZen = (p: Partial<{ set: ZenSet; pace: number }>) => { const n = { ...zen, ...p }; setZenState(z => ({ ...z, ...p })); if (p.set) lsSet('tgn.zen', p.set); if (modeRef.current === 'zen') startZen(n.set, n.pace); };
   const preview = () => { const a = appRef.current; if (a && sRef.current.sound) { a.sound.unlock(); a.sound.event('preview'); } };
   const reseed = () => set({ seed: Math.floor(Math.random() * 1e6) });

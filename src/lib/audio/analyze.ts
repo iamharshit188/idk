@@ -115,9 +115,9 @@ function* analysis(y: Float32Array, dsr: number, duration: number): Generator<nu
   return { bpm: Math.min(200, Math.max(40, bpm)), beats, downbeat: down, level: lv, confident: mean > 0.35, duration };
 }
 const drain = <T>(g: Generator<number, T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
-const MAX_SECONDS = 480;
+const MAX_SECONDS = 600; // the same ceiling as loadTrack, so the analysis never covers less than the waveform
 
-/** analyse mono samples at sample rate sr (tracks are capped at 8 minutes) */
+/** analyse mono samples at sample rate sr (tracks are capped at 10 minutes) */
 export function analyseSamples(samples: Float32Array, sr: number): Analysis {
   const capped = samples.length > sr * MAX_SECONDS ? samples.subarray(0, Math.floor(sr * MAX_SECONDS)) : samples, { y, sr: dsr } = decimate(capped, sr);
   return drain(analysis(y, dsr, capped.length / sr));

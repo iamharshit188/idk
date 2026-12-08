@@ -35,7 +35,7 @@ export function WordOverlay({ hits, sel, edits, onSelect, onPatch }: { hits: Hit
   const key = (ev: React.KeyboardEvent) => {
     if (ev.key === 'Escape') { onSelect(null); return; } if (sel === null) return; const e = E(sel), st = ev.shiftKey ? 0.02 : 0.005; let p: Partial<WordEdit> | null = null;
     if (ev.key === 'ArrowLeft') p = { dx: clampN(e.dx - st, -1, 1) }; else if (ev.key === 'ArrowRight') p = { dx: clampN(e.dx + st, -1, 1) }; else if (ev.key === 'ArrowUp') p = { dy: clampN(e.dy - st, -1, 1) }; else if (ev.key === 'ArrowDown') p = { dy: clampN(e.dy + st, -1, 1) };
-    else if (ev.key === '+' || ev.key === '=') p = { s: clampN(e.s * 1.08, 0.25, 4) }; else if (ev.key === '-') p = { s: clampN(e.s / 1.08, 0.25, 4) }; else if (ev.key === 'Delete' || ev.key === 'Backspace') p = { h: true };
+    else if (ev.key === '+' || ev.key === '=') p = { s: clampN(e.s * 1.08, 0.25, 4) }; else if (ev.key === '-') p = { s: clampN(e.s / 1.08, 0.25, 4) }; else if (ev.key === 'Delete') p = { h: true };
     if (p) { ev.preventDefault(); onPatch(sel, p, true); }
   };
   const unit = Math.min(w, h) * 0.035, order = [...best.keys()].sort((a, b) => (a === sel ? 1 : 0) - (b === sel ? 1 : 0) || a - b);

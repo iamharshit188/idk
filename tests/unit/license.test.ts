@@ -7,6 +7,11 @@ const mint = (payload: object, key = privateKey) => { const p = b64u(JSON.string
 describe('licence codes', () => {
   it('accepts a signed code and returns its id', () => { expect(verifyLicense(mint({ id: 'order-7' }), pub)).toEqual({ valid: true, id: 'order-7' }); });
   it('is unconfigured without a public key', () => { expect(verifyLicense(mint({ id: 'a' }), undefined).reason).toBe('unconfigured'); });
+  it('a broken or non-Ed25519 server key is unconfigured, never a verdict on the buyer', () => {
+    expect(verifyLicense(mint({ id: 'a' }), 'not-a-key').reason).toBe('unconfigured');
+    const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'der' }).toString('base64'); expect(verifyLicense(mint({ id: 'a' }), rsa).reason).toBe('unconfigured');
+  });
+  it('revocation ignores case and spaces', () => { expect(verifyLicense(mint({ id: 'Order-1' }), pub, ' ORDER-1 , x ').reason).toBe('revoked'); });
   it('rejects a tampered payload', () => { const [, s] = mint({ id: 'a' }).split('.'); expect(verifyLicense(b64u(JSON.stringify({ id: 'b' })) + '.' + s, pub).reason).toBe('signature'); });
   it('rejects a code signed by another key', () => { expect(verifyLicense(mint({ id: 'a' }, generateKeyPairSync('ed25519').privateKey), pub).reason).toBe('signature'); });
   it('rejects hostile input without throwing', () => { for (const x of [null, undefined, 5, '', 'a', 'a.b.c', '....', 'x'.repeat(5000), {}, 'é.é', '__proto__.__proto__']) expect(verifyLicense(x, pub).valid).toBe(false); });

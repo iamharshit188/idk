@@ -11,7 +11,7 @@ import { Btn } from '@/components/ui/controls';
 const download = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 
 export function PosterView({ s, set, toast }: { s: Settings; set: (p: Partial<Settings>) => void; toast: (m: string) => void }) {
-  const cv = useRef<HTMLCanvasElement>(null), P = useRef<Poster | null>(null), rend = useRef(new Renderer()), t0 = useRef(0), busy = useRef(false), sRef = useRef(s);
+  const cv = useRef<HTMLCanvasElement>(null), P = useRef<Poster | null>(null), rend = useRef(new Renderer()), t0 = useRef(0), busy = useRef(false), exporting = useRef(false), sRef = useRef(s);
   const [status, setStatus] = useState(''), [ready, setReady] = useState(false);
   sRef.current = s;
   const key = [s.posterText, s.aspect, s.preset, s.font, s.posterSeed, s.density].join('|');
@@ -31,14 +31,17 @@ export function PosterView({ s, set, toast }: { s: Settings; set: (p: Partial<Se
     } catch { toast('Frame export failed'); } finally { busy.current = false; setStatus(''); }
   };
   const video = async () => {
-    const c = cv.current, p = P.current; if (!c || !p || busy.current) return;
+    const c = cv.current, p = P.current; if (!c || !p || busy.current || exporting.current) return;
     if (typeof MediaRecorder === 'undefined' || !c.captureStream) { toast('Video export is not supported here, use PNG frames'); return; }
     const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)); if (!mime) { toast('No video encoder available, use PNG frames'); return; }
-    const rec = new MediaRecorder(c.captureStream(30), { mimeType: mime, videoBitsPerSecond: 8e6 }), chunks: Blob[] = [];
+    exporting.current = true; let tracks: MediaStreamTrack[] = [];
+    try {
+    const stream = c.captureStream(30); tracks = stream.getTracks(); const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8e6 }), chunks: Blob[] = [], done = new Promise(r => { rec.onstop = r; });
     rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     t0.current = performance.now(); setStatus('Recording one loop'); rec.start();
-    await new Promise(r => setTimeout(r, p.T + 100)); const done = new Promise(r => { rec.onstop = r; }); rec.stop(); await done; setStatus('');
+    await new Promise(r => setTimeout(r, p.T + 100)); rec.stop(); await done;
     download(new Blob(chunks, { type: mime.split(';')[0] }), 'grapotapy-poster.' + (mime.startsWith('video/mp4') ? 'mp4' : 'webm')); toast('Video saved');
+    } catch { toast('Video export failed'); } finally { tracks.forEach(t => t.stop()); exporting.current = false; setStatus(''); }
   };
   const [w, h] = ASPECTS[s.aspect];
   return (

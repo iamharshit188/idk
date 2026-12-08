@@ -7,7 +7,7 @@ export const maxDuration = 30;
 
 /** GET /api/og?code=... -> PNG (default 1200x630, the social-card size). Rendered from glyph outlines, so no system fonts are needed. */
 export function GET(req: Request) {
-  const u = new URL(req.url), g = gardenFromParams(u.searchParams), W = dim(u.searchParams.get('w'), 1200, 200, 2400), H = dim(u.searchParams.get('h'), 630, 200, 2400);
+  const u = new URL(req.url), g = gardenFromParams(u.searchParams), W = dim(u.searchParams.get('w'), 1200, 200, 1600), H = dim(u.searchParams.get('h'), 630, 200, 1600);
   const svg = renderGardenSvg(serverFonts(), g.text, g.settings, { width: W, height: H });
   const png = new Resvg(svg, { fitTo: { mode: 'width', value: W } }).render().asPng();
   return new Response(new Uint8Array(png), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600, s-maxage=86400' } });

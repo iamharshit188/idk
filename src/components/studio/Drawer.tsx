@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AMBIENTS, AMBIENCES, BACKGROUNDS, BLOOM_GROUPS, CRITTERS, FINISHES, FONT_IDS, INSTRUMENTS, LEAVES, SCALES, SCORES, STEMS, TYPES, type Settings } from '@/engine/config/settings';
 import { CUSTOM_PALETTE, PALETTES, RANDOM_PALETTE } from '@/engine/config/palettes';
 import { resolvePalette } from '@/engine/config/theme';
@@ -28,6 +28,7 @@ const sw = (i: number, s: Settings) => { const p = i === CUSTOM_PALETTE ? { ...s
 
 export function Drawer(p: DrawerProps) {
   const { s, set } = p; const [paper, setPaper] = useState<PaperId>('a4'), [room, setRoom] = useState(p.live.room), [name, setName] = useState(p.live.name);
+  useEffect(() => { setRoom(p.live.room); setName(p.live.name); }, [p.live.room, p.live.name]); // the stored values arrive after the first render
   const bodyRef = useRef<HTMLDivElement>(null), el = useRef<HTMLElement>(null), drag = useRef<{ y: number; id: number } | null>(null);
   const rnd = resolvePalette({ ...s, palette: RANDOM_PALETTE });
   // bottom-sheet drag: pull the handle down to dismiss
@@ -141,8 +142,8 @@ export function Drawer(p: DrawerProps) {
           </div>
           <Section id="together" title="Garden together" hint="live cursors and shared planting" open>
           <Toggle label="Live gardeners" value={p.live.on} onChange={v => p.setLive({ on: v })} hint={p.live.on ? (p.live.connected ? 'connected to relay' : 'relay offline, same-browser tabs only') : 'off'} />
-          <label className="field"><span className="lbl">Your name</span><input className="txt" value={name} maxLength={20} onChange={e => setName(e.target.value)} onBlur={() => p.setLive({ name })} data-testid="live-name" /></label>
-          <label className="field"><span className="lbl">Room</span><input className="txt" value={room} maxLength={24} onChange={e => setRoom(e.target.value.replace(/[^\w.\- ]/g, ''))} onBlur={() => p.setLive({ room })} onKeyDown={e => { if (e.key === 'Enter') p.setLive({ room }); }} data-testid="live-room" /></label>
+          <label className="field"><span className="lbl">Your name</span><input className="txt" value={name} maxLength={20} onChange={e => setName(e.target.value)} onBlur={() => { if (name.trim() && name.trim() !== p.live.name) p.setLive({ name }); }} data-testid="live-name" /></label>
+          <label className="field"><span className="lbl">Room</span><input className="txt" value={room} maxLength={24} onChange={e => setRoom(e.target.value.replace(/[^\w.\- ]/g, ''))} onBlur={() => { if (room.trim() && room.trim() !== p.live.room) p.setLive({ room }); }} onKeyDown={e => { if (e.key === 'Enter') p.setLive({ room }); }} data-testid="live-room" /></label>
           <Toggle label="Share typing" value={p.live.shareTyping} onChange={v => p.setLive({ shareTyping: v })} hint="everyone in the room sees your letters, and you see theirs" />
           <div className="lbl" style={{ marginTop: 12 }}>In the room ({p.live.peers.length + 1})</div>
           <ul className="peers" data-testid="peers"><li><i style={{ background: 'var(--accent)' }} />{p.live.name} (you)</li>{p.live.peers.map(x => <li key={x.id} data-testid="peer"><i style={{ background: x.c }} />{x.n}</li>)}</ul>

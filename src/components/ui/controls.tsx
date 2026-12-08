@@ -1,12 +1,12 @@
 'use client';
 import type { ReactNode } from 'react';
 
-export function Chips<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Record<T, string>; onChange: (v: T) => void }) {
+export function Chips<T extends string>({ label, value, options, onChange, order }: { label: string; value: T; options: Record<T, string>; onChange: (v: T) => void; order?: T[] }) {
   return (
     <div className="field">
       <div className="lbl" id={'l-' + label.replace(/\s+/g, '-')}>{label}</div>
       <div className="chips" role="radiogroup" aria-labelledby={'l-' + label.replace(/\s+/g, '-')}>
-        {(Object.keys(options) as T[]).map(k => (
+        {(order ?? (Object.keys(options) as T[])).map(k => (
           <button key={k} type="button" role="radio" aria-checked={value === k} className={'chip' + (value === k ? ' on' : '')} onClick={() => onChange(k)} data-testid={`${label.toLowerCase()}-${k}`}>{options[k]}</button>
         ))}
       </div>

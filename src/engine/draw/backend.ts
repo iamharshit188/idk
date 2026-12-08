@@ -191,7 +191,7 @@ export class SvgBackend implements Backend {
     this.parts.push(`<rect width="${n2(W)}" height="${n2(H)}" filter="url(#${id})" opacity="${n2(amount)}" style="mix-blend-mode:${dark ? 'screen' : 'multiply'}"/>`);
   }
   done(W: number, H: number, title = 'Grapotapy') {
-    const esc = title.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+    const esc = [...title].slice(0, 60).join('').replace(/[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${n2(W)}" height="${n2(H)}" viewBox="0 0 ${n2(W)} ${n2(H)}"><title>${esc}</title><defs>${this.defs.join('')}</defs>${this.parts.join('')}</svg>`;
   }
 }

@@ -72,7 +72,7 @@ const rain: KTemplate = {
       const sp = lerp(1.2, 3, rnd(c, 1)), trail = 6 + Math.floor(rnd(c, 2) * 8), cyc = rowsN + trail + 6, head = ((burst * sp * 1.1 + rnd(c, 3) * cyc) % cyc) - 2;
       for (let r = 0; r <= trail; r++) {
         const row = Math.floor(head) - r; if (row < 0 || row >= rowsN) continue; const x = c * cell + cell / 2, y = row * cell + cell / 2, ch = set[Math.floor(rnd(c, row, Math.floor(beat * 1.5) + (r === 0 ? Math.floor(f.t * 12) : 0)) * set.length)];
-        let a = Math.pow(1 - r / (trail + 1), 1.4); if (Math.abs(y - cy) < size * 0.65 && Math.abs(x - W / 2) < em / 2 + cell) a *= 0.3; B.alpha(a * (r === 0 ? 1 : 0.8)); drawWord(mono, ch, x, y, cell * 0.95, { fill: r === 0 ? pal.fg : pal.a });
+        let a = Math.pow(1 - r / (trail + 1), 1.4); if (Math.abs(y - cy) < size * 0.65 && Math.abs(x - W / 2) < em / 2 + cell) a *= 0.3; B.alpha(a * (r === 0 ? 1 : 0.8)); drawWord(mono, ch, x, y, cell * 0.95, { fill: r === 0 ? pal.fg : pal.a, deco: true });
       }
     } B.alpha(1);
     const pdec = ease.io(tw(lb, 0.2, 1.8)), shown = decodeF(f, w, pdec, f.t, cue), fade = 1 - tw(lb, 3.6, 0.4), pw = em + cell * 2, ph = size * 1.3;

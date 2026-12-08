@@ -7,7 +7,7 @@ export const MAX_BYTES = 60 * 1024 * 1024, MAX_SECONDS = 600, PEAK_COLS = 720;
 const AUDIO_EXT = /\.(mp3|wav|wave|ogg|oga|opus|m4a|aac|flac|webm|mp4)$/i;
 export const isAudioFile = (f: { name: string; type: string }) => f.type.startsWith('audio/') || AUDIO_EXT.test(f.name);
 /** the tempo a template can run at: fold half and double time into 60..180 */
-export const foldBpm = (b: number) => { let x = b; while (x < 60) x *= 2; while (x > 180) x /= 2; return Math.round(x); };
+export const foldBpm = (b: number) => { if (!(b > 0) || !isFinite(b)) return 120; let x = b; while (x < 60) x *= 2; while (x > 180) x /= 2; return Math.round(x); };
 
 export function peaksOf(ch: Float32Array, cols = PEAK_COLS): Float32Array {
   const out = new Float32Array(cols), step = Math.max(1, Math.floor(ch.length / cols));

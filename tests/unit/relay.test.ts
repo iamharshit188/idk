@@ -3,7 +3,7 @@ import { LIMITS, Relay, cleanColor, cleanId, cleanRoom, sanitizeEvent } from '@/
 import { zip, crc32 } from '@/lib/platform/zip';
 
 const mkClient = () => { const got: string[] = []; return { got, send: (s: string) => { got.push(s); }, close: () => { got.push('CLOSED'); } }; };
-const join = (r: Relay, room: string, id: string, c = mkClient()) => { const j = r.join(room, id, 'n', '#abcdef', c.send, c.close); if ('status' in j) throw new Error(j.msg); return { ...c, leave: j.leave }; };
+const join = (r: Relay, room: string, id: string, c = mkClient()) => { const j = r.join(room, id, 'n', '#abcdef', c.send, c.close); if ('status' in j) throw new Error(j.msg); return { ...c, leave: j.leave, pub: j.pub }; };
 const evs = (got: string[], ev: string) => got.filter(g => g.startsWith(`event: ${ev}\n`)).map(g => JSON.parse(g.split('data: ')[1]));
 
 describe('sanitizeEvent', () => {
@@ -34,13 +34,13 @@ describe('Relay', () => {
   it('relays to others, never back to the sender', () => {
     const r = new Relay(), a = join(r, 'g', 'a'), b = join(r, 'g', 'b');
     expect(r.post('g', 'a', { ev: 'p', payload: { x: 0.2, y: 0.3 } })).toBe(204);
-    expect(evs(b.got, 'p')).toEqual([{ i: 'a', x: 0.2, y: 0.3 }]); expect(evs(a.got, 'p')).toEqual([]);
+    expect(evs(b.got, 'p')).toEqual([{ i: a.pub, x: 0.2, y: 0.3 }]); expect(evs(a.got, 'p')).toEqual([]);
   });
   it('rooms are isolated', () => { const r = new Relay(), a = join(r, 'one', 'a'), b = join(r, 'two', 'b'); r.post('one', 'a', { ev: 'r', payload: { x: 0.5, y: 0.5 } }); expect(evs(b.got, 'r')).toEqual([]); expect(evs(a.got, 'r')).toEqual([]); });
   it('presence updates on join and leave', () => {
     const r = new Relay(), a = join(r, 'g', 'a'), b = join(r, 'g', 'b');
-    expect(Object.keys(evs(a.got, 'presence').pop())).toEqual(['a', 'b']);
-    b.leave(); expect(Object.keys(evs(a.got, 'presence').pop())).toEqual(['a']);
+    expect(Object.keys(evs(a.got, 'presence').pop())).toEqual([a.pub, b.pub]);
+    b.leave(); expect(Object.keys(evs(a.got, 'presence').pop())).toEqual([a.pub]);
     a.leave(); expect(r.rooms.size).toBe(0);
   });
   it('unknown sender 404, bad event 400, rate limit 429 then recovers', () => {
@@ -57,6 +57,16 @@ describe('Relay', () => {
     const j = r2.join('overflow', 'a', 'n', '#000000', () => {}, () => {}); expect('status' in j && j.status).toBe(503);
   });
   it('reconnecting with the same id replaces and closes the old stream', () => { const r = new Relay(), a = join(r, 'g', 'a'); join(r, 'g', 'a'); expect(a.got).toContain('CLOSED'); a.leave(); expect(r.stats().clients).toBe(1); });
+  it('the public id differs from the secret id, so the roster never reveals what posts are accepted under', () => {
+    const r = new Relay(), a = join(r, 'g', 'secret1'); expect(a.pub).not.toContain('secret1'); expect(JSON.stringify(evs(a.got, 'presence'))).not.toContain('secret1');
+    expect(r.post('g', a.pub, { ev: 'p', payload: { x: 0, y: 0 } })).toBe(404);
+  });
+  it('rejoining with the same id keeps the room alive and the old stream closing never removes it', () => {
+    const r = new Relay(), a = join(r, 'rj', 'alice'), a2 = join(r, 'rj', 'alice'); expect(a.got).toContain('CLOSED'); expect(r.rooms.has('rj')).toBe(true); expect(r.post('rj', 'alice', { ev: 'p', payload: { x: 0, y: 0 } })).toBe(204);
+    const b = join(r, 'rj', 'bob'); expect(evs(a2.got, 'presence').pop()).toHaveProperty(b.pub); a.leave(); expect(r.rooms.has('rj')).toBe(true); expect(r.post('rj', 'bob', { ev: 'p', payload: { x: 0, y: 0 } })).toBe(204);
+    expect(a2.pub).toBe(a.pub);
+  });
+  it('typing events refuse invisible and bidi characters', () => { for (const ch of ['\u202e', '\u200b', '\u2028', '\ud800']) expect(sanitizeEvent('t', { k: 'a', ch }, 'a')).toBeNull(); expect(sanitizeEvent('t', { k: 'a', ch: 'é' }, 'a')).not.toBeNull(); });
   it('a dead client does not break broadcast', () => { const r = new Relay(), bad = { send: () => { throw new Error('x'); }, close: () => {} }; r.join('g', 'bad', 'n', '#000000', bad.send, bad.close); const b = join(r, 'g', 'b'); expect(() => r.post('g', 'b', { ev: 'r', payload: { x: 0.1, y: 0.1 } })).not.toThrow(); expect(b.got.length).toBeGreaterThan(0); });
   it('requires an id', () => { const r = new Relay(); expect('status' in r.join('g', '', 'n', '#000000', () => {}, () => {})).toBe(true); });
 });

@@ -506,7 +506,7 @@ try {
   await check('reduced motion renders without errors', async () => {
     const m = await browser.newContext({ reducedMotion: 'reduce' }); const q = await open(m, '/'); await q.keyboard.type('calm'); await waitText(q, 'calm'); await q.waitForTimeout(500); eq(await q.evaluate(() => window.__tg.app.reduced), true); await m.close();
   });
-  await check('resizing the window keeps the garden', async () => { await p.click('[data-testid=mode-garden]'); await p.keyboard.press('Enter'); await p.keyboard.type('resize'); await p.setViewportSize({ width: 500, height: 900 }); await p.waitForTimeout(300); eq(await text(p), 'resize'); eq(await p.evaluate(() => window.__tg.app.W), 500); await p.setViewportSize({ width: 1280, height: 760 }); });
+  await check('resizing the window keeps the garden', async () => { await p.click('[data-testid=mode-garden]'); await p.focus('[data-testid=input]'); await p.keyboard.press('Enter'); await p.keyboard.type('resize'); await p.setViewportSize({ width: 500, height: 900 }); await p.waitForTimeout(300); eq(await text(p), 'resize'); eq(await p.evaluate(() => window.__tg.app.W), 500); await p.setViewportSize({ width: 1280, height: 760 }); });
   await check('pointer modes: draw paints small flowers, off keeps the mouse inert, visitors restore', async () => {
     await p.click('[data-testid=mode-garden]'); const box = await p.$eval('.stage', e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }); const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
     await p.click('[data-testid=ptr-draw]'); await p.evaluate(() => { window.__tg.app.planted = []; });
