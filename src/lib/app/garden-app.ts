@@ -20,15 +20,26 @@ export const SCALE_FLOOR = 0.75;
  * One step of the garden's frame governor (pure, so it can be tested), run about once a second.
  * Script-bound (over 11 ms of script a frame): resolution steps down to CSS pixels at most, since fewer pixels barely help script.
  * Raster-bound (frames arrive 1.4x later than the rate allows while script is cheap): it may go a little below CSS pixels.
- * Fast (under 4.5 ms and on time): steps back up. Three heavy checks at the floor (over 14 ms, or late) ask for the 30 fps cap; cheap frames (under 7 ms, on time) release it.
+ * Fast (under 4.5 ms and on time): steps back up. While capped, 1.2x late already counts as raster-bound. Three heavy checks at the floor (over 14 ms, or late) ask for the 30 fps cap; cheap frames (under 7 ms, on time) release it.
  */
-export function govern(g: { scale: number; dpr: number; ms: number; gap: number; slowN: number }): { scale: number; slowN: number; cap: boolean; release: boolean } {
-  const css = Math.min(1, 1 / (g.dpr || 1)), slowJs = g.ms > 11, slowRaster = !slowJs && g.gap > 1.4, slow = slowJs || slowRaster, floor = slowRaster ? css * SCALE_FLOOR : css;
+export function govern(g: { scale: number; dpr: number; ms: number; gap: number; slowN: number; capped?: boolean }): { scale: number; slowN: number; cap: boolean; release: boolean } {
+  // capped (saver or measured slow): a third of frames a vsync late (gap 1.2) already counts, so a resolution raised in a cheap moment comes back down (to CSS pixels; below them only past 1.4)
+  const css = Math.min(1, 1 / (g.dpr || 1)), slowJs = g.ms > 11, slowRaster = !slowJs && g.gap > (g.capped ? 1.2 : 1.4), slow = slowJs || slowRaster, floor = slowRaster && g.gap > 1.4 ? css * SCALE_FLOOR : css;
   let scale = g.scale, slowN = g.slowN;
   if (slow && scale > floor + 1e-6) scale = Math.max(floor, scale - 0.25);
   else if (g.ms < 4.5 && g.gap < 1.12 && scale < 1) scale = Math.min(1, scale + 0.125);
   const heavy = g.ms > 14 || g.gap > 1.4; if (heavy && g.scale <= floor + 1e-6) slowN++; else if (!heavy) slowN = 0;
   return { scale, slowN, cap: slowN >= 3, release: !slow && g.ms < 7 && g.gap < 1.15 };
+}
+/**
+ * Minimum ms between drawn frames (pure, so it can be tested). Busy: 12 (every vsync up to about 80 fps). Capped (battery saver, or slow even at the lowest
+ * resolution): 30. Quiet (no input for 3 s, nothing moving but the wind): 30, then 46 after 20 s. Quiet and capped: 46, then 66 after 20 s, so an idle weak device
+ * draws the slow sway at 15-20 fps instead of spending most of a core on it.
+ */
+export function frameGate(quiet: boolean, capped: boolean, idleMs: number): number {
+  const long = idleMs > 20000;
+  if (quiet && capped) return long ? 66 : 46;
+  return quiet || capped ? (long ? 46 : 30) : 12;
 }
 /** what the mouse does on the canvas: summon visitors and plant roses, draw a trail of flowers, or nothing at all */
 export type MouseMode = 'play' | 'draw' | 'off';
@@ -91,7 +102,7 @@ export class GardenApp {
     const loop = (t: number) => {
       if (!this.running) return; this.raf = requestAnimationFrame(loop);
       const d = t - prevTs; prevTs = t; if (d > 3 && d < 34) this.iv = this.iv ? Math.min(this.iv * 1.002, d) : d; // the display's own frame interval
-      const gate = this.relaxed(t) ? (t - this.lastAct > 20000 ? 46 : 30) : 12; if (t - this.lastDraw < gate) return;
+      const gate = frameGate(this.quiet(t), this.capped, t - this.lastAct); if (t - this.lastDraw < gate) return;
       // how late this frame is against the rate the gate allows: on a software canvas the drawing cost lands in raster after frame() returns, so JS time alone misses it
       const since = t - this.lastDraw, want = this.iv ? this.iv * Math.max(1, Math.ceil((gate - 1) / this.iv)) : gate; if (this.lastDraw && since < 250) this.gap = this.gap * 0.9 + Math.min(3, since / want) * 0.1;
       this.lastDraw = t; const c0 = performance.now(); this.frame(t); this.tune(performance.now() - c0);
@@ -103,13 +114,15 @@ export class GardenApp {
   get active() { return this.running; }
   /** a peer whose pointer moved in the last 3 s keeps the loop at full rate; quiet or hidden peers do not */
   private peerLive(t: number) { for (const p of this.peers.values()) if (!p.hidden && (t - p.seen < 3000 || Math.abs(p.x - p.ox) + Math.abs(p.y - p.oy) > 0.5)) return true; return false; }
-  private relaxed(t: number) { return this.saver || (this.autoCap && !this.saverChosen) || (t - this.lastAct > 3000 && !this.fauna.critters.length && !this.replaying && !this.zenOn && !this.peerLive(t) && !this.planted.some(p => t - p.born < 2600)); }
+  private quiet(t: number) { return t - this.lastAct > 3000 && !this.fauna.critters.length && !this.replaying && !this.zenOn && !this.peerLive(t) && !this.planted.some(p => t - p.born < 2600); }
+  /** battery saver on, or frames stayed slow at the lowest resolution: 30 fps cap and the lite drawing (leaves without the art finish, sparser ferns) */
+  get capped() { return this.saver || (this.autoCap && !this.saverChosen); }
   /** display frame interval (ms) and how late drawn frames arrive against the gate's rate (1 = on time), both measured in the loop */
   private iv = 0; private gap = 1;
   /** backing-scale governor: steps down when frames cost too much script time or arrive late, up when both are comfortably cheap */
   private tune(ms: number) {
     this.ema = this.ema ? this.ema * 0.92 + ms * 0.08 : ms; if (this.frames % 30) return;
-    const r = govern({ scale: this.scale, dpr: this.dpr, ms: this.ema, gap: this.gap, slowN: this.slowN });
+    const r = govern({ scale: this.scale, dpr: this.dpr, ms: this.ema, gap: this.gap, slowN: this.slowN, capped: this.capped });
     if (r.scale !== this.scale) { this.scale = r.scale; this.fit(); this.gap = 1; }
     this.slowN = r.slowN;
     if (r.cap && !this.autoCap) { this.autoCap = true; if (this.ema > 14 || this.gap > 1.4) noteSlow(); } else if (r.release) this.autoCap = false;
@@ -222,7 +235,7 @@ export class GardenApp {
     sc.step(t, dt); const C = resolvePalette(s);
     if (!s.transparent && STATIC_BG.has(s.bg)) this.drawStaticBg(C, e); else drawBackground(B, s.bg, C, this.W, this.H, t, s.transparent);
     const near = s.lean && this.mouse !== 'off' && !this.reduced && this.pointer ? (() => { const p = this.pointer!; return [p.x, p.y] as [number, number]; }) : undefined;
-    this.rend.render(B, t, sc.opts({ face: s.lean && !this.reduced, wind: this.reduced ? 0 : s.wind, boil: s.boil && !this.reduced, near, perchOn: true }));
+    this.rend.render(B, t, sc.opts({ face: s.lean && !this.reduced, wind: this.reduced ? 0 : s.wind, boil: s.boil && !this.reduced, near, perchOn: true, lite: this.capped }));
     this.drawPlanted(t, C);
     this.fauna.draw(B, t, sc.Sd, C, this.W, this.H, this.rend.perch);
     if (!this.reduced) { this.amb.update(s.ambient, dt, this.W, this.H, this.rend.perch, t); this.amb.draw(B, s.ambient, C, t); }

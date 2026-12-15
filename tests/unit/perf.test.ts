@@ -104,3 +104,42 @@ describe('garden frame cap threshold', () => {
     expect(g.scale).toBe(0.5); expect(cap).toBe(false);
   });
 });
+describe('garden frame gate', () => {
+  it('busy frames run at full rate; quiet or capped at about 30 fps; quiet and capped at 15-20 fps', async () => {
+    const { frameGate } = await import('@/lib/app/garden-app');
+    expect(frameGate(false, false, 0)).toBe(12); expect(frameGate(false, false, 60000)).toBe(12);
+    expect(frameGate(true, false, 5000)).toBe(30); expect(frameGate(false, true, 5000)).toBe(30);
+    expect(frameGate(true, false, 25000)).toBe(46); expect(frameGate(false, true, 25000)).toBe(46);
+    expect(frameGate(true, true, 5000)).toBe(46); expect(frameGate(true, true, 25000)).toBe(66);
+  });
+});
+describe('garden governor while capped', () => {
+  it('a capped loop steps resolution down at 1.2x late; an uncapped one waits for 1.4x', async () => {
+    const { govern } = await import('@/lib/app/garden-app');
+    expect(govern({ scale: 0.75, dpr: 2, ms: 6, gap: 1.3, slowN: 0 }).scale).toBe(0.75);
+    expect(govern({ scale: 0.75, dpr: 2, ms: 6, gap: 1.3, slowN: 0, capped: true }).scale).toBe(0.5);
+  });
+});
+describe('lite garden drawing (live view on slow devices only)', () => {
+  it('draws fewer shapes than the full look, and only when asked (exports and the SVG renderer never pass it)', async () => {
+    const { Scene } = await import('@/engine/garden/scene'); const { Renderer } = await import('@/engine/draw/render'); const { DEFAULTS, sanitize } = await import('@/engine/config/settings');
+    const s = sanitize({ ...DEFAULTS, leaf: 'fern', finish: 'cut', bloom: 'hibiscus' }), sc = new Scene(F, s); sc.setSize(800, 500); for (const ch of 'grow slowly') sc.add(ch, -1e5); sc.relayout(true);
+    const draw = (lite?: boolean) => { const B = new SvgBackend(F); new Renderer().render(B, 0, sc.opts({ face: false, wind: 0, lite })); return B.parts.length; };
+    const full = draw(), lite = draw(true); expect(draw(false)).toBe(full); expect(lite).toBeLessThan(full * 0.8); expect(lite).toBeGreaterThan(full * 0.2);
+  });
+  it('a capped governor drops below CSS pixels only when frames are more than 1.4x late', async () => {
+    const { govern, SCALE_FLOOR } = await import('@/lib/app/garden-app');
+    expect(govern({ scale: 0.5, dpr: 2, ms: 6, gap: 1.3, slowN: 0, capped: true }).scale).toBe(0.5);
+    expect(govern({ scale: 0.5, dpr: 2, ms: 6, gap: 1.6, slowN: 0, capped: true }).scale).toBe(0.5 * SCALE_FLOOR);
+  });
+});
+describe('trace without temporary arrays', () => {
+  it('emits exactly the commands of the midpoint form it replaced', async () => {
+    const { trace } = await import('@/engine/core/geom'); type P = [number, number];
+    const mid = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const old = (p: P[], closed: boolean) => { const o: number[][] = [], n = p.length; if (n < 2) return o; if (closed) { const s = mid(p[n - 1], p[0]); o.push([s[0], s[1]]); for (let i = 0; i < n; i++) { const q = mid(p[i], p[(i + 1) % n]); o.push([p[i][0], p[i][1], q[0], q[1]]); } o.push([]); } else { o.push([p[0][0], p[0][1]]); for (let i = 1; i < n - 1; i++) { const q = mid(p[i], p[i + 1]); o.push([p[i][0], p[i][1], q[0], q[1]]); } o.push([p[n - 1][0], p[n - 1][1]]); } return o; };
+    const rec = (p: P[], closed: boolean) => { const o: number[][] = []; trace({ moveTo: (x, y) => o.push([x, y]), lineTo: (x, y) => o.push([x, y]), quadraticCurveTo: (a, b, x, y) => o.push([a, b, x, y]), closePath: () => o.push([]) }, p, closed); return o; };
+    let seed = 3; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 900 - 300;
+    for (let n = 0; n < 30; n++) { const p: P[] = Array.from({ length: n }, () => [r(), r()]); for (const c of [true, false]) expect(rec(p, c)).toEqual(old(p, c)); }
+  });
+});

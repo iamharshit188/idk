@@ -15,6 +15,8 @@ export interface RenderOpts {
   boil: boolean; recoil: number; speed: number; wither: number; face: boolean; wind: number; weight: number;
   textAll?: boolean; warp?: (x: number, y: number, l: Letter) => Pt; rotw?: (e: El) => number; perchOn?: boolean; noKick?: boolean;
   near?: (x: number, y: number) => Pt | null; bloomSize?: number; leafSize?: number; finish?: FinishId;
+  /** live view on a slow device only (battery saver or measured slow; never exports): leaves skip the art finish, ferns draw 4 leaflet pairs instead of 7, the wash finish drops its faint outline. About 1.4-1.8x the frame rate of the themed gardens at 6x CPU with no GPU */
+  lite?: boolean;
 }
 export { mixHex, lum };
 /** backgrounds whose picture does not change with time (a live view may paint them once and copy them); a unit test holds this */
@@ -91,7 +93,7 @@ export function drawBackground(B: Backend, kind: BgId, C: Palette, W: number, H:
 }
 
 export class Renderer {
-  perch: Perch[] = []; fa = new Map<number, [number, number]>(); private _now = 0;
+  perch: Perch[] = []; fa = new Map<number, [number, number]>(); private _now = 0; private raw: Backend | null = null;
   /** per-frame jitter (hand-drawn "boil") */
   private jit(id: number, f: number, amp: number): [number, number, number] { return amp ? [(hash1(id * 1.37 + f * 7.13) * 2 - 1) * amp, (hash1(id * 2.71 + f * 3.11) * 2 - 1) * amp, (hash1(id * 5.3 + f * 1.7) * 2 - 1) * 0.035] : [0, 0, 0]; }
   private wpt(st: RenderOpts, l: Letter, x: number, y: number): Pt {
@@ -135,7 +137,7 @@ export class Renderer {
     if (st.leaf === 'fern') {
       const spine: Pt[] = []; for (let i = 0; i <= 8; i++) spine.push(ax(i / 8));
       B.stroke(spine, C.stem, Math.max(0.8, L * 0.025));
-      const pairs = 7; for (let i = 1; i <= pairs; i++) { const u = i / (pairs + 1), q = ax(u), len = L * 0.3 * (1 - u * 0.75); for (const sd of [-1, 1]) B.fill(petal(q[0], q[1], a + sd * 1.0, len, len * 0.3, 7), C.stem); }
+      const pairs = st.lite ? 4 : 7; for (let i = 1; i <= pairs; i++) { const u = i / (pairs + 1), q = ax(u), len = L * 0.3 * (1 - u * 0.75); for (const sd of [-1, 1]) B.fill(petal(q[0], q[1], a + sd * 1.0, len, len * 0.3, 7), C.stem); }
       B.fill(petal(ax(0.9)[0], ax(0.9)[1], a, L * 0.12, L * 0.04, 6), C.stem); return;
     }
     const s1: Pt[] = [], s2: Pt[] = [];
@@ -151,7 +153,7 @@ export class Renderer {
   }
   private drawEl(B: Backend, e: El, l: Letter, age: number, kk: number, st: RenderOpts, f: number, amp: number) {
     const sz = st.S, jt = this.jit(e.id, f, amp), wx = (x: number, y: number) => this.wpt(st, l, l.x + x * sz + jt[0], l.y + y * sz + jt[1]), rw = st.rotw ? st.rotw(e) : 0;
-    if (e.k === 'leaf') { const le = e as LeafEl, sc = spring((age - le.d0) / 1000, 7, 15) * kk; if (sc <= 0) return; const p = wx(le.x, le.y); this.leaf(B, st, p[0], p[1], le.a + jt[2] + rw, le.L * sz * sc * (st.leafSize || 1), le.bend); }
+    if (e.k === 'leaf') { const le = e as LeafEl, sc = spring((age - le.d0) / 1000, 7, 15) * kk; if (sc <= 0) return; const p = wx(le.x, le.y); this.leaf(st.lite && this.raw ? this.raw : B, st, p[0], p[1], le.a + jt[2] + rw, le.L * sz * sc * (st.leafSize || 1), le.bend); }
     else if (e.k === 'bloom') {
       const be = e as BloomEl, a = age - be.d0; if (a < 0 || kk <= 0.001) return;
       const kind = kindFor(st.bloom, be.kr), p = wx(be.x, be.y), tl = st.face && kind === 'rose' ? this.faceTurn(st, be, p[0], p[1]) : null;
@@ -181,7 +183,7 @@ export class Renderer {
     }
     const f = st.boil ? Math.floor(now / 120) : 0, amp = st.boil ? Math.max(0.8, sz * 0.01) : 0, sp = st.speed;
     const kd = (l: Letter) => (l.dead != null ? 1 - easeOut((now - l.dead) / st.wither) : 1);
-    const FB: Backend = st.finish && st.finish !== 'flat' ? new FinishBackend(B, st.finish, st.C.bg, sz) : B;
+    const FB: Backend = st.finish && st.finish !== 'flat' ? new FinishBackend(B, st.finish, st.C.bg, sz, !!st.lite) : B; this.raw = B;
     const pass = (layer: number) => {
       for (const l of L) {
         if (l.ch === ' ') continue;

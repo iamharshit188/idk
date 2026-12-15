@@ -1,16 +1,16 @@
 import { TAU, clamp } from '@/engine/core/rng';
 export type Pt = [number, number];
 export interface PathSink { moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; quadraticCurveTo(a: number, b: number, x: number, y: number): void; closePath(): void }
-const mid = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+/** smooth path through the midpoints of p (hot: runs for every shape of every frame, so no temporary arrays) */
 export function trace(c: PathSink, p: Pt[], closed: boolean) {
   const n = p.length; if (n < 2) return;
   if (closed) {
-    const s = mid(p[n - 1], p[0]); c.moveTo(s[0], s[1]);
-    for (let i = 0; i < n; i++) { const q = mid(p[i], p[(i + 1) % n]); c.quadraticCurveTo(p[i][0], p[i][1], q[0], q[1]); }
+    let a = p[n - 1], b = p[0]; c.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    for (let i = 0; i < n; i++) { a = p[i]; b = p[i + 1 < n ? i + 1 : 0]; c.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
     c.closePath();
   } else {
     c.moveTo(p[0][0], p[0][1]);
-    for (let i = 1; i < n - 1; i++) { const q = mid(p[i], p[i + 1]); c.quadraticCurveTo(p[i][0], p[i][1], q[0], q[1]); }
+    for (let i = 1; i < n - 1; i++) { const a = p[i], b = p[i + 1]; c.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
     c.lineTo(p[n - 1][0], p[n - 1][1]);
   }
 }

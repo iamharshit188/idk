@@ -126,7 +126,7 @@ export const Drawer = memo(function Drawer(p: DrawerProps) {
               <p className="muted">{p.mouse === 'play' ? 'Click for a visitor, double-click to plant a rose.' : p.mouse === 'draw' ? 'Press and drag to paint a trail of flowers.' : 'The pointer is free: nothing spawns, nothing leans.'}</p></div>
             <Toggle label="Lean toward pointer" value={s.lean} onChange={v => set({ lean: v })} hint="Flowers turn to face the cursor" />
             <Toggle label="Show hints" value={s.hints} onChange={v => set({ hints: v })} />
-            <Toggle label="Battery saver" value={p.saver} onChange={p.setSaver} hint="Caps the garden at 30 fps" />
+            <Toggle label="Battery saver" value={p.saver} onChange={p.setSaver} hint="30 fps, slower when idle, plainer leaves. Exports are unchanged" />
           </Section>
         </>}
         {p.tab === 'palette' && <div role="radiogroup" aria-label="Palettes" onKeyDown={onRadioKeys}>

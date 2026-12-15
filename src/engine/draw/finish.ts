@@ -12,7 +12,7 @@ const disc = (x: number, y: number, r: number): Pt[] => { const o: Pt[] = []; fo
  */
 export class FinishBackend implements Backend {
   private a = 1; private dark: boolean; private w: number;
-  constructor(private B: Backend, private kind: FinishId, private bg: string, S: number) { this.dark = lum(bg) < 0.45; this.w = Math.max(0.7, S * 0.0055); }
+  constructor(private B: Backend, private kind: FinishId, private bg: string, S: number, /** live lite drawing: wash skips its faint outline */ private lite = false) { this.dark = lum(bg) < 0.45; this.w = Math.max(0.7, S * 0.0055); }
   private inkOf(col: string) { return this.dark ? mixHex(col, '#FFFFFF', 0.55) : mixHex(col, '#000000', 0.52); }
   private ring(p: Pt[], col: string, w: number, k: number) { this.B.alpha(this.a * k); this.B.stroke([...p, p[0]], col, w); this.B.alpha(this.a); }
   fill(p: Pt[], col: string) {
@@ -21,7 +21,7 @@ export class FinishBackend implements Backend {
       case 'ink': B.fill(p, col); this.ring(p, this.inkOf(col), this.w, 0.85); break;
       case 'wash': {
         const c = centroid(p); B.alpha(a * 0.26); B.fill(p.map(q => [c[0] + (q[0] - c[0]) * 1.09, c[1] + (q[1] - c[1]) * 1.09] as Pt), col);
-        B.alpha(a * 0.78); B.fill(p, col); B.alpha(a); this.ring(p, mixHex(col, this.dark ? '#FFFFFF' : '#000000', 0.3), this.w * 0.9, 0.3); break;
+        B.alpha(a * 0.78); B.fill(p, col); B.alpha(a); if (!this.lite) this.ring(p, mixHex(col, this.dark ? '#FFFFFF' : '#000000', 0.3), this.w * 0.9, 0.3); break;
       }
       case 'cut': { const d = this.w * 2.4; B.alpha(a * 0.24); B.fill(p.map(q => [q[0] + d, q[1] + d * 1.3] as Pt), '#000000'); B.alpha(a); B.fill(p, col); break; }
       case 'line': B.alpha(a * 0.15); B.fill(p, col); B.alpha(a); this.ring(p, col, this.w * 1.15, 1); break;

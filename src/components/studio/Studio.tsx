@@ -9,7 +9,7 @@ import { resolvePalette } from '@/engine/config/theme';
 import { lum } from '@/engine/core/color';
 import { GardenApp, type MouseMode } from '@/lib/app/garden-app';
 import { quotesFor, ZEN_DESC, ZEN_LABELS, ZEN_SETS, type ZenSet } from '@/engine/zen/quotes';
-import { clientFonts, loadFont } from '@/lib/platform/fonts-client';
+import { clientFonts, loadFont, warmParser } from '@/lib/platform/fonts-client';
 import { LiveClient, randomName, type Roster } from '@/lib/live/client';
 import { lastWord } from '@/lib/app/history';
 import { clientTier } from '@/lib/platform/tier';
@@ -24,6 +24,8 @@ const KineticView = dynamic(() => import('@/components/studio/KineticView').then
 import * as Ic from '@/components/ui/icons';
 import { radioKeys, rovingTab } from '@/components/ui/roving';
 const onRadioKeys = radioKeys();
+// the garden cannot draw letters until opentype.js has parsed the font: start its download with this script, not after hydration (the font itself is preloaded in the layout)
+if (typeof window !== 'undefined') warmParser();
 const PACES = [['Slow', 0.65], ['Steady', 1], ['Fast', 1.6]] as const;
 
 type Mode = 'garden' | 'poster' | 'kinetic' | 'zen';
