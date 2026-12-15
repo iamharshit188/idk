@@ -4,7 +4,7 @@ import { CanvasBackend } from '@/engine/draw/backend';
 import { ASPECTS, FONT_IDS, PICKER_FONTS, type AspectId } from '@/engine/config/settings';
 import { K_BARS, K_BEHAVIORS, K_BLUR, K_CASES, K_DEFAULTS, K_INKS, K_MAX_LYRIC_TEXT, K_MAX_TEXT, K_MAX_WORDS, K_MIX, K_MOODS, K_PALETTES, K_PATTERNS, K_PICKER_PALETTES, WORD_EDIT_NONE, isNeutral, limitText, type KSettings, type WordEdit } from '@/engine/kinetic/config';
 import { K_TEMPLATE_GROUPS, PICKER_TEMPLATES } from '@/engine/kinetic/templates';
-import { TEMPLATES, caseOf, cleanK, kWords, kLyr, probeJob, probeWords, recase, kFont, skipped, kPattern, kSize, loopSeconds, renderKinetic, renderKineticSvg, templateById } from '@/engine/kinetic/render';
+import { type Probe, TEMPLATES, caseOf, cleanK, kWords, kLyr, probeJob, probeKey, probeWords, recase, kFont, skipped, kPattern, kSize, loopSeconds, renderKinetic, renderKineticSvg, templateById } from '@/engine/kinetic/render';
 import type { WordHit } from '@/engine/kinetic/kit';
 import { remapEdits } from '@/engine/kinetic/remap';
 import { energyOf, levelAt, makeLyricWarp, makeWarp } from '@/engine/kinetic/sync';
@@ -63,7 +63,7 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
   useEffect(() => { panelEl.current?.scrollTo({ top: 0 }); }, [tab]);
   const kTabKey = (e: React.KeyboardEvent) => { const i = KTABS.findIndex(t => t[0] === tab), map: Record<string, number> = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: KTABS.length - 1 }; if (!(e.key in map)) return; const n = map[e.key]; e.preventDefault(); const t = KTABS[(n + KTABS.length) % KTABS.length][0]; setTab(t); document.getElementById(`ktab-${t}`)?.focus(); };
   const [trk, setTrk] = useState<Track | null>(null), [useTrk, setUseTrk] = useState(true), [trkBusy, setTrkBusy] = useState(false), [trkProg, setTrkProg] = useState(0), [trkErr, setTrkErr] = useState('');
-  const [edit, setEdit] = useState(false), [sel, setSel] = useState<number | null>(null), [probe, setProbe] = useState<({ t: number; area: number; on: number } | null)[]>([]), [hitSet, setHitSet] = useState<HitSet | null>(null), editT = useRef(0), editRef = useRef(false), selRef = useRef<number | null>(null), hitsRef = useRef<HitSet | null>(null);
+  const [edit, setEdit] = useState(false), [sel, setSel] = useState<number | null>(null), [probeSt, setProbe] = useState<{ key: string; p: Probe }>({ key: '', p: [] }), [hitSet, setHitSet] = useState<HitSet | null>(null), editT = useRef(0), editRef = useRef(false), selRef = useRef<number | null>(null), hitsRef = useRef<HitSet | null>(null);
   editRef.current = edit; selRef.current = sel;
   const tracked = !!trk && useTrk, trkRef = useRef<Track | null>(null), warpRef = useRef<((t: number) => number) | null>(null), trackedRef = useRef(false);
   /** a weak device starts the preview at its cheapest motion blur and a lower resolution; the governor raises both when frames are cheap. Exports always render at full quality. */
@@ -104,7 +104,7 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
   const stageEl = useRef<HTMLDivElement>(null), [avail, setAvail] = useState<[number, number] | null>(null), [res, setRes] = useState(lowStart ? 0.75 : 1), vis = useRef(true), readyRef = useRef(false); readyRef.current = ready;
   useEffect(() => {
     const el = stageEl.current; if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => { const w = Math.floor(el.clientWidth - 32), h = Math.floor(el.clientHeight - 28); setAvail(a => (a && a[0] === w && a[1] === h) || w < 40 || h < 40 ? a : [w, h]); }); ro.observe(el); return () => ro.disconnect();
+    const ro = new ResizeObserver(() => { const cs = getComputedStyle(el), w = Math.floor(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)), h = Math.floor(el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)); /* the padding differs per layout (phone, landscape) */ setAvail(a => (a && a[0] === w && a[1] === h) || w < 40 || h < 40 ? a : [w, h]); }); ro.observe(el); return () => ro.disconnect();
   }, []);
   useEffect(() => { const c = cv.current; if (!c || typeof IntersectionObserver === 'undefined') return; const io = new IntersectionObserver(e => { vis.current = e[e.length - 1].isIntersecting; }); io.observe(c); return () => io.disconnect(); }, []);
   const size = useMemo(() => kSize(k), [k.aspect]), [aw, ah] = size;
@@ -193,11 +193,13 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
   const [moment, setMoment] = useState(3.55), spbE = 60 / k.bpm / Math.max(0.01, k.pace);
   const goBeat = (beatPos: number) => { setMoment(beatPos); editT.current = beatPos * spbE; };
   useEffect(() => { editT.current = moment * spbE; }, [moment, spbE]);
+  /** the probe of the current text and template; null while it is being worked out (an older one would put words at the wrong moments) */
+  const pk = probeKey(k), probe: Probe | null = probeSt.key === pk ? probeSt.p : null;
   useEffect(() => {
     // spread over idle slices: a long loop on a slow device would otherwise block a frame for 100 ms or more
-    if (!ready || !active) return; let cancel = () => {}; const id = window.setTimeout(() => { let job: ReturnType<typeof probeJob> | null = null; try { job = probeJob(clientFonts, kRef.current, 3); } catch { setProbe([]); return; } cancel = runIdle(b => { try { return job!.run(b); } catch { job = null; return true; } }, () => setProbe(job ? job.result() : [])); }, edit ? 120 : 450); return () => { clearTimeout(id); cancel(); };
-  }, [edit, ready, active, k.text, k.template, k.font, k.tcase, k.bars, k.bpm, k.pace, k.aspect]);
-  const pickWord = (i: number | null) => { setSel(i); if (i === null) return; let pb = probe; if (!pb.length) { try { pb = probeWords(clientFonts, kRef.current, 3); setProbe(pb); } catch { pb = []; } } const pr = pb[i]; if (pr) goBeat(Math.round(((pr.t / spbE) * 1000)) / 1000); };
+    if (!ready || !active) return; let cancel = () => {}; const id = window.setTimeout(() => { const key = probeKey(kRef.current); let job: ReturnType<typeof probeJob> | null = null; try { job = probeJob(clientFonts, kRef.current, 3); } catch { setProbe({ key, p: [] }); return; } cancel = runIdle(b => { try { return job!.run(b); } catch { job = null; return true; } }, () => setProbe({ key, p: job ? job.result() : [] })); }, edit ? 120 : 450); return () => { clearTimeout(id); cancel(); };
+  }, [edit, ready, active, pk]);
+  const pickWord = (i: number | null) => { setSel(i); if (i === null) return; let pb = probe; if (!pb) { try { pb = probeWords(clientFonts, kRef.current, 3); } catch { pb = []; } setProbe({ key: probeKey(kRef.current), p: pb }); } const pr = pb[i]; if (pr) goBeat(Math.round(((pr.t / spbE) * 1000)) / 1000); };
   const patchWord = useCallback((i: number, p: Partial<WordEdit>, persist: boolean) => { const cur = kRef.current.edits; set({ edits: { ...cur, [i]: { ...(cur[i] ?? WORD_EDIT_NONE), ...p } } }, persist, `edit:${i}:${Object.keys(p).sort().join(',')}`); }, [set]);
   const undoK = useCallback((redo: boolean) => {
     if (recRef.current) return; const h = hist.current, cur = kRef.current, n = redo ? h.redo(cur) : h.undo(cur);
@@ -288,7 +290,7 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
   const lost = ready ? skipped(clientFonts, font, recase(k.text, caseOf(k, tpl))) : 0;
   const loopLen = (k.bars * 4 * 60) / k.bpm / Math.max(0.01, k.pace);
   /** the timeline shows one pass of the phrase: from the start to a beat after the last word lands (templates repeat it through the loop) */
-  const tlSpan = useMemo(() => { const ons = probe.flatMap(x => (x ? [x.on] : [])); if (!ons.length) return loopLen; const last = Math.max(...ons); return last < spbE * 0.5 ? loopLen : Math.min(loopLen, last + spbE); }, [probe, loopLen, spbE]);
+  const tlSpan = useMemo(() => { const ons = (probe ?? []).flatMap(x => (x ? [x.on] : [])); if (!ons.length) return loopLen; const last = Math.max(...ons); return last < spbE * 0.5 ? loopLen : Math.min(loopLen, last + spbE); }, [probe, loopLen, spbE]);
   spanRef.current = tlSpan;
   const pickTpl = (t: KTemplate) => { retempo(t.bpm); set({ template: t.id, bpm: t.bpm }); };
   const timelinePick = (i: number) => { if (!edit) { const b = beat.current; if (playRef.current && b) { b.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); } setTab('words'); setEdit(true); } pickWord(i); };
@@ -387,8 +389,8 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
           {edit && <>
             <div className="field"><div className="lbl">Words<b>{words.length}</b></div>
               <div className="kwords" role="radiogroup" aria-label="Words" onKeyDown={onRadioKeys}>{words.slice(0, K_MAX_WORDS).map((w, i) => (
-                <button key={i} role="radio" aria-checked={sel === i} tabIndex={rovingTab(i, sel ?? -1)} className={'chip' + (sel === i ? ' on' : '') + (k.edits[i] ? ' edited' : '')} onClick={() => pickWord(sel === i ? null : i)} data-testid={`k-word-${i}`}>{w}{k.edits[i]?.h ? ' (hidden)' : ''}{probe.length > 0 && !probe[i] ? ' *' : ''}</button>))}</div>
-              {probe.length > 0 && probe.some(x => !x) && <div className="khint">* Not on screen within this loop. Choose a longer length, or move the moment below.</div>}</div>
+                <button key={i} role="radio" aria-checked={sel === i} tabIndex={rovingTab(i, sel ?? -1)} className={'chip' + (sel === i ? ' on' : '') + (k.edits[i] ? ' edited' : '')} onClick={() => pickWord(sel === i ? null : i)} data-testid={`k-word-${i}`}>{w}{k.edits[i]?.h ? ' (hidden)' : ''}{probe?.length && !probe[i] ? ' *' : ''}</button>))}</div>
+              {!!probe?.length && probe.some(x => !x) && <div className="khint">* Not on screen within this loop. Choose a longer length, or move the moment below.</div>}</div>
             <Slider label="Moment" value={moment} min={0} max={k.bars * 4} step={0.05} onChange={goBeat} fmt={v => (v * spbE).toFixed(1) + ' s'} />
             {sel !== null && sel < words.length ? <div className="kinsp" data-testid="k-inspector" role="group" aria-label={`Edit the word ${words[sel]}`}>
               <div className="lbl">{words[sel]}<b>{k.edits[sel] ? 'Edited' : 'As template'}</b></div>
@@ -418,12 +420,12 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
 });
 
 /** Where each word lands in the loop. Click a word to edit it; while editing, click the track to move the frozen moment. */
-function WordTimeline({ words, probe, loop, edits, sel, editing, onPick, onScrub, headRef }: { words: string[]; probe: ({ t: number; area: number; on: number } | null)[]; loop: number; edits: Record<string, WordEdit>; sel: number | null; editing: boolean; onPick: (i: number) => void; onScrub: (f: number) => void; headRef: React.RefObject<HTMLDivElement | null> }) {
+function WordTimeline({ words, probe, loop, edits, sel, editing, onPick, onScrub, headRef }: { words: string[]; probe: Probe | null; loop: number; edits: Record<string, WordEdit>; sel: number | null; editing: boolean; onPick: (i: number) => void; onScrub: (f: number) => void; headRef: React.RefObject<HTMLDivElement | null> }) {
   const track = useRef<HTMLDivElement>(null), [w, setW] = useState(0);
   useEffect(() => { const el = track.current; if (!el || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, []);
   const { list, rows } = useMemo(() => {
     const ends: number[] = [], out: { i: number; wd: string; px: number; r: number; off: boolean }[] = [];
-    const order = words.map((wd, i) => ({ i, wd, t: probe[i]?.on })).sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity));
+    const order = words.map((wd, i) => ({ i, wd, t: probe?.[i]?.on })).sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity));
     for (const x of order) {
       const off = x.t == null, f = off ? 1 : (((x.t! % loop) + loop) % loop) / loop, ww = Math.min(120, 26 + [...x.wd].length * 7.2), px = Math.max(0, Math.min(f * w, w - ww));
       let r = ends.findIndex(e => e <= px - 4); if (r < 0) r = ends.length < 3 ? ends.length : ends.indexOf(Math.min(...ends)); ends[r] = px + ww; out.push({ i: x.i, wd: x.wd, px, r, off });
@@ -433,7 +435,7 @@ function WordTimeline({ words, probe, loop, edits, sel, editing, onPick, onScrub
   return (
     <div className="ktl" role="group" aria-label="Word timeline" data-testid="k-timeline">
       <div className={'ktl-track' + (editing ? ' scrub' : '')} ref={track} style={{ height: rows * 34 - 6 }} onPointerDown={editing ? e => { if (e.target !== e.currentTarget) return; const r = e.currentTarget.getBoundingClientRect(); onScrub(Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1)))); } : undefined}>
-        {w > 0 && list.map(x => <button key={x.i} type="button" className={'ktl-w' + (sel === x.i ? ' on' : '') + (edits[x.i]?.h ? ' hid' : '') + (x.off ? ' off' : '')} style={{ left: x.px, top: x.r * 34 }} onClick={() => onPick(x.i)} aria-pressed={sel === x.i} aria-label={`Edit the word ${x.wd}`} title={x.off ? 'Not on screen in this loop' : undefined} data-testid={`k-tl-${x.i}`}>{x.wd}</button>)}
+        {w > 0 && probe && list.map(x => <button key={x.i} type="button" className={'ktl-w' + (sel === x.i ? ' on' : '') + (edits[x.i]?.h ? ' hid' : '') + (x.off ? ' off' : '')} style={{ left: x.px, top: x.r * 34 }} onClick={() => onPick(x.i)} aria-pressed={sel === x.i} aria-label={`Edit the word ${x.wd}`} title={x.off ? 'Not on screen in this loop' : undefined} data-testid={`k-tl-${x.i}`}>{x.wd}</button>)}
         <div className="ktl-head" ref={headRef} aria-hidden="true" />
       </div>
     </div>

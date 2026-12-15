@@ -73,6 +73,8 @@ export function renderKineticSvg(fonts: FontStore, s: KSettings, t: number, W?: 
   const [w, h] = W && H ? [W, H] : kSize(s), B = new SvgBackend(fonts); B.view = [w, h]; renderKinetic(B, fonts, s, t, w, h); return B.done(w, h, s.text.slice(0, 60) || 'Kinetic');
 }
 export type Probe = ({ t: number; area: number; on: number } | null)[];
+/** the settings a probe depends on: a probe made under another key is stale (edits, colours and effects do not move words in time) */
+export const probeKey = (s: KSettings) => JSON.stringify([s.text, s.template, s.font, s.tcase, s.bars, s.bpm, s.pace, s.aspect]);
 /**
  * The probe as resumable work: run(budgetMs) renders frames until the budget is spent and returns true once every frame is done.
  * Frames go to a backend that draws nothing (only the hit boxes the drawing code computes are needed), so the cost is the template's

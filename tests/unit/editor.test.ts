@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { serverFonts } from '@/lib/platform/fonts-server';
 import { K_DEFAULTS, WORD_EDIT_NONE, sanitizeEdits, type WordEdit } from '@/engine/kinetic/config';
 import { SvgBackend } from '@/engine/draw/backend';
-import { TEMPLATES, cleanK, kWords, probeWords, renderKinetic, renderKineticSvg, templateById } from '@/engine/kinetic/render';
+import { TEMPLATES, cleanK, kWords, probeKey, probeWords, renderKinetic, renderKineticSvg, templateById } from '@/engine/kinetic/render';
 import type { WordHit } from '@/engine/kinetic/kit';
 import { energyOf, levelAt, makeWarp } from '@/engine/kinetic/sync';
 
@@ -70,6 +70,13 @@ describe('word edits in the render', () => {
 describe('probeWords', () => {
   it('finds a visible moment for the first words of every template', () => {
     for (const t of TEMPLATES) { const s = S({ template: t.id, text: 'one two three four', bars: 8, bpm: t.bpm }), r = probeWords(F, s); expect(r.length).toBe(4); expect(r.filter(Boolean).length, t.id).toBeGreaterThanOrEqual(3); for (const x of r) if (x) { expect(x.t).toBeGreaterThanOrEqual(0); expect(x.t).toBeLessThanOrEqual(s.bars * 4 * 60 / s.bpm); } }
+  });
+  it('a probe is stale once the text, template or timing changes, not for colours or word edits', () => {
+    // the timeline and the editor read the probe of the current settings only; an older one put every word at the previous template's moments
+    const s = S({ template: 'lines', text: 'every word lands' }), k = probeKey(s);
+    for (const o of [{ text: 'every word' }, { template: 'slam' }, { font: 'serif' }, { tcase: 'lower' }, { bars: 16 }, { bpm: 90 }, { pace: 2 }, { aspect: '16:9' }]) expect(probeKey({ ...s, ...o } as typeof s), JSON.stringify(o)).not.toBe(k);
+    expect(probeKey({ ...s, palette: 2, fx: 1, edits: { '0': E({ s: 2 }) } })).toBe(k);
+    const a = probeWords(F, s, 3).map(x => x?.on), b = probeWords(F, { ...s, template: 'slam' }, 3).map(x => x?.on); expect(new Set(b).size, 'slam lands its words at different moments').toBeGreaterThan(1); expect(a).not.toEqual(b);
   });
   it('word list matches the case option', () => { const s = S({ template: 'swiss', text: 'Hello big World', tcase: 'upper' }); expect(kWords(F, s, templateById('swiss'))).toEqual(['HELLO', 'BIG', 'WORLD']); });
 });
