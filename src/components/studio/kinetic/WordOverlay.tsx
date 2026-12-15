@@ -13,7 +13,7 @@ type Drag = { mode: 'move' | 'scale' | 'rot'; i: number; x0: number; y0: number;
 
 /**
  * The on-canvas editor: every word the template is drawing gets a hit area; drag it to move, drag the corner dot to resize,
- * drag the top dot to turn it. Arrow keys nudge, +/- resize, Delete hides. All edits are patches to one word's WordEdit.
+ * drag the top dot to turn it. Arrow keys nudge, +/- resize, Delete or Backspace hides. All edits are patches to one word's WordEdit.
  */
 export function WordOverlay({ hits, sel, edits, onSelect, onPatch }: { hits: HitSet | null; sel: number | null; edits: Record<string, WordEdit>; onSelect: (i: number | null) => void; onPatch: (i: number, p: Partial<WordEdit>, persist: boolean) => void }) {
   const svg = useRef<SVGSVGElement>(null), drag = useRef<Drag | null>(null);
@@ -35,7 +35,7 @@ export function WordOverlay({ hits, sel, edits, onSelect, onPatch }: { hits: Hit
   const key = (ev: React.KeyboardEvent) => {
     if (ev.key === 'Escape') { onSelect(null); return; } if (sel === null) return; const e = E(sel), st = ev.shiftKey ? 0.02 : 0.005; let p: Partial<WordEdit> | null = null;
     if (ev.key === 'ArrowLeft') p = { dx: clampN(e.dx - st, -1, 1) }; else if (ev.key === 'ArrowRight') p = { dx: clampN(e.dx + st, -1, 1) }; else if (ev.key === 'ArrowUp') p = { dy: clampN(e.dy - st, -1, 1) }; else if (ev.key === 'ArrowDown') p = { dy: clampN(e.dy + st, -1, 1) };
-    else if (ev.key === '+' || ev.key === '=') p = { s: clampN(e.s * 1.08, 0.25, 4) }; else if (ev.key === '-') p = { s: clampN(e.s / 1.08, 0.25, 4) }; else if (ev.key === 'Delete') p = { h: true };
+    else if (ev.key === '+' || ev.key === '=') p = { s: clampN(e.s * 1.08, 0.25, 4) }; else if (ev.key === '-') p = { s: clampN(e.s / 1.08, 0.25, 4) }; else if (ev.key === 'Delete' || ev.key === 'Backspace') p = { h: true }; // Mac keyboards label Backspace "delete"
     if (p) { ev.preventDefault(); onPatch(sel, p, true); }
   };
   const unit = Math.min(w, h) * 0.035, order = [...best.keys()].sort((a, b) => (a === sel ? 1 : 0) - (b === sel ? 1 : 0) || a - b);
@@ -43,7 +43,7 @@ export function WordOverlay({ hits, sel, edits, onSelect, onPatch }: { hits: Hit
   let rot: [number, number] | null = null; if (selHit) { const mx = (selHit.p[0] + selHit.p[2]) / 2, my = (selHit.p[1] + selHit.p[3]) / 2, dx = mx - selHit.c[0], dy = my - selHit.c[1], L = Math.hypot(dx, dy) || 1; rot = [clampN(mx + (dx / L) * unit * 2.2, unit, w - unit), clampN(my + (dy / L) * unit * 2.2, unit, h - unit)]; }
   const sc: [number, number] | null = selHit ? [clampN(selHit.p[4], unit, w - unit), clampN(selHit.p[5], unit, h - unit)] : null;
   return (
-    <svg ref={svg} className="kedit" viewBox={`0 0 ${w} ${h}`} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerDown={() => onSelect(null)} onKeyDown={key} tabIndex={0} role="group" aria-label="Word editor: drag a word to move it, arrow keys nudge, plus and minus resize, Delete hides" data-testid="k-overlay">
+    <svg ref={svg} className="kedit" viewBox={`0 0 ${w} ${h}`} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerDown={() => onSelect(null)} onKeyDown={key} tabIndex={0} role="group" aria-label="Word editor: drag a word to move it, arrow keys nudge, plus and minus resize, Delete or Backspace hides" data-testid="k-overlay">
       {order.map(i => { const hit = best.get(i)!, on = i === sel, pts = `${hit.p[0]},${hit.p[1]} ${hit.p[2]},${hit.p[3]} ${hit.p[4]},${hit.p[5]} ${hit.p[6]},${hit.p[7]}`; return <polygon key={i} points={pts} className={'kbox' + (on ? ' on' : '')} onPointerDown={ev => begin(ev, i, 'move')} data-testid={`k-hit-${i}`} />; })}
       {selHit && rot && <g className="khandles">
         <line x1={(selHit.p[0] + selHit.p[2]) / 2} y1={(selHit.p[1] + selHit.p[3]) / 2} x2={rot[0]} y2={rot[1]} />

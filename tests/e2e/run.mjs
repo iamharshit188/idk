@@ -56,7 +56,7 @@ try {
   console.log('boot and typing');
   let p = await open(ctx);
   await check('boots with hint and live badge, no errors', async () => { ok(await p.isVisible('[data-testid=hint]'), 'hint'); ok(/here/.test(await p.textContent('[data-testid=peer-count]')), 'badge'); });
-  await check('typing grows letters; text mirrors to a11y live region', async () => { await p.keyboard.type('hello', { delay: 25 }); await waitText(p, 'hello'); eq(await p.textContent('[data-testid=live-text]'), 'hello'); eq(await p.getAttribute('[data-testid=garden-canvas]', 'data-text'), 'hello'); ok(!(await p.isVisible('[data-testid=hint]')), 'hint hides'); });
+  await check('typing grows letters; the a11y live region says the new word after a pause, not the whole garden', async () => { await p.keyboard.type('hello', { delay: 25 }); await waitText(p, 'hello'); await p.waitForFunction(() => document.querySelector('[data-testid=live-text]').textContent === 'hello', null, { timeout: 3000 }); eq(await p.getAttribute('[data-testid=garden-canvas]', 'data-text'), 'hello'); ok(!(await p.isVisible('[data-testid=hint]')), 'hint hides'); });
   await check('space cuts a word, backspace withers, enter clears, ctrl+z restores', async () => {
     await p.keyboard.type(' ab'); await waitText(p, 'hello ab'); await p.keyboard.press('Backspace'); await waitText(p, 'hello a');
     await p.keyboard.press('Enter'); await waitText(p, ''); await p.keyboard.press('Control+z'); await waitText(p, 'hello a');
@@ -83,12 +83,15 @@ try {
     await p.keyboard.press('Escape'); await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); await waitText(p, 'styles');
     const r = await settings(p); eq([r.bloom, r.font, r.palette, r.ambient], ['lotus', 'heavy', 12, 'snow']);
   });
-  await check('palette changes theme the UI', async () => { const bg = await p.$eval('[data-testid=studio]', e => getComputedStyle(e).backgroundColor); ok(bg !== 'rgb(0, 0, 0)', 'bg ' + bg); });
+  await check('the interface keeps its own colours whatever the palette (only the garden plate follows it)', async () => {
+    const ui = () => p.$eval('[data-testid=studio]', e => getComputedStyle(e).backgroundColor); eq(await ui(), 'rgb(27, 32, 29)');
+    const plate = await p.$eval('.stage', e => getComputedStyle(e).getPropertyValue('--canvas-bg').trim()); ok(plate.length > 0, 'plate colour ' + plate);
+  });
   await check('custom palette and random palette', async () => {
     await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-palette]'); await openAll(p); await p.fill('[data-testid=color-bg]', '#123456'); let s = await settings(p); eq([s.palette, s.custom.bg], [100, '#123456']);
     await p.click('[data-testid=palette-random]'); s = await settings(p); eq(s.palette, 101); await p.keyboard.press('Escape');
   });
-  await check('dice button picks the random palette', async () => { await p.click('[data-testid=dice]'); eq((await settings(p)).palette, 101); });
+  await check('Surprise me in the Colour tab picks the random palette', async () => { await p.click('[data-testid=act-colour]'); await p.click('[data-testid=dice]'); eq((await settings(p)).palette, 101); await p.keyboard.press('Escape'); });
   await check('reseed changes seed and regrows same text', async () => { await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-style]'); await openAll(p); const a = (await settings(p)).seed; await p.click('[data-testid=reseed]'); const b = (await settings(p)).seed; ok(a !== b, 'seed'); eq(await text(p), 'styles'); await p.keyboard.press('Escape'); });
   await check('font switch loads the new font and keeps text', async () => { await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-style]'); await openAll(p); await p.click('[data-testid="font-script"]'); await p.waitForTimeout(600); eq(await text(p), 'styles'); await p.keyboard.press('Escape'); });
   await check('hostile localStorage falls back to defaults', async () => {
@@ -98,7 +101,7 @@ try {
 
   console.log('share, export, gallery, replay');
   await check('share copies a /g link that regrows the exact garden with OG metadata', async () => {
-    await p.keyboard.press('Enter'); await p.keyboard.type('share me'); await waitText(p, 'share me'); await p.click('[data-testid=act-share]');
+    await p.keyboard.press('Enter'); await p.keyboard.type('share me'); await waitText(p, 'share me'); await p.click('[data-testid=act-share]'); await p.click('[data-testid=share-copy-page]'); await p.keyboard.press('Escape');
     const url = await p.evaluate(() => navigator.clipboard.readText()); ok(/\/g\/v2\./.test(url), url);
     const q = await ctx.newPage(); await q.goto(url); await q.waitForSelector('[data-testid=studio][data-ready="1"]'); eq(await text(q), 'share me');
     const sp = await settings(q), ss = await settings(p); eq([sp.bloom, sp.stem, sp.palette, sp.seed, sp.font], [ss.bloom, ss.stem, ss.palette, ss.seed, ss.font]);
@@ -110,23 +113,23 @@ try {
   });
   await check('invalid share code gives the 404 page', async () => { const q = await ctx.newPage(); const r = await q.goto(BASE + '/g/v2.%21%21%21'); eq(r.status(), 404); ok(/Nothing grows here/.test(await q.content()), 'copy'); await q.close(); });
   await check('PNG export (button and Ctrl+S) is a real PNG', async () => {
-    const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-testid=act-png]')]); eq(d.suggestedFilename(), 'grapotapy.png'); const b = await readDownload(d); eq([...b.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]); ok(b.length > 5000, 'size ' + b.length);
+    const [d] = await Promise.all([p.waitForEvent('download'), (async () => { await p.click('[data-testid=act-save]'); await p.click('[data-testid=lib-png]'); })()]); eq(d.suggestedFilename(), 'grapotapy.png'); await p.keyboard.press('Escape'); const b = await readDownload(d); eq([...b.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]); ok(b.length > 5000, 'size ' + b.length);
     const [d2] = await Promise.all([p.waitForEvent('download'), p.keyboard.press('Control+s')]); eq(d2.suggestedFilename(), 'grapotapy.png');
   });
   await check('SVG export (button and Ctrl+Shift+S) is outlined vector art with no live text', async () => {
-    const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-testid=act-svg]')]); const s = (await readDownload(d)).toString(); ok(s.startsWith('<svg') && s.includes('<use') && !s.includes('<text') && !/NaN|undefined/.test(s), 'svg shape');
+    await p.click('[data-testid=act-save]'); const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-testid=lib-svg]')]); await p.keyboard.press('Escape'); const s = (await readDownload(d)).toString(); ok(s.startsWith('<svg') && s.includes('<use') && !s.includes('<text') && !/NaN|undefined/.test(s), 'svg shape');
     const [d2] = await Promise.all([p.waitForEvent('download'), p.keyboard.press('Control+Shift+S')]); eq(d2.suggestedFilename(), 'grapotapy.svg');
   });
   await check('export honours transparent background', async () => {
-    await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-style]'); await openAll(p); await p.click('[data-testid=toggle-transparent-export]'); await p.keyboard.press('Escape');
-    const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-testid=act-svg]')]); const s = (await readDownload(d)).toString(); const on = !/<rect[^>]*width="\d+" height="\d+" fill="#/.test(s.slice(0, 400)); ok(on, 'ground rect present');
-    await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-style]'); await openAll(p); await p.click('[data-testid=toggle-transparent-export]'); await p.keyboard.press('Escape');
+    await p.click('[data-testid=act-save]'); await p.click('[data-testid=toggle-transparent-background]');
+    const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-testid=lib-svg]')]); const s = (await readDownload(d)).toString(); const on = !/<rect[^>]*width="\d+" height="\d+" fill="#/.test(s.slice(0, 400)); ok(on, 'ground rect present');
+    await p.click('[data-testid=toggle-transparent-background]'); await p.keyboard.press('Escape');
   });
   await check('gallery save, persist, open, link, delete', async () => {
-    await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-share]'); await openAll(p); await p.click('[data-testid=gallery-save]'); eq(await p.locator('[data-testid=gallery-item]').count(), 1);
+    await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-save]'); await openAll(p); await p.click('[data-testid=gallery-save]'); eq(await p.locator('[data-testid=gallery-item]').count(), 1);
     await p.keyboard.press('Escape'); await p.keyboard.press('Enter'); await p.keyboard.type('other'); await waitText(p, 'other');
-    await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-share]'); await openAll(p); eq(await p.locator('[data-testid=gallery-item]').count(), 1);
-    await p.click('[data-testid=gallery-item] >> button >> nth=0'); await waitText(p, 'share me'); await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-share]'); await openAll(p);
+    await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-save]'); await openAll(p); eq(await p.locator('[data-testid=gallery-item]').count(), 1);
+    await p.click('[data-testid=gallery-item] >> button >> nth=0'); await waitText(p, 'share me'); await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-save]'); await openAll(p);
     await p.click('[data-testid=gallery-item] >> text=link'); ok(/\/g\/v2\./.test(await p.evaluate(() => navigator.clipboard.readText())), 'link'); await p.click('[data-testid=gallery-item] >> text=delete'); eq(await p.locator('[data-testid=gallery-item]').count(), 0); await p.keyboard.press('Escape');
   });
   await check('share tab offers page, SVG, PNG and embed links that really resolve', async () => {
@@ -139,7 +142,7 @@ try {
   });
   await check('replay re-types the recorded session', async () => {
     await p.keyboard.press('Enter'); await p.keyboard.type('replay'); await waitText(p, 'replay'); await p.keyboard.press('Backspace'); await p.keyboard.type('y!'); await waitText(p, 'replay!'.slice(0, 5) + 'y!');
-    await p.click('[data-testid=act-replay]'); await waitText(p, '', 1500).catch(() => {}); await waitText(p, 'replay'.slice(0, 5) + 'y!', 8000);
+    await p.click('[data-testid=act-replay]'); await waitText(p, '', 1500).catch(() => {}); await waitText(p, 'replay'.slice(0, 5) + 'y!', 12000); // the log now also holds the gallery open, so it runs a little longer
   });
 
   console.log('interaction');
@@ -217,10 +220,10 @@ try {
     ok((await p.locator('[data-testid=theme-grid] img').count()) >= 4, 'thumbs');
     await p.click('[data-testid=theme-cherry-blossom]'); let s = await settings(p); eq([s.bloom, s.theme, s.instrument, s.scale], ['cherry', 'cherry-blossom', 'music', 'hirajoshi']);
     ok(await p.locator('[data-testid=theme-cherry-blossom]').getAttribute('aria-pressed') === 'true', 'pressed');
-    await p.click('[data-testid=tgroup-ocean]'); await p.click('[data-testid=theme-coral-reef]'); s = await settings(p); eq([s.theme, s.critters], ['coral-reef', 'fish']);
-    await p.click('[data-testid=tgroup-cosmos]'); await p.waitForSelector('[data-testid=theme-starfield] img', { timeout: 8000 }); await p.click('[data-testid=theme-starfield]'); eq((await settings(p)).bg, 'stars');
+    await p.click('[data-testid=tgroup-seasons]'); await p.click('[data-testid=theme-coral-reef]'); s = await settings(p); eq([s.theme, s.critters], ['coral-reef', 'fish']);
+    await p.click('[data-testid=tgroup-night]'); await p.waitForSelector('[data-testid=theme-starfield] img', { timeout: 8000 }); await p.click('[data-testid=theme-starfield]'); eq((await settings(p)).bg, 'stars');
   });
-  await check('theme keeps sound on/off and applies instantly', async () => { const before = (await settings(p)).sound; await p.click('[data-testid=tgroup-flowers]'); await p.click('[data-testid=theme-rose-garden]'); eq((await settings(p)).sound, before); });
+  await check('theme keeps sound on/off and applies instantly', async () => { const before = (await settings(p)).sound; await p.click('[data-testid=tgroup-bloom]'); await p.click('[data-testid=theme-rose-garden]'); eq((await settings(p)).sound, before); });
   await check('random theme button works', async () => { await p.click('[data-testid=theme-shuffle]'); ok((await settings(p)).theme.length > 0, 'theme set'); });
   await check('sound tab: instrument, scale, ambience, volume and enabling', async () => {
     await p.click('[data-testid=tab-sound]'); await openAll(p); await p.click('[data-testid=instrument-marimba]'); await p.click('[data-testid=scale-minor]'); await p.click('[data-testid=ambience-rain]'); await p.fill('[data-testid=slider-volume]', '0.35');
@@ -249,7 +252,7 @@ try {
   await check('finish chips, new fonts and art themes apply', async () => {
     await p.click('[data-testid=tab-style]'); await openAll(p); for (const id of ['finish-wash', 'font-cormorant', 'background-moonlit', 'lettering-ink']) await p.click(`[data-testid="${id}"]`);
     let s = await settings(p); eq([s.finish, s.font, s.bg, s.typeStyle], ['wash', 'cormorant', 'moonlit', 'ink']); await p.waitForTimeout(500); ok((await text(p)).length > 0, 'text kept');
-    await p.click('[data-testid=tab-themes]'); await openAll(p); await p.click('[data-testid=tgroup-art]'); await p.waitForSelector('[data-testid=theme-woodblock] img', { timeout: 15000 }); await p.click('[data-testid=theme-woodblock]');
+    await p.click('[data-testid=tab-themes]'); await openAll(p); await p.click('[data-testid=tgroup-print]'); await p.waitForSelector('[data-testid=theme-woodblock] img', { timeout: 15000 }); await p.click('[data-testid=theme-woodblock]');
     s = await settings(p); eq([s.theme, s.finish, s.bg, s.score], ['woodblock', 'ink', 'wash', 'hush']);
   });
   await check('bloom groups, size sliders and new options apply', async () => {
@@ -263,22 +266,22 @@ try {
   });
 
   console.log('kinetic mode');
-  await check('kinetic mode opens with 20 template thumbnails, canvas ready, no garden typing leaks', async () => {
+  await check('kinetic mode opens with 14 template thumbnails (hidden ones stay out of the picker), canvas ready, no garden typing leaks', async () => {
     await p.keyboard.press('Escape'); await p.click('[data-testid=mode-kinetic]'); await p.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); await p.waitForSelector('[data-testid=k-tpl-slam] img', { timeout: 15000 });
-    await p.waitForFunction(() => document.querySelectorAll('.ktpl img').length === 20, null, { timeout: 15000 }); const before = await text(p); await p.click('[data-testid=k-text]'); await p.keyboard.type('zz'); eq(await text(p), before);
+    await p.waitForFunction(() => document.querySelectorAll('.ktpl img').length === 14, null, { timeout: 15000 }); const before = await text(p); await p.click('[data-testid=k-text]'); await p.keyboard.type('zz'); eq(await text(p), before);
   });
   await check('kinetic: text, template, shape, colour, typeface, length controls apply and persist', async () => {
     await p.fill('[data-testid=k-text]', 'feel the beat'); ok((await p.getAttribute('[data-testid=kinetic-canvas]', 'aria-label')).includes('feel the beat'), 'label');
-    await p.click('[data-testid=k-tpl-fly]'); eq(await p.getAttribute('[data-testid=k-tpl-fly]', 'aria-checked'), 'true'); eq(await p.inputValue('[data-testid=slider-tempo]'), '128');
+    await p.click('[data-testid=k-tpl-pulse]'); eq(await p.getAttribute('[data-testid=k-tpl-pulse]', 'aria-checked'), 'true'); eq(await p.inputValue('[data-testid=slider-tempo]'), '130');
     await p.click('[data-testid="shape-16:9"]'); const d = await p.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'); return [c.width, c.height]; }); ok(d[0] > d[1], 'wide ' + d);
     await p.click('[data-testid=k-pal-auto]'); await p.click('[data-testid=beat-house]'); await p.click('[data-testid=typeface-heavy]'); await p.click('[data-testid=length-4]'); await p.fill('[data-testid=slider-intensity]', '1.3'); await p.click('[data-testid="motion blur-heavy"]'); await p.fill('[data-testid=slider-grain-and-glow]', '0.4'); await p.click('[data-testid=k-pal-3]');
     await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); await p.click('[data-testid=mode-kinetic]'); await p.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]');
-    eq(await p.inputValue('[data-testid=k-text]'), 'feel the beat'); eq(await p.getAttribute('[data-testid=k-tpl-fly]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid=beat-house]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid="shape-16:9"]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid=length-4]', 'aria-checked'), 'true');
+    eq(await p.inputValue('[data-testid=k-text]'), 'feel the beat'); eq(await p.getAttribute('[data-testid=k-tpl-pulse]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid=beat-house]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid="shape-16:9"]', 'aria-checked'), 'true'); eq(await p.getAttribute('[data-testid=length-4]', 'aria-checked'), 'true');
     eq(await p.getAttribute('[data-testid="motion blur-heavy"]', 'aria-checked'), 'true'); eq(await p.inputValue('[data-testid=slider-grain-and-glow]'), '0.4'); eq(await p.getAttribute('[data-testid=k-pal-3]', 'aria-checked'), 'true');
   });
   await check('kinetic: every template draws something different on the canvas', async () => {
-    const seen = new Set(); for (const id of ['ctos', 'breach', 'rain', 'net', 'slam', 'lines', 'fly', 'liquid', 'swiss', 'cine', 'karaoke', 'orbit', 'vhs', 'caption', 'pop', 'neon', 'extrude', 'marker', 'aurora', 'pulse']) { await p.click(`[data-testid=k-tpl-${id}]`); await p.waitForTimeout(350); seen.add(await p.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) | 0; return h; })); }
-    ok(seen.size >= 18, 'distinct frames ' + seen.size);
+    const seen = new Set(); for (const id of ['ctos', 'breach', 'rain', 'slam', 'lines', 'liquid', 'swiss', 'cine', 'karaoke', 'neon', 'extrude', 'marker', 'aurora', 'pulse']) { await p.click(`[data-testid=k-tpl-${id}]`); await p.waitForTimeout(350); seen.add(await p.evaluate(() => { const c = document.querySelector('[data-testid=kinetic-canvas]'), g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) | 0; return h; })); }
+    ok(seen.size >= 13, 'distinct frames ' + seen.size);
   });
   await check('kinetic: play starts the beat clock, dots move, drums synthesise, tempo change keeps playing', async () => {
     await p.click('[data-testid=k-tpl-slam]'); await p.evaluate(() => { const pr = AudioContext.prototype, o = pr.createOscillator; window.__ko = { n: 0, o }; pr.createOscillator = function () { window.__ko.n++; return o.call(this); }; });
@@ -316,14 +319,14 @@ try {
   await check('kinetic: awkward text (empty, blank, emoji, RTL, CJK, markup, 120 chars) never breaks the canvas', async () => {
     const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2);
     for (const t of ['', '   ', 'hi 🎉🔥', 'مرحبا بالعالم', '日本語のテキスト', '<img src=x onerror=alert(1)>', 'W'.repeat(120), 'a b c d e f g h i j k l m n o p q r s t u v w x y z']) {
-      await q.fill('[data-testid=k-text]', t); for (const id of ['slam', 'rain', 'fly', 'breach', 'karaoke', 'swiss']) { await q.click(`[data-testid=k-tpl-${id}]`); await q.waitForTimeout(60); }
+      await q.fill('[data-testid=k-text]', t); for (const id of ['slam', 'rain', 'pulse', 'breach', 'karaoke', 'swiss']) { await q.click(`[data-testid=k-tpl-${id}]`); await q.waitForTimeout(60); }
       ok((await q.getAttribute('[data-testid=kinetic-canvas]', 'aria-label')).startsWith('Kinetic typography'), 'label');
     }
     await q.waitForTimeout(300); ok(await q.evaluate(() => !document.querySelector('img[alt=""][src*="onerror"]') && !document.querySelector('[data-testid=kinetic] img[onerror]')), 'no injected markup'); await c2.close();
   });
   await check('kinetic: rapid template, shape and tempo changes while playing keep the beat running', async () => {
     const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 } }), q = await kOpen(c2); await q.click('[data-testid=k-play]');
-    const ids = ['ctos', 'breach', 'rain', 'net', 'slam', 'lines', 'fly', 'liquid', 'swiss', 'cine', 'karaoke', 'orbit'];
+    const ids = ['ctos', 'breach', 'rain', 'pulse', 'slam', 'lines', 'aurora', 'liquid', 'swiss', 'cine', 'karaoke', 'neon'];
     for (let i = 0; i < 48; i++) { await q.click(`[data-testid=k-tpl-${ids[i % 12]}]`); if (i % 7 === 0) await q.click(`[data-testid="shape-${['9:16', '1:1', '4:5', '16:9'][i % 4]}"]`); if (i % 5 === 0) await q.fill('[data-testid=slider-tempo]', String(70 + i)); }
     eq(await q.textContent('[data-testid=k-play]'), 'Stop beat'); const a = await kHash(q); await q.waitForTimeout(250); ok(a !== await kHash(q), 'still animating'); await q.click('[data-testid=k-play]'); await c2.close();
   });
@@ -351,11 +354,12 @@ try {
     await q.click('[data-testid=k-cancel]'); await q.waitForSelector('[data-testid=k-play]', { timeout: 6000 }); await q.waitForTimeout(400); eq(downloads, 0, 'no download'); ok(!(await q.evaluate(() => document.querySelector('.kpanel').hasAttribute('inert'))), 'controls live again'); eq(await q.textContent('[data-testid=k-play]'), 'Play with beat');
     await q.click('[data-testid=length-4]'); await q.fill('[data-testid=slider-tempo]', '180'); const [dl] = await Promise.all([q.waitForEvent('download', { timeout: 30000 }), q.click('[data-testid=k-video]')]); ok((await readDownload(dl)).length > 10000, 'second take works'); await c2.close();
   });
-  await check('kinetic: leaving the mode mid-recording aborts cleanly, silences the beat and the app keeps working', async () => {
+  await check('kinetic: leaving the mode mid-export keeps the export running (N1), the garden keeps working, and it can be cancelled on return', async () => {
     const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 }, acceptDownloads: true }), q = await kOpen(c2); await q.click('[data-testid=length-16]'); await q.fill('[data-testid=slider-tempo]', '60');
-    let downloads = 0; q.on('download', () => downloads++); await q.click('[data-testid=k-video]'); await q.waitForSelector('[data-testid=k-progress]'); await q.waitForTimeout(700); await q.click('[data-testid=mode-garden]'); await q.waitForTimeout(1200);
-    eq(downloads, 0); await q.waitForFunction(() => !document.querySelector('[data-testid=kinetic]')); await q.keyboard.type('ok'); await q.waitForFunction(() => window.__tg.text().endsWith('ok'), null, { timeout: 4000 });
-    await q.click('[data-testid=mode-kinetic]'); await q.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); eq(await q.textContent('[data-testid=k-play]'), 'Play with beat'); await c2.close();
+    let downloads = 0; q.on('download', () => downloads++); await q.click('[data-testid=k-video]'); await q.waitForSelector('[data-testid=k-progress]'); await q.waitForTimeout(700); await q.click('[data-testid=mode-garden]'); await q.waitForTimeout(600);
+    ok(!(await q.isVisible('[data-testid=kinetic]')), 'kinetic hidden, not unmounted'); await q.keyboard.type('ok'); await q.waitForFunction(() => window.__tg.text().endsWith('ok'), null, { timeout: 4000 });
+    await q.click('[data-testid=mode-kinetic]'); ok(downloads > 0 || !!(await q.$('[data-testid=k-progress]')), 'export survived leaving the mode');
+    if (await q.$('[data-testid=k-cancel]')) await q.click('[data-testid=k-cancel]'); await q.waitForSelector('[data-testid=k-play]', { timeout: 8000 }); await q.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); eq(await q.textContent('[data-testid=k-play]'), 'Play with beat'); await c2.close();
   });
   await check('kinetic: silent pattern records video without an audio track; double-click starts one take only', async () => {
     const c2 = await browser.newContext({ viewport: { width: 1000, height: 700 }, acceptDownloads: true }), q = await kOpen(c2); await q.click('[data-testid=beat-off]'); await q.click('[data-testid=length-4]'); await q.fill('[data-testid=slider-tempo]', '180'); await q.click('[data-testid="shape-16:9"]');
@@ -461,8 +465,9 @@ try {
   });
   await check('kinetic: controls sit in six tabs, one panel at a time, no tab is a long scroll, and the steps strip shows once', async () => {
     const c = await browser.newContext({ viewport: { width: 1280, height: 800 } }), q = await kOpen(c);
-    ok(await q.isVisible('[data-testid=k-coach]'), 'first visit shows the four steps'); eq(await q.getAttribute('[data-testid=ktab-style]', 'aria-selected'), 'true'); ok(await q.isVisible('[data-testid=k-tpl-slam]'), 'style tab shows the templates');
-    const names = await q.evaluate(() => [...document.querySelectorAll('[role=tab].ktab')].map(e => e.textContent.trim())); eq(names, ['Style', 'Look', 'Sound', 'My song', 'Words', 'Export']);
+    ok(await q.isVisible('[data-testid=k-coach]'), 'first visit shows the four steps'); eq(await q.getAttribute('[data-testid=ktab-style]', 'aria-selected'), 'true'); ok(await q.isVisible('[data-testid=k-tpl-slam]'), 'templates are on screen');
+    const names = await q.evaluate(() => [...document.querySelectorAll('[role=tab].ktab')].map(e => e.textContent.trim())); eq(names, ['Text', 'Look', 'Sound', 'My song', 'Words', 'Export'], 'wide layout: templates live in their own column, so the first tab is Text');
+    ok(await q.isVisible('.kcol [data-testid=k-tpl-slam]'), 'template column on the left');
     for (const t of ['style', 'look', 'sound', 'audio', 'words', 'export']) {
       await q.click(`[data-testid=ktab-${t}]`); eq(await q.evaluate(() => [...document.querySelectorAll('[data-ktab]')].filter(e => !e.hidden).map(e => e.dataset.ktab)), [t], 'only one panel shows');
       const m = await q.evaluate(() => { const k = document.querySelector('.kpanel'), s = document.querySelector('.pside'); return { content: k.scrollHeight, shown: k.clientHeight, sideScroll: s.scrollHeight - s.clientHeight, doc: document.documentElement.scrollHeight - innerHeight }; });
@@ -472,12 +477,13 @@ try {
     await q.click('[data-testid=k-edit-toggle]'); await q.waitForFunction(() => document.querySelector('[data-testid=ktab-words]').getAttribute('aria-selected') === 'true'); ok(await q.isVisible('[data-testid=k-word-0]'), 'Edit words opens the Words tab'); await q.click('[data-testid=k-edit-toggle]');
     await q.click('[data-testid=ktab-words]'); ok(await q.isVisible('[data-testid=k-edit-start]'), 'Words tab explains itself and offers to start'); await q.click('[data-testid=k-edit-start]'); await q.waitForSelector('[data-testid=k-word-0]'); await q.click('[data-testid=k-edit-toggle]');
     await q.click('[data-testid=ktab-style]'); await q.click('[data-testid=k-coach-ok]'); ok(!(await q.isVisible('[data-testid=k-coach]')), 'dismissed'); await q.reload(); await q.waitForSelector('[data-testid=studio][data-ready="1"]'); await q.click('[data-testid=mode-kinetic]'); await q.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); ok(!(await q.isVisible('[data-testid=k-coach]')), 'stays dismissed');
-    await q.click('[data-testid="group-Hack"]'); const hack = await q.evaluate(() => [...document.querySelectorAll('.ktpl .kt')].length); await q.click('[data-testid="group-Motion"]'); const mot = await q.evaluate(() => [...document.querySelectorAll('.ktpl .kt')].length); await q.click('[data-testid="group-all"]'); const all = await q.evaluate(() => [...document.querySelectorAll('.ktpl .kt')].length); ok(hack > 3 && mot > 3 && hack + mot === all && all === 20, `group filter ${hack}+${mot}=${all}`);
+    const groups = await q.evaluate(() => [...document.querySelectorAll('.kcol .grp-h, .kcol h3')].map(e => e.textContent.trim())); eq(groups, ['Title', 'Glow', 'Signal'], 'templates grouped');
+    eq(await q.evaluate(() => document.querySelectorAll('.ktpl .kt').length), 14, 'every picker template shown');
     await c.close();
   });
   await check('kinetic: the editor works on every template, in every shape, and survives text and template changes', async () => {
     const c = await browser.newContext({ viewport: { width: 1280, height: 900 } }), q = await kOpen(c); await q.fill('[data-testid=k-text]', 'one two three four'); await q.click('[data-testid=k-edit-toggle]');
-    for (const id of ['ctos', 'slam', 'karaoke', 'cine', 'caption', 'neon', 'vhs', 'marker']) { await q.click(`[data-testid=k-tpl-${id}]`); await q.waitForSelector('[data-testid=k-overlay] polygon', { timeout: 8000 }); ok((await q.$$('[data-testid=k-overlay] polygon')).length >= 1, id + ' has boxes'); }
+    for (const id of ['ctos', 'slam', 'karaoke', 'cine', 'pulse', 'neon', 'extrude', 'marker']) { await q.click(`[data-testid=k-tpl-${id}]`); await q.waitForSelector('[data-testid=k-overlay] polygon', { timeout: 8000 }); ok((await q.$$('[data-testid=k-overlay] polygon')).length >= 1, id + ' has boxes'); }
     for (const a of ['1:1', '16:9', '9:16']) { await q.click(`[data-testid="shape-${a}"]`); await q.waitForTimeout(300); ok((await q.$$('[data-testid=k-overlay] polygon')).length >= 1, a); }
     await q.fill('[data-testid=k-text]', 'x'); await q.waitForSelector('[data-testid=k-word-0]'); ok(!(await q.$('[data-testid=k-word-1]')), 'word list follows the text'); await c.close();
   });
@@ -538,6 +544,35 @@ try {
     await p.keyboard.press('Escape'); await p.click('[data-testid=mode-zen]'); await p.waitForSelector('[data-testid=zen-set-nation]'); await p.click('[data-testid=zen-set-nation]'); await p.click('[data-testid=zen-pace-fast]');
     await p.waitForFunction(() => window.__tg.text().length > 3, null, { timeout: 12000 }); eq((await settings(p)).bg, 'voxel'); ok(await p.$('[data-testid=zen-caption]'), 'caption shown');
     eq(await p.evaluate(() => localStorage.getItem('tgn.zen')), 'nation'); await p.keyboard.press('Escape'); await p.waitForSelector('[data-testid=mode-garden][aria-pressed=true]');
+  });
+  console.log('new layout behaviour');
+  await check('desktop drawer is a column beside the garden, not a layer over it', async () => {
+    await p.click('[data-testid=act-themes]'); await p.waitForSelector('[data-testid=drawer].open'); const r = await p.evaluate(() => { const d = document.querySelector('[data-testid=drawer]').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(); return [s.right, d.left]; }); ok(r[0] <= r[1] + 1, 'stage ends before the drawer ' + r);
+    eq(await p.getAttribute('[data-testid=act-themes]', 'aria-expanded'), 'true'); await p.keyboard.press('Escape');
+  });
+  await check('mute button toggles sound and reports its state', async () => {
+    const before = (await settings(p)).sound; await p.click('[data-testid=act-mute]'); eq((await settings(p)).sound, !before); eq(await p.getAttribute('[data-testid=act-mute]', 'aria-pressed'), String(before)); await p.click('[data-testid=act-mute]'); eq((await settings(p)).sound, before);
+  });
+  await check('a saved hidden bloom, theme and template still show as selected', async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } }); await c2.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('tgn.settings', JSON.stringify({ bloom: 'crystal' })); localStorage.setItem('tgn.kinetic', JSON.stringify({ template: 'vhs' })); } });
+    const q = await open(c2, '/'); await q.click('[data-testid=act-settings]'); await q.waitForSelector('[data-testid=blooms-crystal]'); eq(await q.getAttribute('[data-testid=blooms-crystal]', 'aria-checked'), 'true');
+    await q.keyboard.press('Escape'); await q.click('[data-testid=mode-kinetic]'); await q.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); eq(await q.getAttribute('[data-testid=k-tpl-vhs]', 'aria-checked'), 'true'); await c2.close();
+  });
+  await check('hibiscus is offered in the bloom picker', async () => { await p.click('[data-testid=act-settings]'); ok(await p.isVisible('[data-testid=blooms-hibiscus]'), 'hibiscus'); await p.keyboard.press('Escape'); });
+  await check('kinetic: Backspace hides the selected word like Delete', async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } }), q = await kOpen(c2); await q.fill('[data-testid=k-text]', 'alpha bravo'); await q.click('[data-testid=k-edit-toggle]'); await q.waitForSelector('[data-testid=k-word-1]');
+    await q.click('[data-testid=k-word-1]'); await q.locator('[data-testid=k-overlay]').focus(); await q.keyboard.press('Backspace'); await q.waitForTimeout(150); eq(!!(await kst(q)).edits['1']?.h, true, 'hidden'); await c2.close();
+  });
+  await check('kinetic: the word timeline lists each word and clicking one selects it for editing', async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } }), q = await kOpen(c2); await q.fill('[data-testid=k-text]', 'every word lands'); await q.click('[data-testid=k-tpl-slam]'); await q.waitForSelector('[data-testid=k-tl-2]', { timeout: 8000 });
+    const xs = await q.$$eval('[data-testid=k-timeline] .ktl-w', els => els.map(e => e.getBoundingClientRect().left)); ok(new Set(xs.map(Math.round)).size >= 2, 'words spread along the loop ' + xs);
+    await q.click('[data-testid=k-tl-1]'); await q.waitForFunction(() => document.querySelector('[data-testid=ktab-words]').getAttribute('aria-selected') === 'true'); eq(await q.getAttribute('[data-testid=k-tl-1]', 'aria-pressed'), 'true'); await c2.close();
+  });
+  await check('phone landscape (780x360): bar and Kinetic controls stay on screen', async () => {
+    const m = await browser.newContext({ viewport: { width: 780, height: 360 }, isMobile: true, hasTouch: true }); const q = await open(m, '/');
+    const off = sel => q.evaluate(s => [...document.querySelectorAll(s)].filter(b => b.offsetParent).map(b => b.getBoundingClientRect()).filter(r => r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1).length, sel);
+    eq(await off('.bar button, .top button'), 0, 'garden controls'); await q.tap('[data-testid=mode-kinetic]'); await q.waitForSelector('[data-testid=kinetic-canvas][data-ready="1"]'); eq(await off('.ktransport button, .kexport button'), 0, 'kinetic controls');
+    eq(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll'); await m.close();
   });
   await check('no uncaught page errors or console errors anywhere', async () => { ok(errors.length === 0, errors.slice(0, 5).join('\n')); });
 } finally {

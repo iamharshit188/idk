@@ -1,4 +1,4 @@
-import { SvgBackend, type Backend } from '@/engine/draw/backend';
+import { NullBackend, SvgBackend, type Backend } from '@/engine/draw/backend';
 import type { FontStore } from '@/engine/core/fonts';
 import { ASPECTS, type FontId } from '@/engine/config/settings';
 import { K_DEFAULTS, K_MAX_LYRIC_WORDS, K_PALETTES, sanitizeK, type KSettings, type PatternId } from '@/engine/kinetic/config';
@@ -72,17 +72,32 @@ export function renderKinetic(B: Backend, fonts: FontStore, s: KSettings, t: num
 export function renderKineticSvg(fonts: FontStore, s: KSettings, t: number, W?: number, H?: number): string {
   const [w, h] = W && H ? [W, H] : kSize(s), B = new SvgBackend(fonts); B.view = [w, h]; renderKinetic(B, fonts, s, t, w, h); return B.done(w, h, s.text.slice(0, 60) || 'Kinetic');
 }
+export type Probe = ({ t: number; area: number; on: number } | null)[];
+/**
+ * The probe as resumable work: run(budgetMs) renders frames until the budget is spent and returns true once every frame is done.
+ * Frames go to a backend that draws nothing (only the hit boxes the drawing code computes are needed), so the cost is the template's
+ * own maths. A caller can spread it over idle slots instead of blocking a frame; the result is the same as running it in one go.
+ */
+export function probeJob(fonts: FontStore, s: KSettings, steps = 4): { run: (budgetMs?: number) => boolean; result: () => Probe } {
+  const tpl = templateById(s.template), n = kWords(fonts, s, tpl).length, [aw, ah] = kSize(s), k = 200 / Math.max(aw, ah), W = Math.max(40, Math.round(aw * k)), H = Math.max(40, Math.round(ah * k));
+  const out: Probe = Array.from({ length: n }, () => null), seen: [number, number][][] = Array.from({ length: n }, () => []), probe = { ...s, edits: {}, mblur: 'off' as const, cam: 0 }, spb = 60 / s.bpm / Math.max(0.01, s.pace), total = s.bars * 4 * steps, B = new NullBackend();
+  let j = 0, done = false;
+  const run = (budgetMs = Infinity) => {
+    if (done) return true; const t0 = performance.now();
+    for (; j < total; ) {
+      const t = ((j + 0.55) / steps) * spb, hits: WordHit[] = []; renderKinetic(B, fonts, probe, t, W, H, 0.2, { hits }); j++;
+      for (const h of hits) { const [x0, y0, x1, y1, , , x3, y3] = h.p, a = Math.abs((x1 - x0) * (y3 - y0) - (y1 - y0) * (x3 - x0)); if (h.c[0] < 0 || h.c[0] > W || h.c[1] < 0 || h.c[1] > H) continue; seen[h.i]?.push([t, a]); if (!out[h.i] || a > out[h.i]!.area * 1.02) out[h.i] = { t, area: a, on: t }; }
+      if (j < total && performance.now() - t0 >= budgetMs) return false;
+    }
+    // on: the first moment the word is drawn at more than half its largest size (where it lands in the loop)
+    for (let i = 0; i < n; i++) { const o = out[i]; if (o) o.on = seen[i].find(([, a]) => a >= o.area * 0.5)?.[0] ?? o.t; }
+    done = true; return true;
+  };
+  return { run, result: () => out };
+}
 /**
  * For each word of the text: the moment in the loop where it is most clearly on screen (largest, inside the frame), so the editor can
- * jump straight to it. null when a template never shows the word within the loop. Renders small SVG frames; call it once per edit session.
+ * jump straight to it. null when a template never shows the word within the loop. Runs the whole probe at once; see probeJob to spread it.
  */
-export function probeWords(fonts: FontStore, s: KSettings, steps = 4): ({ t: number; area: number } | null)[] {
-  const tpl = templateById(s.template), n = kWords(fonts, s, tpl).length, [aw, ah] = kSize(s), k = 200 / Math.max(aw, ah), W = Math.max(40, Math.round(aw * k)), H = Math.max(40, Math.round(ah * k));
-  const out: ({ t: number; area: number } | null)[] = Array.from({ length: n }, () => null), probe = { ...s, edits: {}, mblur: 'off' as const, cam: 0 }, spb = 60 / s.bpm / Math.max(0.01, s.pace);
-  for (let j = 0, total = s.bars * 4 * steps; j < total; j++) {
-    const t = ((j + 0.55) / steps) * spb, hits: WordHit[] = [], B = new SvgBackend(fonts); B.view = [W, H]; renderKinetic(B, fonts, probe, t, W, H, 0.2, { hits });
-    for (const h of hits) { const [x0, y0, x1, y1, , , x3, y3] = h.p, a = Math.abs((x1 - x0) * (y3 - y0) - (y1 - y0) * (x3 - x0)); if (h.c[0] < 0 || h.c[0] > W || h.c[1] < 0 || h.c[1] > H) continue; if (!out[h.i] || a > out[h.i]!.area * 1.02) out[h.i] = { t, area: a }; }
-  }
-  return out;
-}
+export function probeWords(fonts: FontStore, s: KSettings, steps = 4): Probe { const p = probeJob(fonts, s, steps); p.run(); return p.result(); }
 export { TEMPLATES, templateById };

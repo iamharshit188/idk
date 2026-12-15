@@ -19,8 +19,10 @@ function Wave({ track, nudge, head }: { track: Track; nudge: number; head: () =>
       const h = head(); if (h !== null) { g.globalAlpha = 1; g.fillStyle = acc; g.fillRect(Math.round((h / d) * W) - 1, 0, 2, H); }
       g.globalAlpha = 1;
     };
-    draw(); const loop = () => { draw(); raf = head() !== null ? requestAnimationFrame(loop) : 0; }; if (head() !== null) raf = requestAnimationFrame(loop);
-    const id = setInterval(() => { if (head() !== null && !raf) raf = requestAnimationFrame(loop); }, 400); return () => { cancelAnimationFrame(raf); clearInterval(id); };
+    // only drawn while it can be seen: not on another tab of the panel, in another mode, or in a background browser tab
+    let stale = false; const shown = () => !document.hidden && c.getClientRects().length > 0;
+    draw(); const loop = () => { if (!shown()) { stale = true; raf = 0; return; } draw(); stale = false; raf = head() !== null ? requestAnimationFrame(loop) : 0; }; if (head() !== null) raf = requestAnimationFrame(loop);
+    const id = setInterval(() => { if (raf || !shown()) return; if (head() !== null) raf = requestAnimationFrame(loop); else if (stale) { draw(); stale = false; } }, 400); return () => { cancelAnimationFrame(raf); clearInterval(id); };
   }, [track, nudge, head]);
   return <canvas ref={cv} className="kwave" width={720} height={72} role="img" aria-label={`Waveform of ${track.name} with ${track.a.beats.length} detected beats`} data-testid="k-wave" />;
 }

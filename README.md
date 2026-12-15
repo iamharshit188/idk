@@ -17,6 +17,7 @@ Zero-config Next.js. Import the repo in Vercel and deploy; `vercel.json` sets th
 - `NEXT_PUBLIC_LIVE=0` (set in `vercel.json`): the live-gardener relay keeps state in one server process, which serverless cannot share between requests. With it off, the Live tab still works across tabs of one browser (BroadcastChannel). Everything else works.
 - `/api/og` and `/api/garden` run on Node with the native `@resvg/resvg-js` binary and the bundled fonts, both included in the function bundle via `next.config.mjs`.
 - Optional `NEXT_PUBLIC_SITE_URL` fixes the canonical URL for share cards; otherwise Vercel's production or preview host is used.
+- `TRUST_PROXY_HOPS` (default 1): how many proxies sit in front of a self-hosted server; the per-IP stream cap reads the client address that many entries from the right of `X-Forwarded-For` (0 ignores the header). Vercel's own headers are used on Vercel.
 - Real cross-device live rooms need a shared store (Upstash Redis, Pusher, Ably) behind `src/lib/live/relay.ts`. It works as-is on a long-running host (`npm start`, Docker, Fly, Railway).
 
 ## Run
@@ -51,7 +52,7 @@ Node 22. Set `NEXT_PUBLIC_SITE_URL` in production so Open Graph URLs are absolut
 
 Mouse modes (pill on the canvas): Visitors (click spawns a butterfly, double-click plants a rose), Draw flowers (drag paints), Off (mouse is inert). Sound tab: master switch, typing notes and music toggle independently. Help (`?` in the header) explains the basics.
 Kinetic sound: 19 beat genres (techno, drum and bass, boom bap, garage, dembow, synthwave, half-time, ambient, phonk, afrobeat, jersey, electro, reggae, trance and more), a four-bar song form (crash, build, fill, riser), mood and key, drums / groove / full band, seed variation. Layout: text size, position, tilt, case, speed, camera strength.
-Keys: letters, space, backspace, enter (clear), Ctrl+Z (restore), Ctrl+S (PNG), Ctrl+Shift+S (SVG), F2 (settings), Esc (close / leave zen).
+Keys: letters, space, backspace, enter (clear), Ctrl+Z / Shift+Ctrl+Z (undo / redo, also in Kinetic), Ctrl+S (PNG), Ctrl+Shift+S (SVG), F2 (settings), `?` (help, on an empty garden), Esc (close / leave zen).
 
 ## HTTP API
 

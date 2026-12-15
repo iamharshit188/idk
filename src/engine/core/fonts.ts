@@ -1,11 +1,12 @@
-import opentype from 'opentype.js';
+import type opentype from 'opentype.js';
 import type { FontId } from '@/engine/config/settings';
 export interface Glyph { adv: number; d: string | null }
 /** Glyph outlines + advance widths in em units. DOM-free: the same data drives canvas, SVG and the server renderer. */
 export class FontStore {
   private fonts = new Map<string, opentype.Font>();
   private cache = new Map<string, Glyph>();
-  register(id: FontId, buf: ArrayBuffer) { this.fonts.set(id, opentype.parse(buf)); for (const k of [...this.cache.keys()]) if (k.startsWith(id + ':')) this.cache.delete(k); }
+  /** add a parsed font (opentype.parse); the parser is not imported here, so the browser can load it on demand */
+  register(id: FontId, font: opentype.Font) { this.fonts.set(id, font); for (const k of [...this.cache.keys()]) if (k.startsWith(id + ':')) this.cache.delete(k); }
   has(id: string) { return this.fonts.has(id); }
   /** true when the font can draw ch (whitespace counts); an unregistered font claims everything so nothing is dropped before it loads */
   covers(id: string, ch: string) { const f = this.fonts.get(id); return !f || /\s/.test(ch) || f.charToGlyph(ch).index !== 0; }

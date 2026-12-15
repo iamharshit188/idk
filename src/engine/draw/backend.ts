@@ -127,6 +127,12 @@ export class CanvasBackend implements Backend {
     pat.setTransform(new DOMMatrix([1, 0, 0, 1, seed ? (seed * 37) % 128 : 0, seed ? (seed * 91) % 128 : 0])); g.save(); g.globalAlpha = amount; g.globalCompositeOperation = dark ? 'screen' : 'multiply'; g.fillStyle = pat; g.fillRect(0, 0, W, H); g.restore();
   }
 }
+/** Draws nothing: for passes that only need what the drawing code computes on the way (the word editor's hit boxes). Groups still run their contents. */
+export class NullBackend implements Backend {
+  group(_o: GroupOpts, fn: (B: Backend) => void) { fn(this); }
+  scan() {} fill() {} stroke() {} line() {} rect() {} circle() {} glyph() {} glyphM() {} alpha() {} mul() {} gradient() {} vgradient() {} grain() {}
+  stamp(_key: string, _W: number, _H: number, draw: (B: Backend) => void) { draw(this); }
+}
 const n2 = (v: number) => Math.round(v * 100) / 100;
 export class SvgBackend implements Backend {
   parts: string[] = []; defs: string[] = []; op = 1; /** canvas size: layered groups are clipped to it so off-screen overdraw never allocates a giant layer */ view: [number, number] | null = null; private gid = new Map<string, string>(); private seq = 0;

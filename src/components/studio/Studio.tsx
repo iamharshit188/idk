@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { encodeGarden } from '@/engine/config/codec';
-import { PALETTES, RANDOM_PALETTE } from '@/engine/config/palettes';
+import { PICKER_PALETTES, RANDOM_PALETTE } from '@/engine/config/palettes';
 import { renderGardenSvg } from '@/engine/garden/svg';
 import { DEFAULTS, sanitize, type Settings } from '@/engine/config/settings';
 import { resolvePalette } from '@/engine/config/theme';
@@ -11,6 +11,8 @@ import { GardenApp, type MouseMode } from '@/lib/app/garden-app';
 import { quotesFor, ZEN_DESC, ZEN_LABELS, ZEN_SETS, type ZenSet } from '@/engine/zen/quotes';
 import { clientFonts, loadFont } from '@/lib/platform/fonts-client';
 import { LiveClient, randomName, type Roster } from '@/lib/live/client';
+import { lastWord } from '@/lib/app/history';
+import { clientTier } from '@/lib/platform/tier';
 import { loadGallery, loadSettings, loadText, saveGallery, saveSettings, saveText, type GalleryItem } from '@/lib/platform/storage';
 import { Drawer, MOUSE_MODES, type Tab } from '@/components/studio/Drawer';
 import { HelpDialog } from '@/components/studio/HelpDialog';
@@ -20,12 +22,15 @@ import { markFor, startLicense, useLicense } from '@/lib/license/client';
 const PosterView = dynamic(() => import('@/components/studio/PosterView').then(m => m.PosterView), { ssr: false });
 const KineticView = dynamic(() => import('@/components/studio/KineticView').then(m => m.KineticView), { ssr: false });
 import * as Ic from '@/components/ui/icons';
+import { radioKeys, rovingTab } from '@/components/ui/roving';
+const onRadioKeys = radioKeys();
+const PACES = [['Slow', 0.65], ['Steady', 1], ['Fast', 1.6]] as const;
 
 type Mode = 'garden' | 'poster' | 'kinetic' | 'zen';
 const SENT = '​', LIVE_DEFAULT = process.env.NEXT_PUBLIC_LIVE !== '0';
-const BAR_PALETTES = [0, 1, 2, 3, 4, 5, 6, 7, 9, 12, 16, 20];
-const swBg = (p: { bg: string; flower: string; stem: string }): React.CSSProperties => ({ background: `radial-gradient(circle, ${p.flower} 0 36%, ${p.stem} 36% 56%, ${p.bg} 56%)` });
-const ZEN_PALETTES = [0, 2, 5, 9, 12, 16, 20, 24, 33, 38, 44, 48];
+/** Zen cycles the curated dark-ground palettes only */
+const ZEN_PALETTES = PICKER_PALETTES.dark;
+const TOOLS: [Tab, string, string, () => React.ReactElement][] = [['themes', 'Themes', 'act-themes', Ic.Themes], ['style', 'Style', 'act-settings', Ic.Sliders], ['palette', 'Colour', 'act-colour', Ic.Drop], ['sound', 'Sound', 'act-sound', Ic.Note], ['save', 'Save', 'act-save', Ic.Download], ['share', 'Share', 'act-share', Ic.Link]];
 const download = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 const typingInField = (t: EventTarget | null) => { const el = t as HTMLElement | null; return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable); };
 const lsGet = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -36,40 +41,62 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const stage = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), ta = useRef<HTMLTextAreaElement>(null), appRef = useRef<GardenApp | null>(null);
   const [s, setS] = useState<Settings>(initial ? initial.settings : DEFAULTS), sRef = useRef(s);
   const [mode, setMode] = useState<Mode>('garden'), modeRef = useRef<Mode>('garden');
+  /** Kinetic stays mounted once opened, so leaving the mode keeps an uploaded song and a running export */
+  const [kSeen, setKSeen] = useState(false); if (mode === 'kinetic' && !kSeen) setKSeen(true);
   const [drawer, setDrawer] = useState(false), [tab, setTab] = useState<Tab>('themes'), [help, setHelp] = useState(false), [mouse, setMouseState] = useState<MouseMode>('play'), [saver, setSaverState] = useState(false);
   const [zen, setZenState] = useState<{ set: ZenSet; pace: number; q: { text: string; by?: string; n: number } | null }>({ set: 'calm', pace: 1, q: null });
   const [text, setText] = useState(''), [ready, setReady] = useState(false), [toastMsg, setToast] = useState(''), [canReplay, setCanReplay] = useState(false), [replaying, setReplaying] = useState(false), [coarse, setCoarse] = useState(false);
-  const [gallery, setGallery] = useState<GalleryItem[]>([]);
+  const [gallery, setGallery] = useState<GalleryItem[]>([]), [deleted, setDeleted] = useState<{ item: GalleryItem; at: number } | null>(null);
+  /** a shared /g/ page: nothing is written over the visitor's own garden until they choose Keep */
+  const [shared, setShared] = useState(false), sharedWarned = useRef(false);
+  /** what the screen reader hears: the word just typed, after a pause, never the whole garden */
+  const [said, setSaid] = useState(''), sayTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [live, setLiveState] = useState({ on: LIVE_DEFAULT, room: 'garden', name: 'Poppy', shareTyping: false }), [peers, setPeers] = useState<Roster>({}), [connected, setConnected] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null), persist = useRef(!initial), zenIdx = useRef(0);
+  /** while Zen runs: the look and text to go back to; setting changes made in Zen (sound) are saved onto this, never the Zen look */
+  const zenSave = useRef<{ s: Settings; text: string } | null>(null);
   sRef.current = s; modeRef.current = mode;
   useEffect(() => { const a = appRef.current; if (!a) return; a.sound.mute(mode === 'kinetic'); if (mode === 'poster' || mode === 'kinetic') a.suspend(); else a.start(); }, [mode]);
   const setMouse = useCallback((m: MouseMode) => { setMouseState(m); lsSet('tgn.mouse', m); const a = appRef.current; if (a) { a.mouse = m; if (m === 'off') a.leave(); } }, []);
-  const setSaver = useCallback((v: boolean) => { setSaverState(v); lsSet('tgn.saver', v ? '1' : '0'); if (appRef.current) appRef.current.saver = v; }, []);
+  const setSaver = useCallback((v: boolean) => { setSaverState(v); lsSet('tgn.saver', v ? '1' : '0'); if (appRef.current) { appRef.current.saver = v; appRef.current.saverChosen = true; } }, []);
 
   const toast = useCallback((m: string) => { setToast(m); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 2600); }, []);
+  /** on a shared page that is not kept, say once that edits stay on this page */
+  const sharedNote = useCallback(() => { if (persist.current || sharedWarned.current) return; sharedWarned.current = true; toast('Shared garden: changes are not saved here. To keep it, open Save and choose Keep this garden'); }, [toast]);
   const set = useCallback((p: Partial<Settings>, keep = true) => {
     const next = sanitize({ ...sRef.current, ...p }, sRef.current); sRef.current = next; setS(next);
-    if (keep) { persist.current = true; saveSettings(next); }
+    if (keep) {
+      const z = zenSave.current;
+      if (modeRef.current === 'zen' && z) { z.s = sanitize({ ...z.s, ...p }, z.s); if (persist.current) saveSettings(z.s); } // Zen's look is borrowed: keep only the change itself
+      else if (persist.current) saveSettings(next); else sharedNote();
+    }
     appRef.current?.update(next);
-  }, []);
+  }, [sharedNote]);
 
   // ---- boot ----
   useEffect(() => {
     const canvas = cv.current!; let cancelled = false, ro: ResizeObserver | null = null;
     const base = initial ? initial.settings : loadSettings(); setS(base); sRef.current = base;
-    const app = new GardenApp(canvas, clientFonts, base, { change: () => { setText(app.text()); setCanReplay(app.rec.length > 0); if (persist.current && modeRef.current === 'garden') saveText(app.text()); }, toast });
+    const tier = clientTier();
+    if (initial && !lsGet('tgn.text') && !lsGet('tgn.settings')) persist.current = true; // nothing of the visitor's own to lose
+    setShared(!persist.current);
+    let lastSaid = '';
+    const app = new GardenApp(canvas, clientFonts, base, { change: () => {
+      const t = app.text(); setText(t); setCanReplay(app.rec.length > 0);
+      if (modeRef.current === 'garden' && !app.replaying) { if (persist.current) saveText(t); else if (t !== (initial?.text ?? '')) sharedNote(); }
+      if (sayTimer.current) clearTimeout(sayTimer.current); sayTimer.current = setTimeout(() => { const w = modeRef.current === 'garden' ? lastWord(t) : ''; if (w !== lastSaid) { lastSaid = w; setSaid(w); } }, 700);
+    }, toast });
     appRef.current = app; window.__tg = { app, text: () => app.text(), settings: () => app.s };
-    { const m = lsGet('tgn.mouse'); if (m === 'play' || m === 'draw' || m === 'off') { app.mouse = m; setMouseState(m); } if (lsGet('tgn.saver') === '1') { app.saver = true; setSaverState(true); } const zs = lsGet('tgn.zen'); if (zs && (ZEN_SETS as readonly string[]).includes(zs)) setZenState(z => ({ ...z, set: zs as ZenSet })); }
+    { const m = lsGet('tgn.mouse'); if (m === 'play' || m === 'draw' || m === 'off') { app.mouse = m; setMouseState(m); } const sv = lsGet('tgn.saver'); app.saverChosen = sv === '1' || sv === '0'; if (sv === '1' || (sv === null && tier === 'low')) { app.saver = true; setSaverState(true); } /* a weak device starts with the saver on; a stored choice always wins */ const zs = lsGet('tgn.zen'); if (zs && (ZEN_SETS as readonly string[]).includes(zs)) setZenState(z => ({ ...z, set: zs as ZenSet })); }
     setGallery(loadGallery()); const nm = lsGet('tgn.name') || randomName(); setLiveState(l => ({ ...l, name: nm, room: lsGet('tgn.room') || 'garden', on: lsGet('tgn.live') ? lsGet('tgn.live') === '1' : LIVE_DEFAULT, shareTyping: lsGet('tgn.share') === '1' }));
     const size = () => { const st = stage.current!; app.resize(st.clientWidth, st.clientHeight, Math.min(2, window.devicePixelRatio || 1)); };
-    size(); ro = new ResizeObserver(size); ro.observe(stage.current!);
+    size(); if (tier === 'low') app.startLow(); ro = new ResizeObserver(size); ro.observe(stage.current!);
     loadFont(clientFonts, base.font).then(() => { if (cancelled) return; size(); app.setText(initial ? initial.text : loadText(), true); app.start(); setReady(true); });
     const vv = window.visualViewport, root = document.documentElement; const onVv = () => { if (vv) { if (Math.abs(vv.scale - 1) > 0.01) { root.classList.remove('kb'); return; } /* pinch-zoomed: leave the layout alone */ root.style.setProperty('--vvh', vv.height + 'px'); root.style.setProperty('--vvt', vv.offsetTop + 'px'); root.classList.toggle('kb', window.innerHeight - vv.height > 140); } };
     vv?.addEventListener('resize', onVv); vv?.addEventListener('scroll', onVv); onVv();
     const mq = window.matchMedia('(pointer:coarse)'); setCoarse(mq.matches);
     const unlock = () => appRef.current?.sound.unlock(); window.addEventListener('pointerdown', unlock, { capture: true, once: true }); window.addEventListener('keydown', unlock, { capture: true, once: true });
-    return () => { cancelled = true; ro?.disconnect(); vv?.removeEventListener('resize', onVv); vv?.removeEventListener('scroll', onVv); root.classList.remove('kb'); window.removeEventListener('pointerdown', unlock, true); window.removeEventListener('keydown', unlock, true); app.stop(); appRef.current = null; };
+    return () => { cancelled = true; if (sayTimer.current) clearTimeout(sayTimer.current); ro?.disconnect(); vv?.removeEventListener('resize', onVv); vv?.removeEventListener('scroll', onVv); root.classList.remove('kb'); window.removeEventListener('pointerdown', unlock, true); window.removeEventListener('keydown', unlock, true); app.stop(); appRef.current = null; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -89,12 +116,12 @@ export default function Studio({ initial }: { initial?: { text: string; settings
 
   // ---- theme vars ----
   const pal = useMemo(() => resolvePalette(s), [s]);
-  const dark = lum(pal.bg) < 0.5;
-  const cssVars = { '--bg': pal.bg, '--fg': dark ? '#fff' : '#161313', '--accent': pal.flower, '--panel': dark ? 'rgba(18,20,24,.92)' : 'rgba(255,255,255,.94)', '--line': dark ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.16)', '--muted': dark ? 'rgba(255,255,255,.6)' : 'rgba(0,0,0,.6)', '--accent-fg': lum(pal.flower) > 0.55 ? '#111' : '#fff' } as React.CSSProperties;
-  useEffect(() => { document.documentElement.style.background = pal.bg; const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', pal.bg); }, [pal.bg]);
+  /** the artwork palette reaches only the canvas plate (its ground and the ink of text laid over it); the interface keeps its own fixed colours */
+  const plateVars = { '--canvas-bg': pal.bg, '--ink': lum(pal.bg) < 0.5 ? '#F4F5EF' : '#1B201D' } as React.CSSProperties;
 
   // return focus to the typing sink when the panel closes, so keys keep working
-  useEffect(() => { if (!drawer && ready) { const a = document.activeElement as HTMLElement | null; if (a && a !== document.body && a.closest?.('[data-notype]')) a.blur(); if (modeRef.current === 'garden') ta.current?.focus({ preventScroll: true }); } }, [drawer, ready]);
+  // (a keyboard user who opened it from a control gets focus back on that control: the drawer restores it, and it is left alone here)
+  useEffect(() => { if (!drawer && ready) { const a = document.activeElement as HTMLElement | null; if (a && a !== document.body && !a.closest?.('[data-testid=drawer]') && a.matches?.(':focus-visible')) return; if (a && a !== document.body && a.closest?.('[data-notype]')) a.blur(); if (modeRef.current === 'garden') ta.current?.focus({ preventScroll: true }); } }, [drawer, ready]);
 
   // on touch, opening the panel dismisses the on-screen keyboard so the sheet has room
   useEffect(() => { if (drawer && coarse) ta.current?.blur(); }, [drawer, coarse]);
@@ -105,10 +132,11 @@ export default function Studio({ initial }: { initial?: { text: string; settings
     const down = (e: KeyboardEvent) => {
       const app = appRef.current; if (!app) return; const mod = e.ctrlKey || e.metaKey;
       if (e.key === 'F2') { e.preventDefault(); setDrawer(d => !d); return; }
-      if (e.key === '?' && !mod && !typingInField(e.target) && modeRef.current !== 'garden') { e.preventDefault(); setHelp(true); return; }
+      // ? is a letter in a garden with text; on an empty garden (and in the other modes) it opens help
+      if (e.key === '?' && !mod && !e.altKey && (e.target === ta.current || !typingInField(e.target)) && (modeRef.current !== 'garden' || !app.text())) { e.preventDefault(); setHelp(true); return; }
       if (e.key === 'Escape') { if (modeRef.current === 'zen') exitZen(); else if (drawer) setDrawer(false); return; }
       if (mod && e.key.toLowerCase() === 's') { if (modeRef.current === 'poster' || modeRef.current === 'kinetic') return; e.preventDefault(); if (e.shiftKey) saveSvg(); else savePng(); return; }
-      if (mod && e.key.toLowerCase() === 'z' && modeRef.current === 'garden' && typable(e.target)) { e.preventDefault(); if (app.undo()) toast('Restored'); return; }
+      if (mod && !e.altKey && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y') && modeRef.current === 'garden' && typable(e.target)) { e.preventDefault(); const redo = e.key.toLowerCase() === 'y' || e.shiftKey; if (redo ? app.redo() : app.undo()) toast(redo ? 'Redone' : 'Undone'); else toast(redo ? 'Nothing to redo' : 'Nothing to undo'); return; }
       if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement | null)?.closest?.('button,a,[role=button],[role=tab],[role=radio]')) return; // activate the focused control, never type or clear
       if (modeRef.current !== 'garden' || !typable(e.target) || mod || e.altKey || app.replaying) return;
       if (e.key === 'Backspace') { e.preventDefault(); app.backspace(); }
@@ -144,17 +172,17 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const lic = useLicense(), licRef = useRef(lic), printing = useRef(false); licRef.current = lic; useEffect(() => { startLicense(); }, []);
   const savePrint = async (paper: PaperId) => {
     const app = appRef.current; if (!app || !app.text().trim()) { toast('Type something first'); return; } if (printing.current) return; printing.current = true; toast('Rendering the print file');
-    try { await new Promise(r => setTimeout(r, 40)); const [w, h] = printPixels(paper), svg = renderGardenSvg(clientFonts, app.text(), sRef.current, { width: w, height: h }); download(await svgToPrintPng(svg, w, h, markFor(licRef.current)), `grapotapy-${paper}-300dpi.png`); toast('Print file saved'); } catch { toast('Print export failed'); } finally { printing.current = false; }
+    try { await new Promise(r => setTimeout(r, 40)); const [w, h] = printPixels(paper), svg = renderGardenSvg(clientFonts, app.text(), sRef.current, { width: w, height: h, planted: app.plantedRel() }); download(await svgToPrintPng(svg, w, h, markFor(licRef.current)), `grapotapy-${paper}-300dpi.png`); toast('Print file saved'); } catch { toast('Print export failed'); } finally { printing.current = false; }
   };
-  const saveSvg = () => { const app = appRef.current; if (!app || !app.text().trim()) { toast('Type something first'); return; } const svg = renderGardenSvg(clientFonts, app.text(), sRef.current, { width: Math.round(app.W), height: Math.round(app.H) }); download(new Blob([svg], { type: 'image/svg+xml' }), 'grapotapy.svg'); toast('SVG saved'); };
+  const saveSvg = () => { const app = appRef.current; if (!app || !app.text().trim()) { toast('Type something first'); return; } const svg = renderGardenSvg(clientFonts, app.text(), sRef.current, { width: Math.round(app.W), height: Math.round(app.H), planted: app.plantedRel() }); download(new Blob([svg], { type: 'image/svg+xml' }), 'grapotapy.svg'); toast('SVG saved'); };
   const linkFor = (t: string, st: Settings) => `${location.origin}/g/${encodeGarden(t, st)}`;
   const copy = async (url: string) => { try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { window.prompt('Copy this link', url); } };
-  const share = () => { const t = appRef.current?.text() || ''; if (!t.trim()) { toast('Type something first'); return; } void copy(linkFor(t, sRef.current)); };
-  const saveCurrent = () => { const app = appRef.current; if (!app || !app.text().trim()) return; const item: GalleryItem = { id: Date.now().toString(36), text: app.text(), settings: sRef.current, thumb: app.thumb(), at: Date.now() }; const g = [item, ...gallery].slice(0, 40); setGallery(g); saveGallery(g); toast('Saved to gallery'); };
-  const openItem = (g: GalleryItem) => { set(g.settings); appRef.current?.setText(g.text, false); setDrawer(false); };
-  const removeItem = (id: string) => { const g = gallery.filter(x => x.id !== id); setGallery(g); saveGallery(g); };
+  const saveCurrent = () => { const app = appRef.current; if (!app || !app.text().trim()) return; const item: GalleryItem = { id: Date.now().toString(36), text: app.text(), settings: sRef.current, thumb: app.thumb(), at: Date.now() }; const g = [item, ...gallery].slice(0, 40); if (!saveGallery(g)) { toast('Not saved: this browser\'s storage is full. Delete a saved garden and try again'); return; } setGallery(g); toast('Saved to gallery'); };
+  const openItem = (g: GalleryItem) => { const app = appRef.current; set(g.settings); const had = app ? app.load(g.text) : false; setDrawer(false); toast(had ? 'Opened. Ctrl+Z brings back your text' : 'Opened'); };
+  const removeItem = (id: string) => { const item = gallery.find(x => x.id === id); const g = gallery.filter(x => x.id !== id); setGallery(g); saveGallery(g); if (item) { setDeleted({ item, at: gallery.indexOf(item) }); toast('Deleted. Undo is in the gallery'); } };
+  const undoDelete = () => { const d = deleted; if (!d) return; const g = [...gallery]; g.splice(Math.min(d.at, g.length), 0, d.item); if (!saveGallery(g.slice(0, 40))) { toast('Could not restore: storage is full'); return; } setGallery(g.slice(0, 40)); setDeleted(null); toast('Restored to gallery'); };
+  const keepShared = () => { const app = appRef.current; persist.current = true; setShared(false); saveSettings(sRef.current); if (app) saveText(app.text()); toast('Kept: this garden is now yours on this device'); };
   const doReplay = () => { const app = appRef.current; if (!app || app.replaying) return; setReplaying(true); app.replay(() => setReplaying(false)); };
-  const zenSave = useRef<{ s: Settings; text: string } | null>(null);
   const exitZen = () => { appRef.current?.zen(false); setMode('garden'); setZenState(z => ({ ...z, q: null })); const app = appRef.current, z = zenSave.current; zenSave.current = null; if (z) set(z.s, false); if (app) app.setText(z ? z.text : loadText(), true); };
   const startZen = (set_: ZenSet, pace: number) => { const app = appRef.current; if (!app) return; app.zen(true, (i, qt) => { zenIdx.current = i; setZenState(z => ({ ...z, q: { text: qt.text, by: qt.by, n: i + 1 } })); set({ palette: ZEN_PALETTES[i % ZEN_PALETTES.length] }, false); }, { quotes: quotesFor(set_, zenSeed.current), pace }); };
   const zenSeed = useRef(Math.floor(Math.random() * 1e6));
@@ -166,76 +194,78 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const typeNow = () => { setDrawer(false); ta.current?.focus({ preventScroll: true }); };
   const switchMode = (m: Mode) => { if (m === modeRef.current) return; if (modeRef.current === 'zen') exitZen(); if (m === 'zen') { enterZen(); return; } if (m === 'kinetic') setDrawer(false); setMode(m); if (m === 'garden') requestAnimationFrame(() => ta.current?.focus({ preventScroll: true })); };
   const dice = () => set({ palette: RANDOM_PALETTE, randomSeed: Math.floor(Math.random() * 1e6) });
+  const toggleSound = () => { const on = !sRef.current.sound; set({ sound: on }); if (on) setTimeout(preview, 60); };
 
+  const shownTab = drawer && mode !== 'zen' ? tab : null;
+  // the drawer is memoised: its handlers are stable wrappers over the latest closures, and its data props only change when they really do, so typing in the garden does not re-render it
+  const latest = useRef({ savePng, saveSvg, savePrint, copy, saveCurrent, openItem, removeItem, undoDelete, keepShared, reseed, preview, dice, linkFor });
+  latest.current = { savePng, saveSvg, savePrint, copy, saveCurrent, openItem, removeItem, undoDelete, keepShared, reseed, preview, dice, linkFor };
+  const dh = useMemo(() => { const L = latest; return {
+    onClose: () => setDrawer(false), reseed: () => L.current.reseed(), preview: () => L.current.preview(), dice: () => L.current.dice(),
+    exportPng: () => void L.current.savePng(), exportSvg: () => L.current.saveSvg(), exportPrint: (p: PaperId) => void L.current.savePrint(p), copy: (u: string) => void L.current.copy(u),
+    saveCurrent: () => L.current.saveCurrent(), openItem: (g: GalleryItem) => L.current.openItem(g), removeItem: (id: string) => L.current.removeItem(id), undoDelete: () => L.current.undoDelete(), keepShared: () => L.current.keepShared(),
+    copyItem: (g: GalleryItem) => void L.current.copy(L.current.linkFor(g.text, g.settings))
+  }; }, []);
+  const hasText = !!text.trim();
+  const links = useMemo(() => { if (shownTab !== 'share' || !hasText) return null; const code = encodeGarden(text, s), o = location.origin; return { page: `${o}/g/${code}`, svg: `${o}/api/garden?code=${code}`, png: `${o}/api/og?code=${code}` }; }, [shownTab, hasText, text, s]);
+  const liveView = useMemo(() => ({ ...live, connected, peers: Object.entries(peers).map(([id, v]) => ({ id, ...v })) }), [live, connected, peers]);
   return (
-    <div className={'studio mode-' + mode + (drawer && mode !== 'zen' ? ' has-drawer' : '')} style={cssVars} data-testid="studio" data-ready={ready ? '1' : '0'}>
-      <div className="stage" ref={stage} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => appRef.current?.leave()} style={{ visibility: mode === 'poster' || mode === 'kinetic' ? 'hidden' : 'visible' }}>
-        <canvas ref={cv} className="garden" data-testid="garden-canvas" aria-label="Garden canvas" role="img" data-text={text} />
-        <textarea ref={ta} className="sink" defaultValue={SENT} onInput={onInput} onCompositionEnd={onCompEnd} aria-label="Type here to grow your garden" data-testid="input" autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={resetTa} enterKeyHint="done" />
-        {ready && !text && mode === 'garden' && s.hints && <div className="hint" data-testid="hint" aria-hidden="true"><b>{coarse ? 'tap and type' : 'type something'}</b><span>{coarse ? 'double-tap plants a rose' : 'space cuts the stems · backspace withers · enter clears'}</span><em className="made">Harshit Tiwari × Claude</em></div>}
-        {ready && !text && mode === 'garden' && s.hints && <button className="newhere" onClick={e => { e.stopPropagation(); setHelp(true); }} data-testid="new-here">New here? How it works</button>}
-      </div>
-      {mode === 'poster' && <PosterView s={s} set={set} toast={toast} />}
-      {mode === 'kinetic' && <KineticView toast={toast} />}
-      <div className="sr" aria-live="polite" data-testid="live-text">{text}</div>
-
+    <div className={'studio mode-' + mode + (shownTab ? ' has-drawer' : '')} data-testid="studio" data-ready={ready ? '1' : '0'}>
       <header className="top">
-        <span className="brand"><Ic.Mark /><span>Grapotapy</span></span>
+        <span className="brand" translate="no"><Ic.Mark /><span>Grapotapy</span></span>
         <nav className="modes" aria-label="Mode">
           {(['garden', 'poster', 'kinetic', 'zen'] as Mode[]).map(m => <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => switchMode(m)} data-testid={`mode-${m}`}>{m[0].toUpperCase() + m.slice(1)}</button>)}
         </nav>
-        {mode !== 'zen' && live.on && <span className="peers-badge" title={connected ? 'Relay connected' : 'Relay offline'} data-testid="peer-count" data-connected={connected ? '1' : '0'}>{Object.keys(peers).length + 1}<span className="here"> here</span></span>}
-        {mode === 'zen' && <button className="exit" onClick={exitZen} aria-label="Exit zen" data-testid="zen-exit">Exit<span className="xl"> zen</span></button>}
-        {mode !== 'zen' && <button className="helpbtn" onClick={() => setHelp(true)} aria-label="Help and keys" title="How it works (?)" data-testid="act-help">?</button>}
+        <div className="top-end">
+          {mode === 'garden' && live.on && <span className="peers-badge" title={connected ? 'Relay connected' : 'Relay offline: only tabs in this browser'} data-testid="peer-count" data-connected={connected ? '1' : '0'}>{Object.keys(peers).length + 1} here</span>}
+          {mode === 'poster' && <button className="topbtn" onClick={() => openTab('palette')} aria-expanded={shownTab === 'palette'} aria-label="Colours" data-testid="act-settings"><Ic.Drop /><span className="bl">Colours</span></button>}
+          {mode === 'zen'
+            ? <button className="topbtn" onClick={exitZen} data-testid="zen-exit">Exit zen</button>
+            : <button className="iconbtn helpbtn" onClick={() => setHelp(true)} aria-label="Help and keys" title="How it works (?)" data-testid="act-help">?</button>}
+        </div>
       </header>
-      {(mode === 'garden' || mode === 'zen') && (
-        <div className={'ptr' + (mode === 'zen' ? ' zen' : '')} role="radiogroup" aria-label="What the pointer does" data-notype data-testid="pointer">
-          {(Object.keys(MOUSE_MODES) as MouseMode[]).map(m => <button key={m} role="radio" aria-checked={mouse === m} className={mouse === m ? 'on' : ''} onClick={() => setMouse(m)} title={m === 'play' ? 'Click for visitors, double-click to plant a rose' : m === 'draw' ? 'Drag to paint flowers' : 'Pointer does nothing'} data-testid={`ptr-${m}`}>{m === 'play' ? 'Visitors' : m === 'draw' ? 'Draw' : 'Off'}</button>)}
-        </div>
-      )}
-      {mode === 'zen' && (
-        <div className="zenui" data-notype>
-          <div className="zq" aria-live="polite" data-testid="zen-caption">{zen.q ? <><span>{zen.q.text}</span>{zen.q.by ? <em>{zen.q.by}</em> : null}</> : null}</div>
-          <div className="zset" role="radiogroup" aria-label="Quote set">{ZEN_SETS.map(k => <button key={k} role="radio" aria-checked={zen.set === k} className={zen.set === k ? 'on' : ''} onClick={() => setZen({ set: k })} title={ZEN_DESC[k]} data-testid={`zen-set-${k}`}>{ZEN_LABELS[k]}</button>)}</div>
-          <div className="zset" role="radiogroup" aria-label="Pace">{([['Slow', 0.65], ['Steady', 1], ['Fast', 1.6]] as const).map(([l, v]) => <button key={l} role="radio" aria-checked={zen.pace === v} className={zen.pace === v ? 'on' : ''} onClick={() => setZen({ pace: v })} data-testid={`zen-pace-${l.toLowerCase()}`}>{l}</button>)}</div>
-          <div className="zset"><button role="switch" aria-checked={s.sound} className={s.sound ? 'on' : ''} onClick={() => { const on = !s.sound; set(on ? { sound: true, music: true, score: s.score === 'off' ? 'overworld' : s.score } : { sound: false }); if (on) appRef.current?.sound.unlock(); }} data-testid="zen-sound">{s.sound ? 'Sound on' : 'Sound off'}</button></div>
-        </div>
-      )}
-      <HelpDialog open={help} onClose={() => setHelp(false)} />
+
+      <div className="stage" ref={stage} style={{ ...plateVars, visibility: mode === 'poster' || mode === 'kinetic' ? 'hidden' : 'visible' }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => appRef.current?.leave()}>
+        <canvas ref={cv} className="garden" data-testid="garden-canvas" aria-label="Garden canvas" role="img" data-text={text} />
+        <textarea ref={ta} className="sink" defaultValue={SENT} onInput={onInput} onCompositionEnd={onCompEnd} aria-label="Type here to grow your garden" data-testid="input" autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={resetTa} enterKeyHint="done" />
+        {ready && !text && mode === 'garden' && s.hints && <div className="hint" data-testid="hint" aria-hidden="true"><b>{coarse ? 'Tap and type' : 'Type something'}</b><span>{coarse ? 'Each letter grows a flower. Double-tap to plant a rose.' : 'Each letter grows a flower. Space starts a new word, Backspace withers, Enter clears.'}</span></div>}
+        {ready && !text && mode === 'garden' && s.hints && <button className="newhere" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); setHelp(true); }} data-testid="new-here">See how it works</button>}
+      </div>
+      {mode === 'poster' && <PosterView s={s} set={set} toast={toast} />}
+      {kSeen && <KineticView toast={toast} active={mode === 'kinetic'} />}
+      <div className="sr" aria-live="polite" data-testid="live-text">{said}</div>
 
       {mode === 'garden' && (
         <footer className="bar" data-notype>
-          <div className="swatches" role="radiogroup" aria-label="Palette">
-            <div className="sws">
-            <button className="sw cur on" role="radio" aria-checked="true" title={`Current: ${s.palette === 100 ? 'Custom' : s.palette === 101 ? 'Random' : PALETTES[s.palette]?.n}`} aria-label="Current palette" onClick={() => openTab('palette')} style={swBg(pal)} data-testid="swatch-current" />
-            <i className="sep" aria-hidden="true" />
-            {BAR_PALETTES.filter(i => i !== s.palette).map(i => <button key={i} role="radio" aria-checked="false" className="sw" title={PALETTES[i].n} aria-label={PALETTES[i].n} onClick={() => set({ palette: i })} style={swBg(PALETTES[i])} data-testid={`swatch-${i}`} />)}
+          <div className="bar-start">
+            <div className="seg" role="radiogroup" aria-label="What the pointer does" data-testid="pointer" onKeyDown={onRadioKeys}>
+              {(Object.keys(MOUSE_MODES) as MouseMode[]).map((m, i, all) => <button key={m} role="radio" aria-checked={mouse === m} tabIndex={rovingTab(i, all.indexOf(mouse))} className={mouse === m ? 'on' : ''} onClick={() => setMouse(m)} title={m === 'play' ? 'Click for visitors, double-click to plant a rose' : m === 'draw' ? 'Drag to paint flowers' : 'The pointer does nothing'} data-testid={`ptr-${m}`}>{m === 'play' ? 'Visitors' : m === 'draw' ? 'Draw' : 'Off'}</button>)}
             </div>
-            <i className="sep" aria-hidden="true" />
-            <button className="sw util" title="Random palette" aria-label="Random palette" onClick={dice} data-testid="dice"><Ic.Dice /></button>
-            <button className="sw util" title="All palettes" aria-label="All palettes" onClick={() => openTab('palette')} data-testid="swatch-more"><Ic.More /></button>
           </div>
-          <div className="dock" role="toolbar" aria-label="Tools">
-            <button onClick={() => openTab('themes')} aria-expanded={drawer && tab === 'themes'} className={'ic' + (drawer && tab === 'themes' ? ' on' : '')} aria-label="Themes" title="Themes" data-testid="act-themes"><Ic.Themes /><em>Themes</em></button>
-            <button onClick={() => openTab('style')} aria-expanded={drawer && tab !== 'themes'} className={'ic' + (drawer && tab !== 'themes' ? ' on' : '')} aria-label="Settings" title="Settings" data-testid="act-settings"><Ic.Sliders /><em>Style</em></button>
-            <button onClick={() => { set({ sound: !s.sound }); if (!s.sound) setTimeout(preview, 60); }} aria-pressed={s.sound} className={'ic' + (s.sound ? ' on' : '')} aria-label="Sound" title="Sound" data-testid="act-sound"><Ic.Speaker on={s.sound} /><em>Sound</em></button>
-            <button onClick={doReplay} disabled={!canReplay || replaying} className="ic" aria-label="Replay" title="Replay" data-testid="act-replay"><Ic.Replay /><em>{replaying ? 'Playing' : 'Replay'}</em></button>
-            <button onClick={share} className="ic" aria-label="Share link" title="Share link" data-testid="act-share"><Ic.Share /><em>Share</em></button>
-            <button onClick={savePng} className="ic" aria-label="Save PNG" title="Save PNG" data-testid="act-png"><Ic.Download /><em>PNG</em></button>
-            <button onClick={saveSvg} className="ic wide-only" aria-label="Save SVG" title="Save SVG" data-testid="act-svg"><Ic.Download /><em>SVG</em></button>
-            {coarse && <button onClick={typeNow} className="ic" aria-label="Open keyboard" title="Type" data-testid="act-type"><Ic.Keyboard /><em>Type</em></button>}
+          <div className="tools" role="toolbar" aria-label="Panels">
+            {TOOLS.map(([t, label, id, Icon]) => <button key={t} className={'tool' + (shownTab === t ? ' on' : '')} onClick={() => openTab(t)} aria-expanded={shownTab === t} aria-controls="drawer-panel" data-testid={id}><Icon /><em>{label}</em></button>)}
+          </div>
+          <div className="bar-end">
+            <button className="act round" onClick={toggleSound} aria-pressed={!s.sound} aria-label={s.sound ? 'Mute sound' : 'Turn sound on'} title={s.sound ? 'Mute sound' : 'Turn sound on'} data-testid="act-mute"><Ic.Speaker on={s.sound} /></button>
+            <button className="act" onClick={doReplay} disabled={!canReplay || replaying} aria-label="Replay your typing" title="Replay your typing" data-testid="act-replay"><Ic.Replay /><em>{replaying ? 'Replaying' : 'Replay'}</em></button>
+            {coarse && <button className="act" onClick={typeNow} aria-label="Open the keyboard" data-testid="act-type"><Ic.Keyboard /><em>Type</em></button>}
           </div>
         </footer>
       )}
-      {mode === 'poster' && <button className="gear" onClick={() => { setTab('palette'); setDrawer(d => !d); }} data-testid="act-settings" aria-label="Settings">Style</button>}
-      <div className={'scrim' + (drawer && mode !== 'zen' ? ' on' : '')} onClick={() => setDrawer(false)} aria-hidden="true" data-testid="scrim" />
+      {mode === 'zen' && (
+        <footer className="zenbar" data-notype>
+          <div className="sr" aria-live="polite" data-testid="zen-caption">{zen.q ? `${zen.q.text}${zen.q.by ? `, ${zen.q.by}` : ''}` : ''}</div>
+          <div className="seg" role="radiogroup" aria-label="Quote set" onKeyDown={onRadioKeys}>{ZEN_SETS.map((k, i) => <button key={k} role="radio" aria-checked={zen.set === k} tabIndex={rovingTab(i, ZEN_SETS.indexOf(zen.set))} className={zen.set === k ? 'on' : ''} onClick={() => setZen({ set: k })} title={ZEN_DESC[k]} data-testid={`zen-set-${k}`}>{ZEN_LABELS[k]}</button>)}</div>
+          <div className="seg" role="radiogroup" aria-label="Pace" onKeyDown={onRadioKeys}>{PACES.map(([l, v], i) => <button key={l} role="radio" aria-checked={zen.pace === v} tabIndex={rovingTab(i, PACES.findIndex(x => x[1] === zen.pace))} className={zen.pace === v ? 'on' : ''} onClick={() => setZen({ pace: v })} data-testid={`zen-pace-${l.toLowerCase()}`}>{l}</button>)}</div>
+          <button className="act round" role="switch" aria-checked={s.sound} aria-label="Sound" title={s.sound ? 'Turn sound off' : 'Turn sound on'} onClick={() => { const on = !s.sound; set(on ? { sound: true, music: true, score: s.score === 'off' ? 'overworld' : s.score } : { sound: false }); if (on) appRef.current?.sound.unlock(); }} data-testid="zen-sound"><Ic.Speaker on={s.sound} /></button>
+        </footer>
+      )}
+      <HelpDialog open={help} onClose={() => setHelp(false)} />
+      <div className={'scrim' + (shownTab ? ' on' : '')} onClick={() => setDrawer(false)} aria-hidden="true" data-testid="scrim" />
 
-      <Drawer open={drawer && mode !== 'zen'} tab={tab} setTab={setTab} onClose={() => setDrawer(false)} s={s} set={set} reseed={reseed} preview={preview} exportPng={() => void savePng()} exportSvg={saveSvg} exportPrint={p => void savePrint(p)}
-        links={drawer && tab === 'share' && text.trim() ? (() => { const code = encodeGarden(text, s), o = location.origin; return { page: `${o}/g/${code}`, svg: `${o}/api/garden?code=${code}`, png: `${o}/api/og?code=${code}` }; })() : null} copy={u => void copy(u)}
-        gallery={gallery} saveCurrent={saveCurrent} openItem={openItem} removeItem={removeItem} copyItem={g => void copy(linkFor(g.text, g.settings))} canSave={!!text.trim()}
-        live={{ ...live, connected, peers: Object.entries(peers).map(([id, v]) => ({ id, ...v })) }} setLive={setLive} mouse={mouse} setMouse={setMouse} saver={saver} setSaver={setSaver} />
+      <Drawer open={!!shownTab} tab={tab} setTab={setTab} s={s} set={set} links={links} gallery={gallery} deleted={deleted?.item ?? null} shared={shared} canSave={hasText}
+        live={liveView} setLive={setLive} mouse={mouse} setMouse={setMouse} saver={saver} setSaver={setSaver} {...dh} />
       <div className={'toast' + (toastMsg ? ' show' : '')} role="status" aria-live="polite" data-testid="toast">{toastMsg}</div>
-      {mode === 'zen' && <div className="zen-hint" aria-hidden="true">Esc to leave</div>}
     </div>
   );
 }

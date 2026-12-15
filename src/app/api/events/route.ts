@@ -1,4 +1,5 @@
 import { cleanId, cleanRoom, relay } from '@/lib/live/relay';
+import { clientIp } from '@/lib/http';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +12,7 @@ export async function GET(req: Request) {
   if (process.env.NEXT_PUBLIC_LIVE === '0') return new Response('live is off', { status: 404 }); // serverless hosts have no shared memory: the relay cannot work there
   const u = new URL(req.url), room = cleanRoom(u.searchParams.get('room')), id = cleanId(u.searchParams.get('id'));
   if (!id) return new Response('id required', { status: 400 });
-  const ip = (req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '').split(',')[0].trim() || 'local';
+  const ip = clientIp(req.headers);
   if ((ips.get(ip) ?? 0) >= IP_MAX) return new Response('too many connections', { status: 429 });
   const enc = new TextEncoder(); let leave: (() => void) | null = null, hb: ReturnType<typeof setInterval> | null = null, counted = false;
   const uncount = () => { if (!counted) return; counted = false; const n = (ips.get(ip) ?? 1) - 1; if (n <= 0) ips.delete(ip); else ips.set(ip, n); };

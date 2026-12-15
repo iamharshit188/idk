@@ -7,6 +7,8 @@ import { ASPECTS, type AspectId, type Settings } from '@/engine/config/settings'
 import { clientFonts, loadFont } from '@/lib/platform/fonts-client';
 import { zip } from '@/lib/platform/zip';
 import { Btn } from '@/components/ui/controls';
+import { radioKeys, rovingTab } from '@/components/ui/roving';
+const onRadioKeys = radioKeys();
 
 const download = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 
@@ -48,14 +50,19 @@ export function PosterView({ s, set, toast }: { s: Settings; set: (p: Partial<Se
     <section className="poster" data-testid="poster">
       <div className="pstage"><canvas ref={cv} width={w} height={h} style={{ aspectRatio: `${w} / ${h}` }} aria-label={`Poster loop: ${s.posterText}`} data-testid="poster-canvas" data-ready={ready ? '1' : '0'} /></div>
       <div className="pside" data-notype>
-        <label className="field"><span className="lbl">Text<b>{[...s.posterText].length}/40</b></span><input className="txt" value={s.posterText} maxLength={40} onChange={e => set({ posterText: e.target.value })} data-testid="poster-text" aria-label="Poster text" /></label>
-        <div className="field"><div className="lbl">Motion</div>
-          <div className="plist" role="radiogroup" aria-label="Motion preset">{PRESETS.map(p => <button key={p.id} role="radio" aria-checked={s.preset === p.id} className={'pp' + (s.preset === p.id ? ' on' : '')} onClick={() => set({ preset: p.id })} data-testid={`preset-${p.id}`}><b>{p.label}</b><small>{p.sub}</small></button>)}</div></div>
-        <div className="field"><div className="lbl">Shape</div>
-          <div className="chips" role="radiogroup" aria-label="Aspect ratio">{(Object.keys(ASPECTS) as AspectId[]).map(a => <button key={a} role="radio" aria-checked={s.aspect === a} className={'chip' + (s.aspect === a ? ' on' : '')} onClick={() => set({ aspect: a })} data-testid={`aspect-${a}`}>{a}</button>)}</div></div>
-        <div className="row"><Btn onClick={() => set({ posterSeed: Math.floor(Math.random() * 1e6) })} testid="poster-reseed">New seed</Btn><Btn onClick={png} testid="poster-png">PNG</Btn></div>
-        <div className="row"><Btn onClick={video} testid="poster-video">Video</Btn><Btn onClick={frames} testid="poster-frames">PNG frames</Btn></div>
-        <div className="status" role="status" aria-live="polite">{status}</div>
+        <div className="pbody">
+          <label className="field"><span className="lbl">Text<b>{[...s.posterText].length}/40</b></span><input className="txt" value={s.posterText} maxLength={40} autoComplete="off" onChange={e => set({ posterText: e.target.value })} data-testid="poster-text" aria-label="Poster text" /></label>
+          <div className="field"><div className="lbl" id="l-motion">Motion</div>
+            <div className="plist" role="radiogroup" aria-labelledby="l-motion" onKeyDown={onRadioKeys}>{PRESETS.map((p, i) => <button key={p.id} type="button" role="radio" aria-checked={s.preset === p.id} tabIndex={rovingTab(i, PRESETS.findIndex(x => x.id === s.preset))} className={'pp' + (s.preset === p.id ? ' on' : '')} onClick={() => set({ preset: p.id })} data-testid={`preset-${p.id}`}><b>{p.label}</b><small>{p.sub.replace(' · ', ', ')}</small></button>)}</div></div>
+          <div className="field"><div className="lbl" id="l-shape">Shape</div>
+            <div className="chips" role="radiogroup" aria-labelledby="l-shape" onKeyDown={onRadioKeys}>{(Object.keys(ASPECTS) as AspectId[]).map((a, i, all) => <button key={a} type="button" role="radio" aria-checked={s.aspect === a} tabIndex={rovingTab(i, all.indexOf(s.aspect))} className={'chip' + (s.aspect === a ? ' on' : '')} onClick={() => set({ aspect: a })} data-testid={`aspect-${a}`}>{a}</button>)}</div></div>
+          <Btn onClick={() => set({ posterSeed: Math.floor(Math.random() * 1e6) })} testid="poster-reseed">Try a new arrangement</Btn>
+        </div>
+        <div className="pfoot">
+          <Btn onClick={video} testid="poster-video" kind="primary" wide>Save video</Btn>
+          <div className="more"><Btn onClick={png} testid="poster-png" kind="quiet">Save PNG</Btn><Btn onClick={frames} testid="poster-frames" kind="quiet">Save PNG frames</Btn></div>
+          <div className="status" role="status" aria-live="polite">{status}</div>
+        </div>
       </div>
     </section>
   );

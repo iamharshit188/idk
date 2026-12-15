@@ -13,6 +13,11 @@ export type PatternId = keyof typeof K_PATTERNS;
 export const K_MAX_TEXT = 120;
 /** a song's lyrics: far more words than a typed line, each with its own start time */
 export const K_MAX_LYRIC_TEXT = 2400, K_MAX_LYRIC_WORDS = 240;
+/** the text-box limit in code points (what the counter shows): a key past the limit is refused, a paste is cut at it */
+export function limitText(prev: string, next: string, max: number): string {
+  const n = [...next]; if (n.length <= max) return next;
+  return [...prev].length >= max && n.length > [...prev].length ? prev : n.slice(0, max).join('');
+}
 export const K_BLUR = { off: 'Off', soft: 'Soft', heavy: 'Heavy' } as const;
 export type BlurId = keyof typeof K_BLUR;
 /** Palettes made for motion: a dark or light ground, a text colour, two accents (a = hero, b = alert) and a hairline colour. */
@@ -25,13 +30,17 @@ export const K_PALETTES: KPal[] = [
   KP('Neon', '#0A0614', '#170A2E', '#FFF5FF', '#FF2BD6', '#2BF0FF', '#3A1B63'),
   KP('Amber CRT', '#0E0802', '#1C1004', '#FFE9C2', '#FFA21A', '#FF5A1A', '#4A2C0A'),
   KP('Cine', '#070B10', '#0F1822', '#F3EBDD', '#FF8A3D', '#2FB5C8', '#2A3946'),
-  KP('Swiss', '#F2EFE8', '#E7E3D8', '#111111', '#E4261B', '#1B4DE4', '#BDB8A8'),
+  KP('Swiss', '#F2EFE8', '#E7E3D8', '#111111', '#D42A1C', '#1B4DE4', '#BDB8A8'),
   KP('Mono', '#0A0A0A', '#161616', '#F5F5F5', '#FFFFFF', '#8A8A8A', '#333333'),
   KP('Violet', '#08051A', '#140B38', '#F3EEFF', '#8B5CFF', '#FF5CA8', '#2E2160'),
   KP('Acid', '#0A0D02', '#151B04', '#F7FFE0', '#C6FF1A', '#FF3D7F', '#3A4A0A'),
-  KP('Ice', '#EAF4FA', '#D6E8F3', '#0A1A26', '#0A84FF', '#FF3B6B', '#9FBFD3'),
+  KP('Ice', '#EAF4FA', '#D6E8F3', '#0A1A26', '#0062CC', '#D61F52', '#9FBFD3'),
   KP('Sunset', '#12060E', '#2A0C1E', '#FFF0E6', '#FF6B3D', '#FFC53D', '#5C1F38')
 ];
+/** Kinetic palettes the picker offers, in display order (indices into K_PALETTES). Never reorder or delete K_PALETTES: settings store the index. */
+export const K_PICKER_PALETTES: readonly number[] = [0, 2, 5, 6, 7, 8, 11, 10];
+/** still valid for saved settings, not offered in the picker */
+export const HIDDEN_K_PALETTES: ReadonlySet<number> = new Set(K_PALETTES.map((_, i) => i).filter(i => !K_PICKER_PALETTES.includes(i)));
 export const K_BARS = [4, 8, 16] as const;
 export type KBars = (typeof K_BARS)[number];
 
@@ -52,7 +61,7 @@ export interface KSettings { template: string; text: string; bpm: number; aspect
   /** word-by-word edits (size, place, tilt, behaviour) */ edits: Record<string, WordEdit>;
   /** uploaded track: which of the four beats is the bar start (0..3 nudge on top of the detected one) */ abar: number;
   /** lyric timing: the second each word starts on the uploaded track (ascending, one per word); empty = words follow the beat */ lyr: number[] }
-export const K_DEFAULTS: KSettings = { template: 'ctos', text: 'make it loud', bpm: 120, aspect: '9:16', palette: -1, font: 'auto', pattern: 'auto', energy: 1, bars: 8, volume: 0.7, seed: 7, mblur: 'soft', fx: 1, mood: 'auto', mix: 'full', key: 0, tscale: 1, tx: 0, ty: 0, tilt: 0, tcase: 'auto', pace: 1, cam: 1, edits: {}, abar: 0, lyr: [] };
+export const K_DEFAULTS: KSettings = { template: 'lines', text: 'make it loud', bpm: 98, aspect: '9:16', palette: -1, font: 'auto', pattern: 'auto', energy: 1, bars: 8, volume: 0.7, seed: 7, mblur: 'soft', fx: 1, mood: 'auto', mix: 'full', key: 0, tscale: 1, tx: 0, ty: 0, tilt: 0, tcase: 'auto', pace: 1, cam: 1, edits: {}, abar: 0, lyr: [] };
 
 export const K_PACE = [0.5, 1, 2] as const;
 const nearest = (a: readonly number[], v: number) => a.reduce((p, c) => (Math.abs(c - v) < Math.abs(p - v) ? c : p));

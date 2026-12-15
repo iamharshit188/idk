@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { serverFonts } from '@/lib/platform/fonts-server';
 import { ASPECTS, FONT_IDS } from '@/engine/config/settings';
-import { K_DEFAULTS, K_PALETTES, K_PATTERNS } from '@/engine/kinetic/config';
+import { HIDDEN_K_PALETTES, K_DEFAULTS, K_PALETTES, K_PATTERNS, K_PICKER_PALETTES } from '@/engine/kinetic/config';
+import { HIDDEN_TEMPLATE_IDS, K_TEMPLATE_GROUPS, PICKER_TEMPLATES } from '@/engine/kinetic/templates';
 import { TEMPLATES, cleanK, kPalette, loopSeconds, renderKineticSvg } from '@/engine/kinetic/render';
 
 const F = serverFonts();
@@ -10,7 +11,17 @@ describe('kinetic engine', () => {
   it('ships a varied template set with valid defaults', () => {
     expect(TEMPLATES.length).toBeGreaterThanOrEqual(12); expect(new Set(TEMPLATES.map(t => t.id)).size).toBe(TEMPLATES.length);
     for (const t of TEMPLATES) { expect(t.font in FONT_IDS, t.id).toBe(true); expect(t.pattern in K_PATTERNS, t.id).toBe(true); expect(t.bpm).toBeGreaterThanOrEqual(60); expect(t.bpm).toBeLessThanOrEqual(180); expect(kPalette(S({ template: t.id }), t).bg, t.id).toMatch(/^#/); }
-    expect(new Set(TEMPLATES.map(t => t.group))).toEqual(new Set(['Hack', 'Motion'])); expect(TEMPLATES.filter(t => t.group === 'Hack').length).toBeGreaterThanOrEqual(4);
+    expect(new Set(TEMPLATES.map(t => t.group))).toEqual(new Set(K_TEMPLATE_GROUPS.map(g => g.id)));
+  });
+  it('the picker offers 14 templates in Title, Glow, Signal and 8 palettes; hidden ones stay valid', () => {
+    expect(K_DEFAULTS.template).toBe('lines'); expect(PICKER_TEMPLATES[0].id).toBe('lines');
+    const by = (g: string) => PICKER_TEMPLATES.filter(t => t.group === g).map(t => t.id);
+    expect(by('Title')).toEqual(['lines', 'cine', 'swiss', 'slam', 'extrude', 'karaoke', 'marker']); expect(by('Glow')).toEqual(['aurora', 'neon', 'pulse', 'liquid']); expect(by('Signal')).toEqual(['ctos', 'rain', 'breach']);
+    expect(PICKER_TEMPLATES.length).toBe(14); expect(HIDDEN_TEMPLATE_IDS.size).toBe(TEMPLATES.length - 14);
+    for (const id of HIDDEN_TEMPLATE_IDS) expect(cleanK({ template: id }).template, id).toBe(id);
+    expect(K_PICKER_PALETTES.map(i => K_PALETTES[i].n)).toEqual(['ctOS', 'Alert', 'Cine', 'Swiss', 'Mono', 'Violet', 'Sunset', 'Ice']);
+    expect(K_PALETTES.length).toBe(12); for (const i of HIDDEN_K_PALETTES) expect(cleanK({ palette: i }).palette).toBe(i);
+    for (const t of PICKER_TEMPLATES) expect(HIDDEN_K_PALETTES.has(t.palette), t.id).toBe(false);
   });
   it('every template renders finite, non-empty frames across beats, aspects and awkward text', () => {
     for (const t of TEMPLATES) for (const a of Object.keys(ASPECTS)) for (const text of ['make it loud', 'a', 'extraordinarily long single word here', '   ', 'one two three four five six seven eight nine ten']) for (const tm of [0, 0.37, 1.9, 7.31]) {

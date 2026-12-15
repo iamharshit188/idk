@@ -6,8 +6,9 @@ import { resolvePalette } from '@/engine/config/theme';
 import type { FontStore } from '@/engine/core/fonts';
 import type { RenderOpts } from '@/engine/draw/render';
 import type { Settings } from '@/engine/config/settings';
+import { MAX_TEXT } from '@/engine/config/codec';
 
-export const MAX_LETTERS = 160;
+export const MAX_LETTERS = MAX_TEXT;
 /** The typed garden: letters, layout and the smoothed animation state. DOM-free. */
 export class Scene {
   letters: Letter[] = []; uid = 1; wrapped = false; W = 0; H = 0;

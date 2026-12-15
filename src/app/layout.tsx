@@ -1,4 +1,7 @@
 import type { Metadata, Viewport } from 'next';
+import '@fontsource/instrument-sans/latin-400.css';
+import '@fontsource/instrument-sans/latin-500.css';
+import '@fontsource/fraunces/latin-400.css';
 import './globals.css';
 
 /** explicit override, else the Vercel production/preview host, else localhost */
@@ -20,7 +23,7 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image' },
   appleWebApp: { capable: true, title: 'Grapotapy', statusBarStyle: 'black-translucent' }
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#000000' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#1B201D', colorScheme: 'dark' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

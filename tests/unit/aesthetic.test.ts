@@ -65,8 +65,8 @@ describe('finishes, fonts, backgrounds', () => {
 });
 
 describe('theme catalog art direction', () => {
-  it('has an art group and uses most finishes, scores, fonts and backgrounds', () => {
-    expect(THEMES.filter(t => t.group === 'art').length).toBeGreaterThanOrEqual(8);
+  it('has a print group and uses most finishes, scores, fonts and backgrounds', () => {
+    expect(THEMES.filter(t => t.group === 'print' && !t.hidden).length).toBeGreaterThanOrEqual(6);
     expect(THEMES.length).toBeGreaterThanOrEqual(40);
     for (const f of ['ink', 'wash', 'cut', 'line']) expect(THEMES.some(t => t.finish === f), f).toBe(true);
     for (const k of KEYS) expect(THEMES.some(t => t.score === k), k).toBe(true);

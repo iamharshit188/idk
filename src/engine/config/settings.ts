@@ -12,9 +12,9 @@ export const BLOOMS = { ...BLOOM_GROUPS[0].items, ...BLOOM_GROUPS[1].items, ...B
 export const MIX_IDS = ['mixed', 'mix-spring', 'mix-forest', 'mix-winter', 'mix-sea', 'mix-cosmos', 'mix-sweet'] as const;
 export const STEMS = { vine: 'Vine', ribbon: 'Ribbon', wire: 'Wire', brush: 'Brush' } as const;
 export const LEAVES = { lance: 'Lance', round: 'Round', heart: 'Heart', fern: 'Fern', kelp: 'Kelp', pine: 'Pine' } as const;
-export const TYPES = { solid: 'Solid', outline: 'Outline', shadow: 'Shadow', duo: 'Duotone', soft: 'Soft glow', riso: 'Misprint', ink: 'Inked' } as const;
-export const FINISHES = { flat: 'Flat', ink: 'Ink line', wash: 'Watercolour', cut: 'Paper cut', line: 'Line art' } as const;
-export const BACKGROUNDS = { flat: 'Flat', gradient: 'Vignette', sunrise: 'Horizon', grid: 'Grid', dots: 'Dots', paper: 'Ruled', grain: 'Grain', stars: 'Stars', waves: 'Waves', bokeh: 'Bokeh', hills: 'Hills', moonlit: 'Moonlit', wash: 'Wash', mist: 'Mist', halftone: 'Halftone', linen: 'Linen', blueprint: 'Blueprint', voxel: 'Blocky sky' } as const;
+export const TYPES = { solid: 'Solid', outline: 'Outline', shadow: 'Shadow', duo: 'Duotone', soft: 'Soft glow', riso: 'Riso', ink: 'Inked' } as const;
+export const FINISHES = { flat: 'Flat', ink: 'Inked', wash: 'Watercolour', cut: 'Paper cut', line: 'Line art' } as const;
+export const BACKGROUNDS = { flat: 'Flat', gradient: 'Glow', sunrise: 'Horizon', grid: 'Grid', dots: 'Dots', paper: 'Notebook', grain: 'Grain', stars: 'Stars', waves: 'Waves', bokeh: 'Bokeh', hills: 'Hills', moonlit: 'Moonlit', wash: 'Wash', mist: 'Mist', halftone: 'Halftone', linen: 'Linen', blueprint: 'Blueprint', voxel: 'Blocky sky' } as const;
 export const AMBIENTS = { none: 'None', petals: 'Petals', leaves: 'Leaves', snow: 'Snow', rain: 'Rain', fireflies: 'Fireflies', bubbles: 'Bubbles', embers: 'Embers', confetti: 'Confetti' } as const;
 export const CRITTERS = { butterfly: 'Butterflies', bee: 'Bees', ladybug: 'Ladybugs', fish: 'Fish', mixed: 'Mixed' } as const;
 export const INSTRUMENTS = { keys: 'Felt piano', marimba: 'Soft mallet', harp: 'Harp', bells: 'Glass bells', music: 'Music box', kalimba: 'Kalimba', glass: 'Glass harmonica', pad: 'Warm pad', drops: 'Water drops' } as const;
@@ -25,6 +25,21 @@ export const FONT_IDS = { serif: 'Playfair', cormorant: 'Cormorant', fraunces: '
 export const ASPECTS = { '1:1': [1080, 1080], '4:5': [1080, 1350], '9:16': [1080, 1920], '16:9': [1920, 1080] } as const;
 export type BloomId = keyof typeof BLOOMS; export type MixId = (typeof MIX_IDS)[number]; export type InstrumentId = keyof typeof INSTRUMENTS; export type ScaleId = keyof typeof SCALES; export type AmbienceId = keyof typeof AMBIENCES; export type StemId = keyof typeof STEMS; export type LeafId = keyof typeof LEAVES; export type TypeId = keyof typeof TYPES; export type FinishId = keyof typeof FINISHES; export type ScoreId = keyof typeof SCORES;
 export type BgId = keyof typeof BACKGROUNDS; export type AmbientId = keyof typeof AMBIENTS; export type CritterId = keyof typeof CRITTERS; export type FontId = keyof typeof FONT_IDS; export type AspectId = keyof typeof ASPECTS;
+
+/* Options kept valid (saved settings, share links, themes) but left out of the pickers. Nothing is ever deleted from the maps above. */
+export const HIDDEN_BLOOMS: ReadonlySet<BloomId> = new Set<BloomId>(['aster', 'dandelion', 'berry', 'shell', 'starfish', 'planet', 'crystal', 'heart', 'lollipop']);
+export const HIDDEN_TYPES: ReadonlySet<TypeId> = new Set<TypeId>(['soft', 'duo']);
+export const HIDDEN_BACKGROUNDS: ReadonlySet<BgId> = new Set<BgId>(['grid', 'dots', 'sunrise', 'waves', 'bokeh', 'mist', 'blueprint', 'voxel']);
+export const HIDDEN_FONTS: ReadonlySet<FontId> = new Set<FontId>(['dmserif', 'script', 'mono', 'sans']);
+export const HIDDEN_AMBIENTS: ReadonlySet<AmbientId> = new Set<AmbientId>(['embers', 'confetti', 'bubbles']);
+const shown = <M extends Record<string, string>>(map: M, hidden: ReadonlySet<string>) => Object.fromEntries(Object.entries(map).filter(([k]) => !hidden.has(k))) as Partial<M>;
+/** picker-ready option maps (same shape as the full maps, hidden keys removed, order kept) */
+export const PICKER_TYPES = shown(TYPES, HIDDEN_TYPES);
+export const PICKER_BACKGROUNDS = shown(BACKGROUNDS, HIDDEN_BACKGROUNDS);
+export const PICKER_FONTS = shown(FONT_IDS, HIDDEN_FONTS);
+export const PICKER_AMBIENTS = shown(AMBIENTS, HIDDEN_AMBIENTS);
+/** BLOOM_GROUPS without hidden blooms (a group left empty is dropped) */
+export const PICKER_BLOOM_GROUPS = BLOOM_GROUPS.map(g => ({ id: g.id, label: g.label, items: shown(g.items as Record<string, string>, HIDDEN_BLOOMS) as Partial<Record<BloomId, string>> })).filter(g => Object.keys(g.items).length > 0);
 export const PRESET_IDS = ['breathe', 'grow', 'typed', 'wind', 'reach', 'scatter', 'visit', 'ripple', 'spin', 'cascade'] as const;
 export type PresetId = (typeof PRESET_IDS)[number];
 

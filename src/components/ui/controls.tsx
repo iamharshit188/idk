@@ -1,27 +1,27 @@
 'use client';
 import type { ReactNode } from 'react';
+import { radioKeys, rovingTab } from '@/components/ui/roving';
+const onRadioKeys = radioKeys();
+const idOf = (label: string) => 'l-' + label.replace(/\s+/g, '-');
 
-export function Chips<T extends string>({ label, value, options, onChange, order }: { label: string; value: T; options: Record<T, string>; onChange: (v: T) => void; order?: T[] }) {
-  return (
-    <div className="field">
-      <div className="lbl" id={'l-' + label.replace(/\s+/g, '-')}>{label}</div>
-      <div className="chips" role="radiogroup" aria-labelledby={'l-' + label.replace(/\s+/g, '-')}>
-        {(order ?? (Object.keys(options) as T[])).map(k => (
-          <button key={k} type="button" role="radio" aria-checked={value === k} className={'chip' + (value === k ? ' on' : '')} onClick={() => onChange(k)} data-testid={`${label.toLowerCase()}-${k}`}>{options[k]}</button>
-        ))}
-      </div>
-    </div>
-  );
+/**
+ * The keys a picker shows: the curated ones, plus the current value when it is a hidden option
+ * (a saved setting or share link), so the selection is always visible and can be changed back.
+ */
+export function shownKeys<T extends string>(options: Partial<Record<T, string>>, value: T, all?: Partial<Record<T, string>>, order?: T[]): T[] {
+  const keys = order ?? (Object.keys(options) as T[]);
+  return !keys.includes(value) && all && all[value] != null ? [...keys, value] : keys;
 }
-export function ChipGroups<T extends string>({ label, value, groups, onChange }: { label: string; value: T; groups: readonly { id: string; label: string; items: Record<string, string> }[]; onChange: (v: T) => void }) {
+
+/** A single-choice group as one tab stop. `all` names hidden options so a saved hidden value still shows as selected. */
+export function Chips<T extends string>({ label, value, options, onChange, order, all, hint }: { label: string; value: T; options: Partial<Record<T, string>>; onChange: (v: T) => void; order?: T[]; all?: Partial<Record<T, string>>; hint?: string }) {
+  const keys = shownKeys(options, value, all, order), cur = keys.indexOf(value);
   return (
     <div className="field">
-      <div className="lbl" id={'l-' + label.replace(/\s+/g, '-')}>{label}</div>
-      <div role="radiogroup" aria-labelledby={'l-' + label.replace(/\s+/g, '-')}>
-        {groups.map(g => (
-          <div key={g.id} className="cgroup"><div className="sub">{g.label}</div>
-            <div className="chips">{Object.keys(g.items).map(k => <button key={k} type="button" role="radio" aria-checked={value === k} className={'chip' + (value === k ? ' on' : '')} onClick={() => onChange(k as T)} data-testid={`${label.toLowerCase()}-${k}`}>{g.items[k]}</button>)}</div>
-          </div>
+      <div className="lbl" id={idOf(label)}>{label}{hint ? <small>{hint}</small> : null}</div>
+      <div className="chips" role="radiogroup" aria-labelledby={idOf(label)} onKeyDown={onRadioKeys}>
+        {keys.map((k, i) => (
+          <button key={k} type="button" role="radio" aria-checked={value === k} tabIndex={rovingTab(i, cur)} className={'chip' + (value === k ? ' on' : '')} onClick={() => onChange(k)} data-testid={`${label.toLowerCase()}-${k}`}>{options[k] ?? all?.[k]}</button>
         ))}
       </div>
     </div>
@@ -43,8 +43,9 @@ export function Toggle({ label, value, onChange, hint }: { label: string; value:
     </label>
   );
 }
-export function Btn({ children, onClick, title, on, testid, disabled, wide }: { children: ReactNode; onClick: () => void; title?: string; on?: boolean; testid?: string; disabled?: boolean; wide?: boolean }) {
-  return <button type="button" className={'btn' + (on ? ' on' : '') + (wide ? ' wide' : '')} onClick={onClick} title={title} aria-label={title} data-testid={testid} disabled={disabled}>{children}</button>;
+/** kind: primary is the one main action of a view (pollen), quiet is a text-weight secondary */
+export function Btn({ children, onClick, title, on, testid, disabled, wide, kind }: { children: ReactNode; onClick: () => void; title?: string; on?: boolean; testid?: string; disabled?: boolean; wide?: boolean; kind?: 'primary' | 'quiet' }) {
+  return <button type="button" className={'btn' + (kind ? ' ' + kind : '') + (on ? ' on' : '') + (wide ? ' wide' : '')} onClick={onClick} title={title} aria-label={title} data-testid={testid} disabled={disabled}>{children}</button>;
 }
 
 /** A collapsible group of controls: keeps a long panel scannable. Stays in the DOM when closed so state and tests keep working. */
@@ -55,4 +56,9 @@ export function Section({ id, title, hint, open, children }: { id: string; title
       <div className="secbody">{children}</div>
     </details>
   );
+}
+
+/** A heading for a group of fields inside a panel */
+export function Group({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+  return <section className="grp"><h3 className="grp-h">{title}{aside}</h3>{children}</section>;
 }

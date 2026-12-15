@@ -17,6 +17,8 @@ export interface RenderOpts {
   near?: (x: number, y: number) => Pt | null; bloomSize?: number; leafSize?: number; finish?: FinishId;
 }
 export { mixHex, lum };
+/** backgrounds whose picture does not change with time (a live view may paint them once and copy them); a unit test holds this */
+export const STATIC_BG: ReadonlySet<BgId> = new Set<BgId>(['gradient', 'sunrise', 'paper', 'grid', 'dots', 'grain', 'halftone', 'linen', 'blueprint']);
 export function drawBackground(B: Backend, kind: BgId, C: Palette, W: number, H: number, now: number, transparent: boolean) {
   if (transparent) return;
   const dark = lum(C.bg) < 0.45;
@@ -42,7 +44,8 @@ export function drawBackground(B: Backend, kind: BgId, C: Palette, W: number, H:
       const base = H * (0.66 + i * 0.085), amp = H * (0.032 + i * 0.006), ph = i * 1.9 + 0.6, pts: Pt[] = [[-80, H + 80]];
       for (let x = -80; x <= W + 80; x += Math.max(24, W / 14)) pts.push([x, base - Math.sin((x / W) * (2.6 + i * 0.5) + ph + t * 0.01) * amp - Math.sin((x / W) * 7.3 + ph * 2) * amp * 0.28]);
       pts.push([W + 80, H + 80]);
-      const k = (i + 1) / layers; B.alpha(1); B.fill(pts, night ? mixHex(mixHex(C.bg, C.stem, 0.18), '#000000', 0.15 + 0.5 * k) : mixHex(horizon, mixHex(C.stem, C.bg, 0.42), 0.22 + 0.55 * k));
+      // light grounds: tints of the stem over the paper (mixing in the flower-tinted horizon made brown mud); dark grounds keep the shaded stem ramp
+      const k = (i + 1) / layers; B.alpha(1); B.fill(pts, night ? mixHex(mixHex(C.bg, C.stem, 0.18), '#000000', 0.15 + 0.5 * k) : dark ? mixHex(horizon, mixHex(C.stem, C.bg, 0.42), 0.22 + 0.55 * k) : mixHex(C.bg, C.stem, 0.07 + 0.2 * k));
     }
     B.alpha(1);
   }
@@ -76,8 +79,9 @@ export function drawBackground(B: Backend, kind: BgId, C: Palette, W: number, H:
     const g = Math.max(30, Math.round(Math.min(W, H) / 12));
     B.alpha(0.07); for (let x = 0; x < W; x += g / 5) B.line([x, 0], [x, H], C.text, 0.8); for (let y = 0; y < H; y += g / 5) B.line([0, y], [W, y], C.text, 0.8);
     B.alpha(0.16); for (let x = 0; x < W; x += g) B.line([x, 0], [x, H], C.text, 1.1); for (let y = 0; y < H; y += g) B.line([0, y], [W, y], C.text, 1.1);
-    const m = Math.min(W, H) * 0.035; B.alpha(0.4); B.stroke([[m, m], [W - m, m], [W - m, H - m], [m, H - m], [m, m]].map(q => q as Pt), C.text, 1.3);
-    for (const [x, y, sx, sy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) { B.line([x, y], [x + sx * m * 0.9, y], C.text, 1.3); B.line([x, y], [x, y + sy * m * 0.9], C.text, 1.3); }
+    // sheet border as four straight edges (stroke() smooths its points, which turned a closed rectangle into a stray ellipse), then corner ticks
+    const m = Math.min(W, H) * 0.035, cs: Pt[] = [[m, m], [W - m, m], [W - m, H - m], [m, H - m]]; B.alpha(0.3); for (let i = 0; i < 4; i++) B.line(cs[i], cs[(i + 1) % 4], C.text, 1);
+    B.alpha(0.5); for (const [x, y, sx, sy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) { B.line([x, y], [x + sx * m * 0.9, y], C.text, 1.6); B.line([x, y], [x, y + sy * m * 0.9], C.text, 1.6); }
     B.alpha(1);
   }
   else if (kind === 'stars') {
