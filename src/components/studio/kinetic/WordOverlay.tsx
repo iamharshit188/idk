@@ -20,7 +20,7 @@ export function WordOverlay({ hits, sel, edits, onSelect, onPatch }: { hits: Hit
   if (!hits) return null; const { w, h } = hits, best = bestHits(hits.list), E = (i: number) => edits[i] ?? WORD_EDIT_NONE;
   const pt = (ev: { clientX: number; clientY: number }): [number, number] => { const r = svg.current!.getBoundingClientRect(); return [((ev.clientX - r.left) * w) / (r.width || 1), ((ev.clientY - r.top) * h) / (r.height || 1)]; };
   const begin = (ev: React.PointerEvent, i: number, mode: Drag['mode']) => {
-    ev.stopPropagation(); ev.preventDefault(); onSelect(i); const hit = best.get(i); if (!hit) return; const [x, y] = pt(ev);
+    ev.stopPropagation(); ev.preventDefault(); svg.current?.focus({ preventScroll: true }); onSelect(i); const hit = best.get(i); if (!hit) return; const [x, y] = pt(ev);
     drag.current = { mode, i, x0: x, y0: y, e0: E(i), cx: hit.c[0], cy: hit.c[1], d0: Math.max(8, Math.hypot(x - hit.c[0], y - hit.c[1])), a0: Math.atan2(y - hit.c[1], x - hit.c[0]), last: {} };
     svg.current?.setPointerCapture(ev.pointerId);
   };

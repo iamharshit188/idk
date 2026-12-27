@@ -1,5 +1,5 @@
 'use client';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CanvasBackend } from '@/engine/draw/backend';
 import { ASPECTS, FONT_IDS, PICKER_FONTS, type AspectId } from '@/engine/config/settings';
 import { K_BARS, K_BEHAVIORS, K_BLUR, K_CASES, K_DEFAULTS, K_INKS, K_MAX_LYRIC_TEXT, K_MAX_TEXT, K_MAX_WORDS, K_MIX, K_MOODS, K_PALETTES, K_PATTERNS, K_PICKER_PALETTES, WORD_EDIT_NONE, isNeutral, limitText, type KSettings, type WordEdit } from '@/engine/kinetic/config';
@@ -121,8 +121,12 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
   const hud = useCallback((t: number) => {
     const s = kRef.current, L = (s.bars * 4 * 60) / s.bpm / Math.max(0.01, s.pace), pos = ((t % L) + L) % L, T = trackedRef.current ? trkRef.current : null, S = spanRef.current || L;
     const h = headEl.current; if (h) h.style.transform = `translateX(${((((t % S) + S) % S) / S) * 100}%)`;
-    const tm = timeEl.current; if (tm) { const raw = T && playRef.current ? beat.current?.time() ?? 0 : pos, txt = `${mmss(raw)} / ${mmss(T ? T.a.duration : L)}`; if (tm.textContent !== txt) tm.textContent = txt; }
+    const tm = timeEl.current; if (tm) { const raw = T && playRef.current ? beat.current?.time() ?? 0 : pos, txt = `${mmss(raw)} / ${mmss(T && playRef.current ? T.a.duration : L)}`; if (tm.textContent !== txt) tm.textContent = txt; }
   }, []);
+  useLayoutEffect(() => {
+    const c = cv.current, g = c?.getContext('2d', { alpha: false }); if (!active || !c || !g || !readyRef.current || recRef.current || editRef.current) return;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; renderKinetic(new CanvasBackend(g, clientFonts), clientFonts, kRef.current, now(), c.width, c.height, 0, { lv: lvNow() });
+  }, [pw, ph]); // eslint-disable-line react-hooks/exhaustive-deps
   // preview loop: 30 fps cap, paused when hidden or scrolled away, a still frame is drawn once under reduced motion, quality and resolution follow the measured cost
   useEffect(() => {
     if (!active) return; let raf = 0, last = 0, flip = false, ema = 0, gap = 0, n = 0, lo = 0, hi = 0, key: [KSettings, number, number, boolean] | null = null, ekey: [KSettings, number, number, boolean] | null = null; const c = cv.current; if (!c) return; const g = c.getContext('2d', { alpha: false })!, B = new CanvasBackend(g, clientFonts); let iv = 0, prevTs = 0, target = 1000 / 30; // iv: the display's own frame interval, so 50/75/144 Hz screens get a whole number of vsyncs per drawn frame
@@ -232,10 +236,16 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
 
   /** fonts a finished frame needs: the template's, and the mono face of the free-export mark (else the mark would be an empty pill) */
   const exportFonts = (mark: string | undefined) => Promise.all([font, ...(tpl.extra ?? []), ...(mark ? ['mono' as const] : [])].map(f => loadFont(clientFonts, f)));
-  const render = async (w: number, h: number, t: number) => { const mark = markFor(licRef.current); await exportFonts(mark); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; renderKinetic(new CanvasBackend(g, clientFonts), clientFonts, kRef.current, t, w, h, 1, { mark }); return c; };
+  /** the settled moment of the word on screen at time t (the plain landed beat while the probe is not ready) */
+  const stillAt = (t: number) => {
+    const cur = kRef.current, L = (cur.bars * 4 * 60) / cur.bpm / Math.max(0.01, cur.pace), pos = ((t % L) + L) % L;
+    let best: number | null = null; for (const p of probeSt.key === probeKey(cur) ? probeSt.p : []) if (p && (best === null || Math.abs(p.t - pos) < Math.abs(best - pos))) best = p.t;
+    return best === null ? settled(t, cur.bpm) : t - pos + best;
+  };
+  const render = async (w: number, h: number, t: number) => { const mark = markFor(licRef.current); await exportFonts(mark); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; renderKinetic(new CanvasBackend(g, clientFonts), clientFonts, { ...kRef.current, mblur: 'off' }, t, w, h, 1, { mark }); return c; };
   const png = async () => {
     if (busy.current) return; busy.current = true;
-    try { const [w, h] = kSize(k), c = await render(w, h, editRef.current ? editT.current : settled(now(), k.bpm)), b = await new Promise<Blob | null>(r => c.toBlob(r, 'image/png')); if (b) { download(b, `grapotapy-kinetic-${k.template}.png`); toast('PNG saved'); } } catch { toast('Export failed'); } finally { busy.current = false; }
+    try { const [w, h] = kSize(k), c = await render(w, h, editRef.current ? editT.current : stillAt(now())), b = await new Promise<Blob | null>(r => c.toBlob(r, 'image/png')); if (b) { download(b, `grapotapy-kinetic-${k.template}.png`); toast('PNG saved'); } } catch { toast('Export failed'); } finally { busy.current = false; }
   };
   const videoLive = async () => {
     if (busy.current) return; if (typeof MediaRecorder === 'undefined') { toast('Video export is not supported here, use PNG'); return; }

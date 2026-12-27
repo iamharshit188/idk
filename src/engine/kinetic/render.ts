@@ -40,7 +40,7 @@ export interface KX { lv?: number; hits?: WordHit[]; /** burned into the corner 
 /** a small pill with the mark text, bottom centre; drawn last so every export path carries it */
 function watermark(f: KF, text: string) {
   const { B, W, H, S } = f, sz = S * 0.026; let em = 0; for (const ch of text) em += f.fonts.width('mono', ch); const w = em * sz + sz * 1.6, h = sz * 2.1, x = (W - w) / 2, y = H - h - H * 0.018;
-  B.alpha(0.5); B.rect(x, y, w, h, '#000000'); B.alpha(1); tag(f, text, W / 2, y + h * 0.66, sz, '#FFFFFF', 0.92, 'c');
+  B.alpha(0.5); B.rect(x, y, w, h, '#000000'); B.alpha(1); tag(f, text, W / 2, y + h * 0.5, sz, '#FFFFFF', 0.92, 'c');
 }
 function shared(fonts: FontStore, s: KSettings, tpl: KTemplate, W: number, H: number, hits = false): Shared {
   const font = kFont(s, tpl), cs = caseOf(s, tpl);
@@ -92,7 +92,14 @@ export function probeJob(fonts: FontStore, s: KSettings, steps = 4): { run: (bud
       if (j < total && performance.now() - t0 >= budgetMs) return false;
     }
     // on: the first moment the word is drawn at more than half its largest size (where it lands in the loop)
-    for (let i = 0; i < n; i++) { const o = out[i]; if (o) o.on = seen[i].find(([, a]) => a >= o.area * 0.5)?.[0] ?? o.t; }
+    for (let i = 0; i < n; i++) {
+      const o = out[i]; if (!o) continue; o.on = seen[i].find(([, a]) => a >= o.area * 0.5)?.[0] ?? o.t;
+      // t: the middle of the longest stretch at (nearly) full size, where the word has landed and is not yet leaving
+      const big = [...new Set(seen[i].filter(([, a]) => a >= o.area * 0.85).map(([t]) => t))], gap = (spb / steps) * 1.5;
+      let from = 0, best: [number, number] = [0, 0];
+      for (let k = 1; k <= big.length; k++) if (k === big.length || big[k] - big[k - 1] > gap) { if (k - from > best[1] - best[0]) best = [from, k]; from = k; }
+      if (best[1] > best[0]) o.t = big[Math.floor((best[0] + best[1]) / 2)];
+    }
     done = true; return true;
   };
   return { run, result: () => out };
