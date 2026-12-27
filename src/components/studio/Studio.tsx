@@ -133,7 +133,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
     const typable = (t: EventTarget | null) => { const el = t as HTMLElement | null; if (!el) return true; if (el === ta.current) return true; if (el.closest?.('[data-notype]')) return false; return !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !el.isContentEditable; };
     const down = (e: KeyboardEvent) => {
       const app = appRef.current; if (!app) return; const mod = e.ctrlKey || e.metaKey;
-      if (e.key === 'F2') { e.preventDefault(); setDrawer(d => !d); return; }
+      if (e.key === 'F2') { e.preventDefault(); if (modeRef.current !== 'zen') setDrawer(d => !d); return; }
       // ? is a letter in a garden with text; on an empty garden (and in the other modes) it opens help
       if (e.key === '?' && !mod && !e.altKey && (e.target === ta.current || !typingInField(e.target)) && (modeRef.current !== 'garden' || !app.text())) { e.preventDefault(); setHelp(true); return; }
       if (e.key === 'Escape') { if (app.replaying) app.stopReplay(); else if (modeRef.current === 'zen') exitZen(); else if (drawer) setDrawer(false); return; }
@@ -188,7 +188,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const exitZen = () => { appRef.current?.zen(false); setMode('garden'); setZenState(z => ({ ...z, q: null })); const app = appRef.current, z = zenSave.current; zenSave.current = null; if (z) set(z.s, false); if (app) app.setText(z ? z.text : loadText(), true); };
   const startZen = (set_: ZenSet, pace: number) => { const app = appRef.current; if (!app) return; app.zen(true, (i, qt) => { zenIdx.current = i; setZenState(z => ({ ...z, q: { text: qt.text, by: qt.by, n: i + 1 } })); set({ palette: ZEN_PALETTES[i % ZEN_PALETTES.length] }, false); }, { quotes: quotesFor(set_, zenSeed.current), pace }); };
   const zenSeed = useRef(Math.floor(Math.random() * 1e6));
-  const enterZen = () => { const app = appRef.current; if (!app) return; zenSave.current = { s: { ...sRef.current }, text: app.text() }; setDrawer(false); setMode('zen'); if (sRef.current.bg !== 'voxel') set({ bg: 'voxel', finish: 'cut' }, false); startZen(zen.set, zen.pace); };
+  const enterZen = () => { const app = appRef.current; if (!app) return; zenSave.current = { s: { ...sRef.current }, text: app.text() }; setDrawer(false); setMode('zen'); modeRef.current = 'zen'; if (sRef.current.bg !== 'voxel') set({ bg: 'voxel', finish: 'cut' }, false); startZen(zen.set, zen.pace); };
   const setZen = (p: Partial<{ set: ZenSet; pace: number }>) => { const n = { ...zen, ...p }; setZenState(z => ({ ...z, ...p })); if (p.set) lsSet('tgn.zen', p.set); if (modeRef.current === 'zen') startZen(n.set, n.pace); };
   const preview = () => { const a = appRef.current; if (a && sRef.current.sound) { a.sound.unlock(); a.sound.event('preview'); } };
   const reseed = () => set({ seed: Math.floor(Math.random() * 1e6) });
@@ -227,7 +227,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
         </div>
       </header>
 
-      <div className="stage" ref={stage} style={{ ...plateVars, visibility: mode === 'poster' || mode === 'kinetic' ? 'hidden' : 'visible' }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => appRef.current?.leave()}>
+      <div className="stage" ref={stage} style={{ ...plateVars, touchAction: mouse === 'draw' ? 'none' : undefined, visibility: mode === 'poster' || mode === 'kinetic' ? 'hidden' : 'visible' }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onPointerLeave={() => appRef.current?.leave()}>
         <canvas ref={cv} className="garden" data-testid="garden-canvas" aria-label="Garden canvas" role="img" data-text={text} />
         <textarea ref={ta} className="sink" defaultValue={SENT} onInput={onInput} onCompositionEnd={onCompEnd} aria-label="Type here to grow your garden" data-testid="input" autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={resetTa} enterKeyHint="done" />
         {ready && !text && mode === 'garden' && s.hints && <div className="hint" data-testid="hint" aria-hidden="true"><b>{coarse ? 'Tap and type' : 'Type something'}</b><span>{coarse ? 'Each letter grows a flower. Double-tap to plant a rose.' : 'Each letter grows a flower. Space starts a new word, Backspace withers, Enter clears.'}</span></div>}

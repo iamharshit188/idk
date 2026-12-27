@@ -9,8 +9,8 @@ const evs = (got: string[], ev: string) => got.filter(g => g.startsWith(`event: 
 describe('sanitizeEvent', () => {
   it('clamps cursor and rose coordinates', () => {
     expect(sanitizeEvent('p', { x: 5, y: -5 }, 'a')).toEqual({ i: 'a', x: 1.02, y: -0.02 });
-    expect(sanitizeEvent('r', { x: 2, y: 0.5, s: 12.7 }, 'a')).toEqual({ x: 1, y: 0.5, s: 12 });
-    expect(sanitizeEvent('r', { x: 0.1, y: 0.1 }, 'a')).toEqual({ x: 0.1, y: 0.1, s: 1 });
+    expect(sanitizeEvent('r', { x: 2, y: 0.5, s: 12.7 }, 'a')).toEqual({ i: 'a', x: 1, y: 0.5, s: 12 });
+    expect(sanitizeEvent('r', { x: 0.1, y: 0.1 }, 'a')).toEqual({ i: 'a', x: 0.1, y: 0.1, s: 1 });
   });
   it('drops malformed payloads and strips extra fields', () => {
     for (const p of [null, 5, 'x', [], {}, { x: 'a', y: 1 }, { x: NaN, y: 1 }, { x: Infinity, y: 0 }]) expect(sanitizeEvent('p', p, 'a')).toBeNull();

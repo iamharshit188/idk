@@ -22,7 +22,7 @@ export function sanitizeEvent(ev: string, p: unknown, id: string): Record<string
   }
   if (ev === 'r') {
     const x = num(o.x, 0, 1), y = num(o.y, 0, 1), s = num(o.s, 0, 1e9);
-    return x == null || y == null ? null : { x, y, s: s == null ? 1 : Math.floor(s) };
+    return x == null || y == null ? null : { i: id, x, y, s: s == null ? 1 : Math.floor(s) };
   }
   if (ev === 't') {
     if (o.k === 'a' && typeof o.ch === 'string' && [...o.ch].length === 1 && !/[\u0000-\u001f\u007f\p{Cf}\p{Cs}\u2028\u2029]/u.test(o.ch)) return { i: id, k: 'a', ch: o.ch };

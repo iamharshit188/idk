@@ -24,7 +24,7 @@ export class LiveClient {
     es.onerror = () => { this.connected = false; this.on.status(false); };
     es.addEventListener('hello', e => { try { const h = JSON.parse((e as MessageEvent).data) as { i?: string }; if (typeof h.i === 'string') { this.pub = h.i; this.applyPresence(); try { this.bc?.postMessage({ from: this.pub, alias: this.id, roster: { n: this.name, c: this.color } }); } catch { /* ignore */ } } } catch { /* ignore */ } });
     es.addEventListener('presence', e => { try { this.raw = JSON.parse((e as MessageEvent).data) as Roster; this.applyPresence(); } catch { /* ignore */ } });
-    for (const ev of ['p', 'r', 't'] as const) es.addEventListener(ev, e => { try { this.on.msg({ ev, d: JSON.parse((e as MessageEvent).data), from: 'relay' }); } catch { /* ignore */ } });
+    for (const ev of ['p', 'r', 't'] as const) es.addEventListener(ev, e => { try { const d = JSON.parse((e as MessageEvent).data) as Record<string, unknown>; if (typeof d.i === 'string' && this.local[d.i]) return; this.on.msg({ ev, d, from: 'relay' }); } catch { /* ignore */ } });
   }
   send(ev: LiveMsg['ev'], d: Record<string, unknown>) {
     try { this.bc?.postMessage({ from: this.pub || this.id, ev, d }); } catch { /* ignore */ }
