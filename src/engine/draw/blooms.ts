@@ -6,9 +6,12 @@ import type { BloomEl } from '@/engine/core/types';
 import type { BloomId } from '@/engine/config/settings';
 
 import * as X from '@/engine/draw/blooms2';
+import { drawPlain, drawReal, REAL } from '@/engine/draw/real';
+import { FinishBackend } from '@/engine/draw/finish';
 import type { MixId } from '@/engine/config/settings';
 export type BloomKind = Exclude<BloomId, MixId>;
-type Mix = [BloomKind, number][];
+/** kind, share, and for the lifelike finish which palette colour it takes: 0 flower, 1 and 2 companions, 3 near white (default: by position, daisies white) */
+type Mix = [BloomKind, number, (0 | 1 | 2 | 3)?][];
 const MIXES: Record<MixId, Mix> = {
   mixed: [['rose', 0.3], ['daisy', 0.12], ['tulip', 0.1], ['aster', 0.1], ['cherry', 0.1], ['lily', 0.08], ['lotus', 0.07], ['sunflower', 0.08], ['dandelion', 0.05]],
   'mix-spring': [['cherry', 0.3], ['tulip', 0.25], ['daisy', 0.25], ['lily', 0.1], ['dandelion', 0.1]],
@@ -16,13 +19,37 @@ const MIXES: Record<MixId, Mix> = {
   'mix-winter': [['snowflake', 0.55], ['crystal', 0.25], ['berry', 0.2]],
   'mix-sea': [['coral', 0.3], ['jellyfish', 0.25], ['shell', 0.2], ['starfish', 0.25]],
   'mix-cosmos': [['star', 0.45], ['planet', 0.25], ['crystal', 0.3]],
-  'mix-sweet': [['heart', 0.4], ['lollipop', 0.35], ['cherry', 0.15], ['berry', 0.1]]
+  'mix-sweet': [['heart', 0.4], ['lollipop', 0.35], ['cherry', 0.15], ['berry', 0.1]],
+  'mix-conservatory': [['peony', 0.4, 0], ['rose', 0.25, 1], ['hydrangea', 0.2, 2], ['daisy', 0.15, 3]],
+  'mix-harvest': [['sunflower', 0.45, 0], ['daisy', 0.3, 2], ['poppy', 0.25, 1]],
+  'mix-bluehour': [['anemone', 0.6, 0], ['hydrangea', 0.25, 1], ['cherry', 0.15, 2]],
+  'mix-herbarium': [['poppy', 0.35, 0], ['cherry', 0.3, 1], ['daisy', 0.2, 3], ['anemone', 0.15, 2]],
+  'mix-white': [['rose', 0.4, 0], ['daisy', 0.25, 3], ['anemone', 0.35, 1]],
+  'mix-stilllife': [['peony', 0.35, 0], ['tulip', 0.35, 1], ['rose', 0.3, 2]],
+  'mix-october': [['maple', 0.4, 0], ['dahlia', 0.35, 1], ['maple', 0.25, 2]],
+  'mix-alpine': [['gentian', 0.4, 0], ['buttercup', 0.3, 1], ['daisy', 0.3, 2]],
+  'mix-rainy': [['rose', 0.55, 0], ['hydrangea', 0.3, 2], ['buttercup', 0.15, 1]],
+  'mix-woodland': [['fiddlehead', 0.34, 0], ['anemone', 0.36, 0], ['mushroom', 0.3, 1]],
+  'mix-desert': [['cactus', 0.55, 0], ['poppy', 0.28, 1], ['daisy', 0.17, 2]],
+  'mix-coast': [['thrift', 0.6, 0], ['daisy', 0.25, 1], ['gentian', 0.15, 2]],
+  'mix-tropic': [['hibiscus', 0.5, 0], ['strelitzia', 0.3, 1], ['orchid', 0.2, 2]]
 };
 export function kindFor(style: BloomId, kr: number): BloomKind {
   const mix = Object.prototype.hasOwnProperty.call(MIXES, style) ? MIXES[style as MixId] : null;
   if (!mix) return style as BloomKind;
   let a = 0; for (const [k, w] of mix) { a += w; if (kr < a) return k; }
   return mix[0][0];
+}
+/** the palette slot a bloom takes in the lifelike finish. A single species with companion colours mixes a few of them in. */
+export function slotFor(style: BloomId, e: Pick<BloomEl, 'kr' | 'ph1'>, C: Palette): number {
+  const mix = Object.prototype.hasOwnProperty.call(MIXES, style) ? MIXES[style as MixId] : null;
+  if (!mix) { const u = (e.ph1 * 3.77) % 1; return !C.acc || u < 0.62 ? 0 : u < 0.82 ? 1 : 2; }
+  let a = 0; for (let i = 0; i < mix.length; i++) { a += mix[i][1]; if (e.kr < a) return mix[i][2] ?? (mix[i][0] === 'daisy' ? 3 : i % 3); }
+  return 0;
+}
+/** a bloom in the lifelike finish; kinds without their own artwork get the shaded version of the plain one */
+export function drawBloomReal(B: Backend, C: Palette, style: BloomId, e: BloomEl, cx: number, cy: number, R: number, rot: number, a: number, lite = false) {
+  const kind = kindFor(style, e.kr); if (Object.prototype.hasOwnProperty.call(REAL, kind)) drawReal(B, C, kind, slotFor(style, e, C), e, cx, cy, R, rot, a, lite); else { B.alpha(1); drawBloom(lite ? B : new FinishBackend(B, 'real', C.bg, R * 6), C, kind, e, cx, cy, R, rot, a, null); }
 }
 const stroke = (B: Backend, P: Pt[], a: number, b: number, col: string, w: number) => { if (b > a) B.stroke(rangePts(P, a, b), col, w); };
 
@@ -144,6 +171,6 @@ export function drawBloom(B: Backend, C: Palette, kind: BloomKind, e: BloomEl, c
     case 'sunflower': return sunflower(B, C, e, cx, cy, R, rot, a);
     case 'dandelion': return dandelion(B, C, e, cx, cy, R, rot, a);
     case 'rose': return rose(B, C, e, cx, cy, R, rot, a, tl);
-    default: return X[kind as keyof typeof X](B, C, e, cx, cy, R, rot, a);
+    default: if (!(kind in X)) return drawPlain(B, C, kind, e, cx, cy, R, rot, a); return X[kind as keyof typeof X](B, C, e, cx, cy, R, rot, a);
   }
 }

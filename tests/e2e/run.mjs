@@ -218,7 +218,7 @@ try {
   await check('themes tab: thumbnails render, applying a theme sets the whole look', async () => {
     await p.click('[data-testid=act-themes]'); await p.waitForSelector('[data-testid=theme-grid] img', { timeout: 15000 });
     await p.waitForFunction(() => document.querySelectorAll('[data-testid=theme-grid] img').length >= 4, null, { timeout: 15000 }).catch(() => {}); ok((await p.locator('[data-testid=theme-grid] img').count()) >= 4, 'thumbs'); // thumbnails draw one per idle slot
-    await p.click('[data-testid=theme-cherry-blossom]'); let s = await settings(p); eq([s.bloom, s.theme, s.instrument, s.scale], ['cherry', 'cherry-blossom', 'music', 'hirajoshi']);
+    await p.click('[data-testid=tgroup-bloom]'); await p.click('[data-testid=theme-cherry-blossom]'); let s = await settings(p); eq([s.bloom, s.theme, s.instrument, s.scale], ['cherry', 'cherry-blossom', 'music', 'hirajoshi']);
     ok(await p.locator('[data-testid=theme-cherry-blossom]').getAttribute('aria-pressed') === 'true', 'pressed');
     await p.click('[data-testid=tgroup-seasons]'); await p.click('[data-testid=theme-coral-reef]'); s = await settings(p); eq([s.theme, s.critters], ['coral-reef', 'fish']);
     await p.click('[data-testid=tgroup-night]'); await p.waitForSelector('[data-testid=theme-starfield] img', { timeout: 8000 }); await p.click('[data-testid=theme-starfield]'); eq((await settings(p)).bg, 'stars');
@@ -499,7 +499,7 @@ try {
     await q.tap('[data-testid=tab-share]'); ok(await q.isVisible('[data-testid=tab-share]'), 'live tab reachable');
     const sh = await q.$eval('[data-testid=drawer]', e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.bottom)]; }); ok(sh[0] === 0 && sh[1] === 360 && sh[2] === 700, 'bottom sheet ' + sh);
     await q.tap('[data-testid=tab-themes]'); await q.waitForSelector('[data-testid=theme-grid] img', { timeout: 15000 }); const cards = await q.$$eval('[data-testid=theme-grid] .tcard', els => els.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.right]; })); ok(cards.length >= 2 && cards.every(([l, r]) => l >= 0 && r <= 360), 'theme cards fit ' + JSON.stringify(cards));
-    await q.tap('[data-testid=theme-cherry-blossom]'); eq((await q.evaluate(() => window.__tg.settings().bloom)), 'cherry');
+    await q.tap('[data-testid=tgroup-bloom]'); await q.tap('[data-testid=theme-cherry-blossom]'); eq((await q.evaluate(() => window.__tg.settings().bloom)), 'cherry');
     await q.tap('[data-testid=scrim]', { position: { x: 180, y: 40 } }); await q.waitForFunction(() => document.querySelector('[data-testid=drawer]').hasAttribute('inert')); ok(await q.isVisible('[data-testid=act-type]'), 'type button on touch'); await m.close();
   });
   await check('phone poster layout fits', async () => {

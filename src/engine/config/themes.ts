@@ -5,17 +5,30 @@ export interface Theme {
   id: string; label: string; desc: string; group: ThemeGroupId;
   bloom: BloomId; palette: string; stem: StemId; leaf: LeafId; font: FontId; typeStyle: TypeId; bg: BgId; finish: FinishId; ambient: AmbientId; critters: CritterId;
   instrument: InstrumentId; scale: ScaleId; ambience: AmbienceId; score: ScoreId;
-  extra?: Partial<Pick<Settings, 'wind' | 'boil' | 'density' | 'bloomSize' | 'leafSize' | 'weight'>>;
+  extra?: Partial<Pick<Settings, 'wind' | 'boil' | 'density' | 'bloomSize' | 'leafSize' | 'weight' | 'habit'>>;
   /** kept so saved settings that name it still resolve, but not offered in the picker */
   hidden?: boolean;
 }
-export const THEME_GROUPS = [{ id: 'bloom', label: 'Bloom' }, { id: 'print', label: 'Print' }, { id: 'night', label: 'Night' }, { id: 'seasons', label: 'Seasons' }] as const;
+export const THEME_GROUPS = [{ id: 'real', label: 'Lifelike' }, { id: 'bloom', label: 'Bloom' }, { id: 'print', label: 'Print' }, { id: 'night', label: 'Night' }, { id: 'seasons', label: 'Seasons' }] as const;
 export type ThemeGroupId = (typeof THEME_GROUPS)[number]['id'];
 
 type T = [string, string, ThemeGroupId, string, BloomId, string, StemId, LeafId, FontId, TypeId, BgId, FinishId, AmbientId, CritterId, InstrumentId, ScaleId, AmbienceId, ScoreId, Theme['extra']?];
 /** shown in the picker, in display order inside each group */
 const shownRows: T[] = [
   // id, label, group, desc, bloom, palette, stem, leaf, font, lettering, background, finish, weather, visitors, instrument, scale, ambience, score
+  // ---- lifelike: shaded plants, painted light
+  ['conservatory', 'Conservatory', 'real', 'Peonies and hydrangea under glass', 'mix-conservatory', 'Conservatory', 'vine', 'lance', 'fraunces', 'solid', 'conservatory', 'real', 'shafts', 'butterfly', 'keys', 'major', 'birds', 'meadow', { habit: 'wild' }],
+  ['red-velvet', 'Red velvet', 'real', 'One deep red rose, one light', 'rose', 'Red velvet', 'vine', 'lance', 'serif', 'solid', 'velvet', 'real', 'petals', 'butterfly', 'keys', 'minor', 'off', 'dusk', { habit: 'climber' }],
+  ['golden-hour', 'Golden hour', 'real', 'Sunflowers in low sun', 'mix-harvest', 'Golden hour', 'vine', 'lance', 'fraunces', 'solid', 'goldenhour', 'real', 'pollen', 'bee', 'harp', 'major', 'birds', 'meadow', { habit: 'meadow' }],
+  ['blue-hour', 'Blue hour', 'real', 'Anemones after sunset', 'mix-bluehour', 'Blue hour', 'vine', 'round', 'cormorant', 'solid', 'bluehour', 'real', 'fireflies', 'moth', 'glass', 'penta', 'night', 'aurora', { habit: 'wild' }],
+  ['herbarium', 'Herbarium', 'real', 'Pressed flowers on old paper', 'mix-herbarium', 'Herbarium', 'vine', 'fern', 'cormorant', 'solid', 'herbarium', 'real', 'none', 'ladybug', 'kalimba', 'major', 'off', 'drift', { habit: 'wild' }],
+  ['first-light', 'First light', 'real', 'Cherry branches at dawn', 'cherry', 'First light', 'vine', 'lance', 'serif', 'solid', 'overcast', 'real', 'petals', 'butterfly', 'music', 'hirajoshi', 'breeze', 'hush', { habit: 'branch' }],
+  ['white-garden', 'White garden', 'real', 'Cream roses against deep green', 'mix-white', 'White garden', 'vine', 'round', 'cormorant', 'solid', 'conservatory', 'real', 'pollen', 'butterfly', 'harp', 'major', 'birds', 'drift', { habit: 'bouquet' }],
+  ['still-life', 'Dutch still life', 'real', 'Peony and tulip by candlelight', 'mix-stilllife', 'Dutch still life', 'vine', 'lance', 'cinzel', 'solid', 'velvet', 'real', 'none', 'ladybug', 'keys', 'dorian', 'off', 'dusk', { habit: 'bouquet' }],
+  ['wisteria-arch', 'Wisteria arch', 'real', 'Hanging racemes in soft light', 'wisteria', 'Wisteria arch', 'vine', 'round', 'cormorant', 'solid', 'overcast', 'real', 'petals', 'bee', 'harp', 'penta', 'breeze', 'hush', { habit: 'trailing', bloomSize: 1.35 }],
+  ['orchid-house', 'Orchid house', 'real', 'Warm glass, humid air', 'orchid', 'Orchid house', 'vine', 'round', 'syne', 'solid', 'conservatory', 'real', 'shafts', 'dragonfly', 'marimba', 'penta', 'rain', 'tide', { habit: 'climber', bloomSize: 1.2 }],
+  ['october', 'October', 'real', 'Maple and dahlia', 'mix-october', 'October', 'vine', 'lance', 'fraunces', 'solid', 'goldenhour', 'real', 'leaves', 'ladybug', 'keys', 'dorian', 'breeze', 'overworld', { habit: 'branch' }],
+  ['alpine', 'Alpine morning', 'real', 'Gentian and buttercup', 'mix-alpine', 'Alpine morning', 'vine', 'lance', 'fraunces', 'solid', 'overcast', 'real', 'none', 'bee', 'music', 'major', 'breeze', 'meadow', { habit: 'meadow' }],
   // ---- bloom
   ['meadow', 'Spirit meadow', 'bloom', 'Wildflowers on soft green hills', 'mixed', 'Spirit meadow', 'vine', 'lance', 'fraunces', 'solid', 'hills', 'wash', 'none', 'bee', 'keys', 'major', 'birds', 'meadow'],
   ['cherry-blossom', 'Cherry blossom', 'bloom', 'Sakura on watercolour paper', 'cherry', 'Sakura', 'brush', 'round', 'serif', 'solid', 'wash', 'wash', 'petals', 'butterfly', 'music', 'hirajoshi', 'breeze', 'hush', { wind: 0.14 }],
@@ -76,7 +89,7 @@ export const THEMES: Theme[] = [...shownRows.map(toTheme(false)), ...hiddenRows.
 export const PICKER_THEMES: Theme[] = THEMES.filter(t => !t.hidden);
 export const HIDDEN_THEME_IDS: ReadonlySet<string> = new Set(THEMES.filter(t => t.hidden).map(t => t.id));
 export const themeById = (id: string) => THEMES.find(t => t.id === id) || null;
-const RESET = { wind: 0.2, boil: false, density: 1, bloomSize: 1, leafSize: 1, weight: 1 } as const;
+const RESET = { wind: 0.2, boil: false, density: 1, bloomSize: 1, leafSize: 1, weight: 1, habit: 'wild' } as const;
 /** Settings patch for a theme (resets the tunables a previous theme may have changed). Sound on/off and volume are never touched. */
 export function themePatch(t: Theme): Partial<Settings> {
   return { ...RESET, ...t.extra, bloom: t.bloom, palette: palIdx(t.palette), stem: t.stem, leaf: t.leaf, font: t.font, typeStyle: t.typeStyle, bg: t.bg, finish: t.finish, ambient: t.ambient, critters: t.critters, instrument: t.instrument, scale: t.scale, ambience: t.ambience, score: t.score, theme: t.id };

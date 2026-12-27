@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { renderGardenSvg } from '@/engine/garden/svg';
-import { DEFAULTS, sanitize, type Settings } from '@/engine/config/settings';
+import { DEFAULTS, HABITS, sanitize, type HabitId, type Settings } from '@/engine/config/settings';
 import { PICKER_THEMES, THEME_GROUPS, themeById, themePatch, type Theme } from '@/engine/config/themes';
 import { PALETTES } from '@/engine/config/palettes';
 import { clientFonts, loadFont } from '@/lib/platform/fonts-client';
@@ -50,7 +50,12 @@ export function ThemePicker({ s, set, active }: { s: Settings; set: (p: Partial<
           {THEME_GROUPS.map(g => <button key={g.id} role="tab" aria-selected={group === g.id} className={group === g.id ? 'on' : ''} onClick={() => setGroup(g.id)} data-testid={`tgroup-${g.id}`}>{g.label}</button>)}
         </div>
         <button className="shuffle" onClick={() => { const t = PICKER_THEMES[Math.floor(Math.random() * PICKER_THEMES.length)]; setGroup(t.group); set(themePatch(t)); }} aria-label="Surprise me with a theme" title="Surprise me" data-testid="theme-shuffle"><Dice /></button>
+
       </div>
+      {cur && <button type="button" className="shuffle vary" data-testid="theme-vary" onClick={() => {
+        // same look, other plants: a new seed and, for the lifelike themes, another way of growing
+        const hs = (Object.keys(HABITS) as HabitId[]).filter(h => h !== s.habit); set({ seed: Math.floor(Math.random() * 1e6), ...(s.finish === 'real' ? { habit: hs[Math.floor(Math.random() * hs.length)] } : {}) });
+      }}>New variation of {cur.label}</button>}
       {hiddenCur && <div className="tgrid tcur" data-testid="theme-current">{card(hiddenCur)}</div>}
       <div className="tgrid" data-testid="theme-grid">{list.map(card)}</div>
     </div>
