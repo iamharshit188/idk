@@ -3,6 +3,7 @@ import type { AmbienceId, InstrumentId, ScaleId, ScoreId } from '@/engine/config
 
 export interface SoundCfg { sound: boolean; volume: number; instrument: InstrumentId; scale: ScaleId; ambience: AmbienceId; sfx: boolean; score: ScoreId; /** a note for every key (default on) */ typing?: boolean; /** the score plays (default on); false pauses it without losing the choice */ music?: boolean }
 type Ctx = BaseAudioContext;
+const AMB_LEVEL: Partial<Record<AmbienceId, number>> = { drone: 0.4, birds: 2.4, night: 2.4 };
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 interface Running { id: string; stop: () => void }
 interface ScoreRun extends Running { id: ScoreKey; bar: number; next: number; chords: { t: number; bar: number }[] }
@@ -16,6 +17,8 @@ export class Sound {
   on = false; volume = 0.6; instrument: InstrumentId = 'keys'; scale: ScaleId = 'penta'; ambience: AmbienceId = 'off'; sfx = true; score: ScoreId = 'off'; typing = true; music = true;
   private ctx: Ctx | null = null; private master!: GainNode; private send!: GainNode; private ambBus!: GainNode; private scoreBus!: GainNode; private echo!: GainNode; private noise: AudioBuffer | null = null;
   private amb: Running | null = null; private sc: ScoreRun | null = null; private last = 0; private seed = 1 + Math.floor(Math.random() * 9999);
+  /** reverb send of each score run, so fading a run also fades what it feeds the hall */
+  private sends = new WeakMap<AudioNode, AudioNode>();
   private muted = false; private nap: ReturnType<typeof setTimeout> | null = null;
   /** a context that has nothing to play is suspended after its reverb tail has died, and woken by ensure() */
   private rest() { if (this.nap) { clearTimeout(this.nap); this.nap = null; } if (this.active || !this.ctx || this.factory) return; this.nap = setTimeout(() => { if (!this.active && this.ctx instanceof AudioContext && this.ctx.state === 'running') void this.ctx.suspend(); }, 4500); }
@@ -68,7 +71,7 @@ export class Sound {
   }
   /** call from a user gesture so saved sound settings can start (browsers block audio before one) */
   unlock() { if (this.active) { this.ensure(); this.syncAmbience(); this.syncScore(); } }
-  private out(c: Ctx, g: AudioNode, wet = 1, bus: AudioNode = this.master) { g.connect(bus); if (wet) { const s = c.createGain(); s.gain.value = wet; g.connect(s).connect(this.send); } }
+  private out(c: Ctx, g: AudioNode, wet = 1, bus: AudioNode = this.master) { g.connect(bus); if (wet) { const s = c.createGain(); s.gain.value = wet; g.connect(s).connect(this.sends.get(bus) ?? this.send); } }
   private env(c: Ctx, t: number, a: number, peak: number, d: number) { const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); return g; }
   private osc(c: Ctx, type: OscillatorType, f: number, t: number, dur: number) { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.start(t); o.stop(t + dur); return o; }
   private noiseBuf(c: Ctx) { if (!this.noise || this.noise.sampleRate !== c.sampleRate) { const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.noise = b; } return this.noise; }
@@ -147,14 +150,14 @@ export class Sound {
 
   // ---- generative score ----
   /** schedule `bars` bars of a score starting at absolute time t0 (used by the player and by offline rendering) */
-  schedulePlan(id: ScoreKey, from: number, bars: number, t0: number): number {
-    const c = this.ensure(); if (!c) return t0; const def = SCORE_DEFS[id]; let t = t0;
+  schedulePlan(id: ScoreKey, from: number, bars: number, t0: number, bus?: AudioNode): number {
+    const c = this.ensure(); if (!c) return t0; const def = SCORE_DEFS[id], out = bus ?? this.scoreBus; let t = t0;
     for (let b = from; b < from + bars; b++) {
       for (const e of planBar(id, b, this.seed)) {
         const at = t + e.at;
-        if (e.part === 'pad') this.padAt(c, e.f, at, e.dur, def.pad, this.scoreBus);
-        else if (e.part === 'bass') this.bassAt(c, e.f, at, e.dur, 1, this.scoreBus);
-        else this.voiceAt(c, e.f, def.voice, at, e.vel * 0.9, this.scoreBus);
+        if (e.part === 'pad') this.padAt(c, e.f, at, e.dur, def.pad, out);
+        else if (e.part === 'bass') this.bassAt(c, e.f, at, e.dur, 1, out);
+        else this.voiceAt(c, e.f, def.voice, at, e.vel * 0.9, out);
       }
       this.sc?.chords.push({ t, bar: b }); t += def.bar;
     }
@@ -166,11 +169,17 @@ export class Sound {
     if (this.sc && this.sc.id === want) return;
     if (this.sc) { this.sc.stop(); this.sc = null; }
     if (!want || !this.ctx || (!this.factory && (this.ctx as AudioContext).state !== 'running')) return;
-    const c = this.ctx, run: ScoreRun = { id: want, bar: 0, next: c.currentTime + 0.5, chords: [], stop: () => { clearInterval(timer); const t = c.currentTime; this.scoreBus.gain.cancelScheduledValues(t); this.scoreBus.gain.setTargetAtTime(0.0001, t, 0.5); this.echo.gain.setTargetAtTime(0, t, 0.3); } };
-    this.sc = run; this.echo.gain.setTargetAtTime(SCORE_DEFS[want].echo, c.currentTime, 0.4); this.scoreBus.gain.cancelScheduledValues(c.currentTime); this.scoreBus.gain.setValueAtTime(0.0001, c.currentTime); this.scoreBus.gain.setTargetAtTime(0.55, c.currentTime + 0.2, 1.2);
-    const pump = () => { if (this.sc !== run) return; while (run.next < c.currentTime + 2.5) { run.next = this.schedulePlan(run.id, run.bar, 1, run.next); run.bar++; } };
+    // each run has its own bus: a stopped run stays silent for good, even the notes it had already scheduled
+    const c = this.ctx, bus = c.createGain(), wet = c.createGain(); bus.connect(this.scoreBus); wet.connect(this.send); this.sends.set(bus, wet);
+    const run: ScoreRun = { id: want, bar: 0, next: c.currentTime + 0.5, chords: [], stop: () => { clearInterval(timer); const t = c.currentTime; for (const g of [bus, wet]) { this.hold(g.gain, t); g.gain.setTargetAtTime(0.0001, t, 0.4); } this.echo.gain.setTargetAtTime(0, t, 0.3); setTimeout(() => { bus.disconnect(); wet.disconnect(); }, 3000); } };
+    this.sc = run; this.echo.gain.setTargetAtTime(SCORE_DEFS[want].echo, c.currentTime, 0.4);
+    for (const g of [bus, wet]) { g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.setTargetAtTime(1, c.currentTime + 0.2, 1.2); }
+    const pump = () => { if (this.sc !== run) return; while (run.next < c.currentTime + 2.5) { run.next = this.schedulePlan(run.id, run.bar, 1, run.next, bus); run.bar++; } };
     const timer = setInterval(pump, 400); pump();
   }
+
+  /** drop what is scheduled on a level but stay at the value it has reached */
+  private hold(p: AudioParam, t: number) { if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { const v = p.value; p.cancelScheduledValues(t); p.setValueAtTime(v, t); } }
 
   // ---- ambience ----
   private syncAmbience() {
@@ -182,7 +191,7 @@ export class Sound {
   }
   private startAmbience(c: Ctx, id: AmbienceId): Running {
     const bus = c.createGain(), nodes: AudioScheduledSourceNode[] = [], timers: ReturnType<typeof setInterval>[] = [], t0 = c.currentTime;
-    bus.gain.setValueAtTime(0.0001, t0); bus.gain.exponentialRampToValueAtTime(1, t0 + 2.5); bus.connect(this.ambBus);
+    bus.gain.setValueAtTime(0.0001, t0); bus.gain.exponentialRampToValueAtTime(AMB_LEVEL[id] ?? 1, t0 + 2.5); bus.connect(this.ambBus);
     const noise = (): AudioBufferSourceNode => { const s = c.createBufferSource(); s.buffer = this.noiseBuf(c); s.loop = true; s.start(); nodes.push(s); return s; };
     const lfo = (rate: number, depth: number, target: AudioParam) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = rate; g.gain.value = depth; o.connect(g).connect(target); o.start(); nodes.push(o); };
     const bed = (freq: number, q: number, level: number, type: BiquadFilterType = 'bandpass') => { const f = c.createBiquadFilter(), g = c.createGain(); f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = level; noise().connect(f).connect(g).connect(bus); return g; };
@@ -203,7 +212,7 @@ export class Sound {
       const lp = this.lp(c, 560, 0.3); const g = c.createGain(); g.gain.value = 0.2; lp.connect(g).connect(bus); lfo(0.07, 0.07, g.gain);
       for (const [m, ty, d] of [[1, 'sine', 0], [1.498, 'triangle', 4], [2, 'sine', -5], [3.0, 'sine', 3]] as const) { const o = c.createOscillator(); o.type = ty; o.frequency.value = ROOT_HZ * m; o.detune.value = d; o.connect(lp); o.start(); nodes.push(o); }
     }
-    return { id, stop: () => { const t = c.currentTime; bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(0.0001, t, 0.5); timers.forEach(clearInterval); setTimeout(() => { nodes.forEach(n => { try { n.stop(); } catch { /* already stopped */ } }); bus.disconnect(); }, 2500); } };
+    return { id, stop: () => { const t = c.currentTime; this.hold(bus.gain, t); bus.gain.setTargetAtTime(0.0001, t, 0.5); timers.forEach(clearInterval); setTimeout(() => { nodes.forEach(n => { try { n.stop(); } catch { /* already stopped */ } }); bus.disconnect(); }, 2500); } };
   }
   dispose() { this.amb?.stop(); this.amb = null; this.sc?.stop(); this.sc = null; if (this.ctx && 'close' in this.ctx) void (this.ctx as AudioContext).close(); this.ctx = null; }
 }

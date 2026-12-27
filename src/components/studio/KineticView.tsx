@@ -94,10 +94,14 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
   const lvNow = useCallback(() => { const b = beat.current, T = trkRef.current; if (!trackedRef.current || !T || !playRef.current || !b?.playing) return 1; return energyOf(levelAt(T.a.level, LEVEL_HZ, b.time() ?? 0)); }, []);
   /** playhead position in the track for the waveform (null when not playing it) */
   const head = useCallback(() => { const b = beat.current; return trackedRef.current && playRef.current && b?.playing ? b.time() : null; }, []);
+  const retimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** keep the beat position when tempo changes, so the edit does not jump */
   const retempo = useCallback((bpm: number) => {
     const cur = kRef.current, pos = (now() * cur.bpm) / 60, nt = (pos * 60) / bpm; idle0.current = performance.now() - nt * 1000;
-    if (playRef.current && beat.current && !trackedRef.current) beat.current.start(bpm, kPattern(cur, templateById(cur.template)), cur.volume, nt, vary(cur));
+    // restart the drums once the slider rests, not on every step of a drag (each restart cuts the sound)
+    if (retimer.current) clearTimeout(retimer.current);
+    const at = performance.now();
+    retimer.current = setTimeout(() => { const k = kRef.current; if (playRef.current && beat.current && !trackedRef.current) beat.current.start(bpm, kPattern(k, templateById(k.template)), k.volume, nt + (performance.now() - at) / 1000, vary(k)); }, 160);
   }, [now]);
 
   // preview canvas: pixel size follows the displayed size (never more than needed), the governor can step it down further
