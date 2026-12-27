@@ -136,6 +136,8 @@ export class CanvasBackend implements Backend {
     const w = box[2] - box[0], h = box[3] - box[1]; this.mark(box[0], box[1], box[2], box[3]);
     if (CanvasBackend.noSprite || typeof document === 'undefined' || w * px > 2400 || h * px > 2400) { const a = this.am; const ga = g.globalAlpha; this.am = ga; g.globalAlpha = ga; draw(this, px); this.am = a; g.restore(); return; }
     let r = S.get(key, step);
+    // live: text shrinks as it grows longer, so a raster up to two steps (1.6x) larger is shown as it is instead of being redrawn at every size on the way
+    if (!r && this.budget < Infinity) r = S.get(key, step + 1) ?? S.get(key, step + 2);
     if (!r && this.spent >= this.budget) r = S.near(key, step);
     if (!r) {
       const t0 = performance.now(), c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w * px)); c.height = Math.max(1, Math.ceil(h * px)); const x = c.getContext('2d');

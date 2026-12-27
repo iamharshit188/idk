@@ -62,12 +62,12 @@ export function drawHummingbird(B: Backend, x: number, y: number, s: number, dir
 }
 /** a carp seen from above: heading `ang`, tail beat `w` -1..1 */
 export function drawKoi(B: Backend, x: number, y: number, s: number, ang: number, w: number, C: Palette) {
-  const spine = (u: number): Pt => [1.15 - 2.5 * u, Math.sin(u * 4.2 - w * 1.4) * 0.24 * u * u], prof = (u: number) => 0.33 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + u * 0.9)), 0.75) * (1 - 0.35 * u), a: Pt[] = [], b: Pt[] = [];
-  for (let i = 0; i <= 14; i++) { const u = (i / 14) * 0.86, p = spine(u), k = prof(u); a.push([p[0], p[1] - k]); b.push([p[0], p[1] + k]); } const body = [...a, ...b.reverse()], t = spine(0.86), e = spine(1.08), red = C.acc?.[1] ?? '#E8743B';
+  const spine = (u: number): Pt => [1.15 - 2.5 * u, Math.sin(u * 4.2 - w * 1.4) * 0.24 * u * u], prof = (u: number) => 0.33 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + u * 0.9)), 0.75) * (1 - 0.35 * u) + 0.05 * u, a: Pt[] = [], b: Pt[] = [];
+  for (let i = 0; i <= 14; i++) { const u = (i / 14) * 0.86, p = spine(u), k = prof(u); a.push([p[0], p[1] - k]); b.push([p[0], p[1] + k]); } const body = [...a, ...b.reverse()], e = spine(1.0), red = C.acc?.[1] ?? '#E8743B';
   B.alpha(0.24); B.group({ m: at(x + s * 0.2, y + s * 0.5, ang, s), alpha: 0.24 }, G => G.paint(body, '#01100F')); B.alpha(1);
   B.group({ m: at(x, y, ang, s) }, G => {
     const fin = (p: Pt[]) => { G.alpha(0.72); G.paint(p, lin(p[0][0], p[0][1], p[2][0], p[2][1], [[0, '#FFF6EA'], [1, '#FFE3CC', 0.35]])); G.alpha(1); };
-    fin([t, [e[0] - 0.05, e[1] - 0.34], [e[0] - 0.36, e[1] - 0.38], [e[0] - 0.12, e[1]], [e[0] - 0.36, e[1] + 0.36], [e[0] - 0.05, e[1] + 0.3]]); for (const sd of [-1, 1]) fin([[0.55, sd * 0.24], [0.42, sd * (0.62 + 0.06 * w)], [0.08, sd * (0.7 + 0.08 * w)], [0.22, sd * 0.34]]);
+    fin([spine(0.74), [e[0] - 0.02, e[1] - 0.12], [e[0] - 0.05, e[1] - 0.34], [e[0] - 0.36, e[1] - 0.38], [e[0] - 0.12, e[1]], [e[0] - 0.36, e[1] + 0.36], [e[0] - 0.05, e[1] + 0.3], [e[0] - 0.02, e[1] + 0.12], spine(0.74)]); for (const sd of [-1, 1]) fin([[0.55, sd * 0.24], [0.42, sd * (0.62 + 0.06 * w)], [0.08, sd * (0.7 + 0.08 * w)], [0.22, sd * 0.34]]);
     G.paint(body, lin(0, -0.36, 0, 0.36, [[0, '#D8CFC2'], [0.35, '#FFFBF3'], [0.7, '#F3EADD'], [1, '#A99C8C']]));
     G.clip(body, K => { for (const [u, r, q] of [[0.1, 0.24, 1], [0.38, 0.34, -1], [0.66, 0.22, 1]] as const) { const p = spine(u); K.paint(ellipse(p[0], p[1] + q * 0.05, r * 1.25, r, 0.3 * q, 14, 0.12), rad(p[0], p[1] - 0.1, r * 1.8, [[0, tone(red, 0.2)], [0.6, red], [1, tone(red, -0.3)]])); } K.alpha(0.13); for (let i = 0; i < 9; i++) for (let j = -2; j <= 2; j++) { const p = spine(0.24 + i * 0.065); K.stroke([[p[0], p[1] + j * 0.12 - 0.06], [p[0] - 0.05, p[1] + j * 0.12], [p[0], p[1] + j * 0.12 + 0.06]], '#5A3B28', 0.016); } K.alpha(1); });
     G.alpha(0.5); G.stroke([0.2, 0.34, 0.48, 0.62].map(u => { const p = spine(u); return [p[0], p[1] - 0.05] as Pt; }), '#FFFFFF', 0.05); G.alpha(1); for (const sd of [-1, 1]) G.circle(0.98, sd * 0.17, 0.04, '#1A120E');

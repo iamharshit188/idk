@@ -18,7 +18,7 @@ export function bloomThumb(fonts: FontStore, id: BloomId, C: Palette, mix: boole
   const key = keyOf(id, C, real); let u = cache.get(key); if (u) return u;
   const B = new SvgBackend(fonts), W = 64, H = 48; B.view = [W, H];
   B.rect(0, 0, W, H, C.bg);
-  const hang = id === 'wisteria' ? 0.55 : id === 'lavender' ? 0.75 : 1, draw = (kr: number, x: number, y: number, R: number, rot: number) => (real ? drawBloomReal(B, C, id, { ...el(kr), ph1: 1.3 + kr }, x, y, R, rot, 1e5) : drawBloom(B, C, kindFor(id, kr), el(kr), x, y, R, rot, 6000, null));
+  const hang = id === 'wisteria' ? 0.55 : id === 'lavender' ? 0.75 : 1, draw = (kr: number, x: number, y: number, R: number, rot: number) => (real ? drawBloomReal(B, C, id, { ...el(kr), ph1: 1.6 }, x, y, R, rot, 1e5) : drawBloom(B, C, kindFor(id, kr), el(kr), x, y, R, rot, 6000, null));
   if (mix) for (const [kr, x, y, R] of MIX_SPOTS) draw(kr, x, y, R, -0.2);
   else draw(0.5, W / 2, id === 'wisteria' ? 12 : H / 2 + 1, 16 * hang, -0.15);
   u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(B.done(W, H, '')); cache.set(key, u); return u;

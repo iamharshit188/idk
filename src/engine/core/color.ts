@@ -25,8 +25,14 @@ const fromLch = ([L, C0, H]: Lch): string => {
   }
 };
 const memo = new Map<string, string>();
-const keep = (k: string, make: () => string) => { let v = memo.get(k); if (!v) { if (memo.size > 6000) memo.clear(); v = make(); memo.set(k, v); } return v; };
+const keep = (k: string, make: () => string) => { let v = memo.get(k); if (v === undefined) { if (memo.size > 6000) memo.clear(); v = make(); memo.set(k, v); } return v; };
 /** a lighter (d > 0, warmer) or darker (d < 0, cooler and a little richer) version of a colour, d in -1..1. Never mixes with black, which would give mud. */
 export const tone = (hex: string, d: number): string => { const q = Math.round(d * 100) / 100; return q === 0 ? hex : keep(hex + q, () => { const [L, C, H] = toLch(hex); return fromLch(q > 0 ? [L + (0.985 - L) * q, C * (1 - 0.55 * q), H + 0.1 * q] : [L * (1 + q), C * (1 - 0.12 * q), H + 0.12 * q]); }); };
 /** the same lightness, another hue (degrees) */
 export const turnHue = (hex: string, deg: number): string => keep(hex + 'h' + deg, () => { const [L, C, H] = toLch(hex); return fromLch([L, C, H + (deg * Math.PI) / 180]); });
+/** whether two colours could belong to one species: near in hue, or both nearly white or grey */
+export const kin = (a: string, b: string) => keep(a + '~' + b, () => {
+  const [, ca, ha] = toLch(a), [lb, cb, hb] = toLch(b), d = Math.abs(Math.atan2(Math.sin(ha - hb), Math.cos(ha - hb)));
+  if (cb < 0.05) return lb > 0.86 || ca < 0.05 ? '1' : ''; // white forms exist of nearly everything, grey-blue ones do not
+  return ca >= 0.05 && d < 0.8 ? '1' : '';
+}) === '1';

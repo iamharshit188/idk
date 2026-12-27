@@ -8,8 +8,7 @@ import { drawBloomReal } from '@/engine/draw/blooms';
 import { REAL, settle } from '@/engine/draw/real';
 import { SvgBackend, lin, rad } from '@/engine/draw/backend';
 import { Ambient } from '@/engine/draw/fauna';
-import { tone } from '@/engine/core/color';
-import { lum } from '@/engine/core/color';
+import { kin, lum, tone } from '@/engine/core/color';
 import { AMBIENTS, BLOOMS, DEFAULTS, HABITS, PRESET_IDS, sanitize, type HabitId } from '@/engine/config/settings';
 import { THEMES, themeById, themePatch } from '@/engine/config/themes';
 import { PALETTES } from '@/engine/config/palettes';
@@ -43,6 +42,7 @@ describe('lifelike finish', () => {
   it('a full garden stays a reasonable SVG', () => { const out = renderGardenSvg(F, 'the quick brown fox jumps over the lazy dog and '.repeat(4).slice(0, 160), look('conservatory'), { width: 1600, height: 1000 }); expect(out.length).toBeLessThan(3.6e6); expect(out).not.toMatch(/NaN|undefined/); });
   it('posters loop without a seam', () => { for (const preset of PRESET_IDS) { const s = look('red-velvet', { preset, posterText: 'ab', aspect: '1:1' }); const T = { breathe: 3000, wind: 4000, typed: 5000, spin: 5000, visit: 7000 }[preset as string] ?? 6000; expect(md5(renderPosterSvg(F, s, 900)), preset).toBe(md5(renderPosterSvg(F, s, 900 + T))); } });
   it('tones keep their hue family and move the lightness the right way', () => { for (const c of ['#B3122A', '#F6B21B', '#4F7FD0', '#5C8A3E', '#FFFFFF', '#101010']) { expect(tone(c, 0.4)).toMatch(/^#[0-9a-f]{6}$/); expect(lum(tone(c, 0.4))).toBeGreaterThanOrEqual(lum(c) - 0.01); expect(lum(tone(c, -0.4))).toBeLessThanOrEqual(lum(c)); } });
+  it('only related colours share one species', () => { expect(kin('#C65B73', '#9FB6C9')).toBe(false); expect(kin('#7E67C4', '#F0C85A')).toBe(false); expect(kin('#C65B73', '#F3E5E8')).toBe(true); expect(kin('#7E67C4', '#A98BDC')).toBe(true); });
   it('has its own artwork for every flower of the lifelike themes', () => { for (const k of ['rose', 'peony', 'anemone', 'hydrangea', 'wisteria', 'orchid', 'dahlia', 'gentian', 'buttercup', 'sunflower', 'cherry', 'maple']) expect(REAL[k], k).toBeTypeOf('function'); });
 });
 

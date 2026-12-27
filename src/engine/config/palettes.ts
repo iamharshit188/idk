@@ -85,7 +85,19 @@ export const PALETTES: Palette[] = [
   P('Wisteria arch', '#E9E4F3', '#9A7FD1', '#6B8A55', '#D9CBF2', '#33264D', '#CFC4E6', ['#C6A6E4', '#6E7FD0']),
   P('Orchid house', '#0F1C1A', '#D35CA6', '#4C7F55', '#F8D3E8', '#F4EEF2', '#1E3A33', ['#F2E3EE', '#E9B44C']),
   P('October', '#2A1710', '#D9682B', '#7A6A34', '#F6C98A', '#F7E8D2', '#4A2A18', ['#A62B1F', '#E7B13C']),
-  P('Alpine morning', '#DCE8EE', '#4F7FD0', '#5B8757', '#FFFFFF', '#1F3340', '#BFD6E2', ['#F3C63F', '#F4F1FA'])
+  P('Alpine morning', '#DCE8EE', '#4F7FD0', '#5B8757', '#FFFFFF', '#1F3340', '#BFD6E2', ['#F3C63F', '#F4F1FA']),
+  P('Koi pond', '#0F2E30', '#F0B7C4', '#5E8F6A', '#FFF0F2', '#EEF6EE', '#1D4A48', ['#F6EFE2', '#E8743B']),
+  P('Rainy window', '#1A2230', '#E5788A', '#5F7F74', '#F7D5D8', '#EEF1F5', '#2C3A4E', ['#F0B45A', '#7FA0D0']),
+  P('Old forest', '#0E1712', '#E9E2CC', '#55783F', '#FFFFFF', '#EDEBDC', '#22382A', ['#C98B5A', '#9DB4C8']),
+  P('Snowdrop', '#E6EEF3', '#FDFEFE', '#5F8A63', '#DDE9D8', '#22343F', '#CBDCE6', ['#DCE7F5', '#F2E7A8']),
+  P('Midnight moth', '#0B0E18', '#EDE7D3', '#4A6353', '#FFF8DE', '#ECE8DA', '#1C2236', ['#B9A7D8', '#D9C27A']),
+  P('Desert bloom', '#F0D9BE', '#E3487A', '#6E8560', '#FFD5C2', '#42251B', '#E4BE97', ['#F29A3F', '#F6E9D8']),
+  P('Seaside thrift', '#DCEAEA', '#DB7FA4', '#6F8F6C', '#F9DDE7', '#24383D', '#BCD5D6', ['#F5F3EA', '#6C8FC2']),
+  P('Olive grove', '#E7E3CF', '#F4F1E4', '#7E8C5A', '#D9CF9C', '#34361F', '#CFCBA9', ['#4B4A5E', '#C9B45A']),
+  P('Magnolia', '#E9E0E2', '#F1DDE2', '#6A4C3C', '#C77C97', '#3B2530', '#D3C3C9', ['#FFFFFF', '#B7688A'], '#7A9360'),
+  P('Tropic night', '#07181A', '#F0533F', '#2F7F5E', '#FFC9A0', '#F1F5EA', '#103236', ['#F2A72E', '#C93C8A']),
+  P('Lavender rows', '#EFE6EE', '#7E67C4', '#7F9470', '#C9BCEB', '#322748', '#DCCBDD', ['#A98BDC', '#F0C85A']),
+  P('Frosted rose', '#DEE6EC', '#C65B73', '#6D8577', '#F6E3E7', '#2C3440', '#C2CFDA', ['#EFD0D6', '#9FB6C9'])
 ];
 export const PALETTE_COUNT = PALETTES.length;
 /**
@@ -94,8 +106,8 @@ export const PALETTE_COUNT = PALETTES.length;
  * Never reorder or delete PALETTES: settings store the index.
  */
 export const PICKER_PALETTES = {
-  dark: [71, 72, 74, 77, 78, 80, 81, 69, 54, 59, 65, 68, 70, 63, 50, 31, 33, 38, 41],
-  light: [73, 75, 76, 79, 82, 49, 51, 52, 61, 56, 26, 12, 13, 58, 36, 67, 60]
+  dark: [71, 72, 74, 77, 78, 80, 81, 83, 84, 85, 87, 92, 69, 54, 59, 65, 68, 70, 63, 50, 31, 33, 38, 41],
+  light: [73, 75, 76, 79, 82, 86, 88, 89, 90, 91, 93, 94, 49, 51, 52, 61, 56, 26, 12, 13, 58, 36, 67, 60]
 } as const satisfies { dark: readonly number[]; light: readonly number[] };
 /** dark ground first, then light */
 export const PICKER_PALETTE_IDS: readonly number[] = [...PICKER_PALETTES.dark, ...PICKER_PALETTES.light];

@@ -23,7 +23,7 @@ describe('themes', () => {
     expect(by('print')).toEqual(['woodblock', 'cyanotype', 'risograph', 'matisse', 'botanical-plate', 'typewriter']);
     expect(by('night')).toEqual(['rose-garden', 'lotus-pond', 'dark-academia', 'starfield', 'night-market']);
     expect(by('seasons')).toEqual(['autumn-maple', 'mushroom-grove', 'pine-forest', 'winter-night', 'coral-reef']);
-    expect(by('real')).toHaveLength(12); expect(PICKER_THEMES.length).toBe(21 + 12); expect(HIDDEN_THEME_IDS.size).toBe(THEMES.length - 33);
+    expect(by('real')).toHaveLength(24); expect(PICKER_THEMES.length).toBe(21 + 24); expect(HIDDEN_THEME_IDS.size).toBe(THEMES.length - 45);
     for (const id of ['sunflower-field', 'candy-land', 'crystal-cave', 'sunset-drive']) { expect(themeById(id)?.hidden, id).toBe(true); expect(HIDDEN_THEME_IDS.has(id)).toBe(true); }
   });
   it('no shown theme leans on a hidden lettering, background, font or weather', () => {
@@ -44,8 +44,8 @@ describe('themes', () => {
     for (const i of [...HIDDEN_PALETTES]) expect(sanitize({ palette: i }).palette).toBe(i);
   });
   it('picker palettes: split by ground, all distinct, list only ever grows and stays below the custom index', () => {
-    expect(PALETTES.length).toBe(83); expect(PALETTES.length).toBeLessThanOrEqual(CUSTOM_PALETTE); expect(PALETTES[70].n).toBe('Aster'); expect(PALETTES[71].n).toBe('Conservatory'); expect(PALETTES[69].n).toBe('Velvet'); expect(PALETTES[12].n).toBe('Sakura');
-    expect(new Set(PICKER_PALETTE_IDS).size).toBe(36); expect(HIDDEN_PALETTES.size).toBe(PALETTES.length - 36);
+    expect(PALETTES.length).toBe(95); expect(PALETTES.length).toBeLessThanOrEqual(CUSTOM_PALETTE); expect(PALETTES[70].n).toBe('Aster'); expect(PALETTES[71].n).toBe('Conservatory'); expect(PALETTES[69].n).toBe('Velvet'); expect(PALETTES[12].n).toBe('Sakura');
+    expect(new Set(PICKER_PALETTE_IDS).size).toBe(48); expect(HIDDEN_PALETTES.size).toBe(PALETTES.length - 48);
     for (const i of PICKER_PALETTES.dark) expect(lum(PALETTES[i].bg), PALETTES[i].n).toBeLessThan(0.45);
     for (const i of PICKER_PALETTES.light) expect(lum(PALETTES[i].bg), PALETTES[i].n).toBeGreaterThan(0.45);
   });

@@ -5,6 +5,7 @@ import type { Palette } from '@/engine/config/palettes';
 import type { BloomEl } from '@/engine/core/types';
 import type { BloomId } from '@/engine/config/settings';
 
+import { kin } from '@/engine/core/color';
 import * as X from '@/engine/draw/blooms2';
 import { drawPlain, drawReal, REAL } from '@/engine/draw/real';
 import { FinishBackend } from '@/engine/draw/finish';
@@ -43,7 +44,7 @@ export function kindFor(style: BloomId, kr: number): BloomKind {
 /** the palette slot a bloom takes in the lifelike finish. A single species with companion colours mixes a few of them in. */
 export function slotFor(style: BloomId, e: Pick<BloomEl, 'kr' | 'ph1'>, C: Palette): number {
   const mix = Object.prototype.hasOwnProperty.call(MIXES, style) ? MIXES[style as MixId] : null;
-  if (!mix) { const u = (e.ph1 * 3.77) % 1; return !C.acc || u < 0.62 ? 0 : u < 0.82 ? 1 : 2; }
+  if (!mix) { const u = (e.ph1 * 3.77) % 1; const w = !C.acc || u < 0.62 ? 0 : u < 0.82 ? 1 : 2; return w && kin(C.flower, C.acc![w - 1]) ? w : 0; }
   let a = 0; for (let i = 0; i < mix.length; i++) { a += mix[i][1]; if (e.kr < a) return mix[i][2] ?? (mix[i][0] === 'daisy' ? 3 : i % 3); }
   return 0;
 }

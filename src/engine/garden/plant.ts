@@ -91,7 +91,7 @@ const lf = p.leafy, cv = p.curvy; p.leafy = 0; p.curvy = 0.35; // grass at the f
     }
     case 'garland': {
       p.leafy *= 2; p.roseP = 0; const x0 = l.prev ? prev : -w * 0.65, y = -0.8, sag = 0.3 + r() * 0.16, P: Pt[] = []; for (let i = 0; i <= 40; i++) { const u = i / 40; P.push([x0 + -x0 * u, y + Math.sin(Math.PI * u) * sag + (l.wi === 0 ? (1 - u) * 0.3 : 0)]); }
-      go({ pts: P, len: Math.abs(x0) + sag, d0: 60, tip: 'leaf', layer0: 1 });
+      go({ pts: P, len: Math.abs(x0) + sag, d0: 60, tip: 'leaf', layer0: 0 }); for (const e of E) if (e.k === 'stem') e.segs = [{ u0: 0, u1: 1, layer: 0 }]; else e.layer = 0; // the vine hangs behind the flowers
       const bl = (x: number, yy: number, R: number, layer: 0 | 1) => E.push({ k: 'bloom', kr: r(), id: nid(), x, y: yy, R: R * p.big, rot: (r() - 0.5) * 0.8, ph1: r() * 6.28, ph2: r() * 6.28, turns: 2.1, n: 11, layer, d0: 460 } as BloomEl);
       leafAt(0, y, 0.5, 0.24, 380, 1); leafAt(0, y, 2.6, 0.24, 400, 1); bl(0, y, 0.17 + r() * 0.05, 1); if (turn(l, 2)) { const q = P[20]; leafAt(q[0], q[1], 1.4, 0.2, 420, 1); bl(q[0], q[1], 0.11 + r() * 0.03, 0); }
       break;

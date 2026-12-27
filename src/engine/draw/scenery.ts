@@ -53,8 +53,13 @@ export function drawScenery(B: Backend, kind: SceneryId, C: Palette, W: number, 
     }
     case 'forest': {
       full([[0, tone(mixHex(hi, '#E9E6B8', 0.35), 0)], [0.55, hi], [1, C.bg]]); pool(0.42, 0.06, 0.5, '#F3F0C4', 0.5);
-      for (let l = 0; l < 4; l++) for (let i = 0; i < 7 - l; i++) { const w = W * (0.012 + 0.016 * l) * (0.7 + 0.7 * hash1(i * 3 + l * 17)), x = ((i + 0.15 + 0.7 * hash1(i * 5 + l * 11)) / (7 - l)) * W, c = mixHex(hi, tone(C.bg, -0.35), 0.25 + 0.24 * l), k = (hash1(i + l * 3) - 0.5) * w * 1.6; B.alpha(0.9); B.poly([[x - w * 0.5 + k, -2], [x + w * 0.5 + k, -2], [x + w * 0.85, H + 2], [x - w * 0.85, H + 2]], lin(x - w, 0, x + w, 0, [[0, c, 0], [0.24, tone(c, 0.12), 1], [0.7, c, 1], [1, c, 0]])); }
-      for (let i = 0; i < 4; i++) { const x = W * (0.2 + 0.17 * i), w = W * (0.035 + 0.03 * hash1(i * 3)); B.alpha(0.13); B.poly([[x, -2], [x + w, -2], [x + w * 2.6 - W * 0.16, H], [x - W * 0.2, H]], lin(0, 0, 0, H, [[0, '#FBF7CF', 1], [0.75, '#FBF7CF', 0.2], [1, '#FBF7CF', 0]])); }
+      for (let l = 0; l < 4; l++) { const n = [8, 6, 4, 2][l]; for (let i = 0; i < n; i++) {
+        // far trunks are thin, pale and soft; near ones dark, with a lit left side and a flare at the root
+        const w = D * [0.009, 0.015, 0.026, 0.05][l] * (0.7 + 0.6 * hash1(i * 3 + l * 17)), x = l === 3 ? W * (i ? 0.96 : 0.03) : ((i + 0.2 + 0.6 * hash1(i * 5 + l * 11)) / n) * W, c = mixHex(mixHex(hi, '#DDE0B0', 0.18), tone(C.bg, -0.35), [0.16, 0.36, 0.6, 0.9][l]), k = (hash1(i + l * 3) - 0.5) * w * 1.4, bow = (hash1(i * 7 + l) - 0.5) * w * 1.6, L: Pt[] = [], R: Pt[] = [];
+        for (let j = 0; j <= 8; j++) { const v = j / 8, q = w * (0.4 + 0.16 * v + 0.5 * Math.pow(v, 9)), cx = x + k * (1 - v) + bow * Math.sin(Math.PI * v); L.push([cx - q, v * (H + 8) - 4]); R.push([cx + q, v * (H + 8) - 4]); }
+        const s2 = [0.5, 0.3, 0.16, 0.08][l]; B.alpha([0.5, 0.7, 0.88, 1][l]); B.poly([...L, ...R.reverse()], lin(x - w * 0.7, 0, x + w * 0.7, 0, [[0, c, 0], [s2 * 0.6, tone(c, 0.16), 1], [0.55, c, 1], [1 - s2 * 0.5, tone(c, -0.3), 1], [1, tone(c, -0.3), 0]]));
+      } if (l < 3) pool(0.45, 0.5, 0.6, mixHex(hi, '#E6E8C0', 0.4), 0.1); }
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { const x = W * (0.24 + 0.2 * i), w = W * (0.02 + 0.014 * j) * (0.8 + 0.4 * hash1(i * 3)); B.alpha(0.035); B.poly([[x - w / 2, -2], [x + w / 2, -2], [x - W * 0.16 + w * 1.3, H], [x - W * 0.16 - w * 1.3, H]], lin(0, 0, 0, H, [[0, '#FBF7CF', 1], [0.7, '#FBF7CF', 0.4], [1, '#FBF7CF', 0]])); }
       foliage([mixHex(C.bg, green, 0.36), tone(C.bg, -0.3), mixHex(C.bg, green, 0.18)], 31, 34, 0.8); vignette(0.5); dither(0.03); break;
     }
     case 'snowlight':

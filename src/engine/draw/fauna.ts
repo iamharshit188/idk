@@ -64,7 +64,7 @@ export class Fauna {
   leave(f: Critter, W: number, H: number) { f.st = 'leave'; f.pid = null; f.ex = f.x < W / 2 ? -80 : W + 80; f.ey = f.y - H * 0.3; }
   clear() { this.critters = []; }
   draw(B: Backend, now: number, S: number, C: Palette, W: number, H: number, perch: Perch[], real = false) {
-    const dt = Math.min(48, now - (this.last || now)); this.last = now; const byId = new Map(perch.map(p => [p.id, p])), sz = Math.max(9, S * 0.09);
+    const dt = Math.min(48, now - (this.last || now)); this.last = now; const byId = new Map(perch.map(p => [p.id, p])), sz = Math.max(9, S * 0.09) * (real ? 1.5 : 1);
     this.critters = this.critters.filter(f => {
       const t = (now - f.t0) / 1000; let tx = f.x, ty = f.y;
       if (f.st === 'sit' || f.st === 'fly') { const p = byId.get(f.pid as number); if (!p) this.leave(f, W, H); else { tx = p.x + p.R * 0.05; ty = p.y - p.R * 0.55; if (f.kind === 'ladybug' && f.st === 'sit') { const a = now / 1400 + f.seed; tx = p.x + Math.cos(a) * p.R * 0.55; ty = p.y + Math.sin(a) * p.R * 0.4; } } }
@@ -127,7 +127,7 @@ export class Ambient {
   }
   draw(B: Backend, current: AmbientId, C: Palette, now: number, real = false) {
     const night = lum(C.bg) < 0.45, { W, H } = this;
-    if (this.lvl.shafts > 0) { for (let i = 0; i < 5; i++) { const a = (night ? 0.09 : 0.2) * this.lvl.shafts * (0.55 + 0.45 * Math.sin((now / 20000) * TAU + i * 1.9)), x = W * (0.02 + 0.2 * i + 0.02 * Math.sin((now / 20000) * TAU + i)), w = W * (0.05 + 0.03 * (i % 3)); B.alpha(a); B.poly([[x, -2], [x + w, -2], [x + w * 2.4 + H * 0.34, H], [x + H * 0.3, H]], lin(0, 0, 0, H, [[0, '#FFF4CC', 1], [0.7, '#FFF4CC', 0.3], [1, '#FFF4CC', 0]])); } B.alpha(1); }
+    if (this.lvl.shafts > 0) { for (let i = 0; i < 5; i++) { const a = (night ? 0.09 : 0.2) * this.lvl.shafts * (0.55 + 0.45 * Math.sin((now / 20000) * TAU + i * 1.9)), x = W * (0.02 + 0.2 * i + 0.02 * Math.sin((now / 20000) * TAU + i)), w = W * (0.05 + 0.03 * (i % 3)); for (let j = 0; j < 4; j++) { const q = (j * w) / 9; B.alpha(a * 0.3); B.poly([[x + q, -2], [x + w - q, -2], [x + w * 2.4 + H * 0.34 - q * 2.6, H], [x + H * 0.3 + q * 2.6, H]], lin(0, 0, 0, H, [[0, '#FFF4CC', 1], [0.7, '#FFF4CC', 0.3], [1, '#FFF4CC', 0]])); } } B.alpha(1); }
     if (this.lvl.lowmist > 0) { const c = mixHex(C.bg2 || C.bg, night ? C.text : '#FFFFFF', 0.45); for (let i = 0; i < 9; i++) { const r = Math.max(W, H) * (0.16 + 0.07 * (i % 3)), x = ((((i * 0.137 + now / (90000 + i * 9000)) % 1) + 1) % 1) * (W + r * 2) - r, y = H * (0.86 + 0.1 * Math.sin(i * 2.1)); B.group({ m: [1, 0, 0, 0.36, 0, y * 0.64], alpha: 1 }, G => { G.alpha(0.3 * this.lvl.lowmist); G.glow(x, y, r, rad(x, y, r, [[0, c, 1], [0.5, c, 0.4], [1, c, 0]])); G.alpha(1); }); } B.alpha(1); }
     if (!this.ps.length) return;
     const seen = C.acc?.[0] ?? C.flower;
