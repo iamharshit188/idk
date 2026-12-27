@@ -74,10 +74,16 @@ export class GardenApp {
   text() { return this.scene.text(); }
   /** replace settings; regenerates plants when the seed/density/font changes (they are baked at birth) */
   update(next: Settings) {
-    const prev = this.s, regrow = prev.seed !== next.seed || prev.density !== next.density || prev.habit !== next.habit || prev.font !== next.font;
-    this.s = next; this.scene.s = next; this.applySound(next);
-    if (next.font !== prev.font) void loadFont(this.fonts, next.font).then(() => this.regrow(true));
-    else if (regrow) this.regrow(true);
+    const prev = this.s, shown = this.scene.s.font, regrow = prev.seed !== next.seed || prev.density !== next.density || prev.habit !== next.habit;
+    this.s = next; this.applySound(next);
+    // a typeface still downloading has no outlines yet: keep drawing with the one on screen until it arrives
+    if (!this.fonts.has(next.font)) {
+      this.scene.s = { ...next, font: shown }; if (regrow) this.regrow(true);
+      void loadFont(this.fonts, next.font).then(() => { if (this.s.font === next.font && this.fonts.has(next.font)) { this.scene.s = this.s; this.regrow(true); } });
+      return;
+    }
+    this.scene.s = next;
+    if (regrow || next.font !== shown) this.regrow(true);
   }
   /** rebuild the garden from its text (same text => same plants); instant=true skips the growth animation */
   regrow(instant = false) {
@@ -143,7 +149,7 @@ export class GardenApp {
     if (!ch) return; const now = this.now(), before = this.text();
     if (ch === ' ' && !before.trim()) return; this.wake();
     if (!this.scene.add(ch, now)) { if (!remote) this.hooks.toast?.(`Garden is full (${MAX_LETTERS} characters)`); return; }
-    this.keyAt = now; if (!silent) { this.hist.push(before, 'a' + (before.match(/ /g)?.length ?? 0), now); this.record({ t: now, k: 'a', ch }, before); } this.sound.note(ch);
+    this.keyAt = now; if (!remote && !silent && !this.fonts.covers(this.scene.s.font, ch)) this.hooks.toast?.(`This typeface cannot draw "${ch}"`); if (!silent) { this.hist.push(before, 'a' + (before.match(/ /g)?.length ?? 0), now); this.record({ t: now, k: 'a', ch }, before); } this.sound.note(ch);
     if (this.broadcasts(remote, silent)) this.live?.send('t', { k: 'a', ch }); this.hooks.change?.();
   }
   backspace(remote = false, silent = false) { this.wake(); const now = this.now(); if (!this.scene.active().length) return; const before = this.text(); this.scene.wither(now); this.keyAt = now; if (!silent) { this.hist.push(before, 'b', now); this.record({ t: now, k: 'b' }, before); } this.sound.event('wither'); if (this.broadcasts(remote, silent)) this.live?.send('t', { k: 'b' }); this.hooks.change?.(); }

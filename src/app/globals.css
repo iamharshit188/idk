@@ -477,4 +477,10 @@ kbd{font:500 12.5px/1 var(--ui);display:inline-block;padding:4px 7px;border-radi
 b,strong{font-weight:500}
 
 .topbtn{display:inline-flex;align-items:center;gap:8px}
-@media (max-width:720px){.topbtn{width:44px;padding:0;justify-content:center}.topbtn .bl{display:none}}
+@media (max-width:720px){.topbtn:has(.bl){width:44px;padding:0;justify-content:center}.topbtn .bl{display:none}}
+
+/* narrow tablets: the bar wraps instead of drawing its groups over each other */
+@media (min-width:721px) and (max-width:900px) and (min-height:501px){.studio .bar{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 10px}}
+@media (min-width:721px) and (max-width:1000px){.studio.has-drawer .poster{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,48%) minmax(0,1fr)}}
+.kb .pfoot{display:none}
+fieldset.pbody{border:0;margin:0;min-width:0}

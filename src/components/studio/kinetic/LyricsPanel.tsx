@@ -8,7 +8,7 @@ const REACT = 0.1; // a person taps about a tenth of a second after hearing the 
 export function LyricsPanel({ words, lyr, draft, onDraft, playing, onApply, onClear, onStart, onStop, clock }: {
   words: string[]; lyr: number[]; draft: string; onDraft: (s: string) => void; playing: boolean; onApply: (text: string, lyr: number[]) => void; onClear: () => void; onStart: () => void; onStop: () => void; clock: () => number | null;
 }) {
-  const raw = draft, setRaw = onDraft, [msg, setMsg] = useState(''), [tapping, setTapping] = useState(false), [marks, setMarks] = useState<number[]>([]), marksRef = useRef<number[]>([]), tapBtn = useRef<HTMLButtonElement>(null);
+  const raw = draft, setRaw = onDraft, [msg, setMsg] = useState(''), [tapping, setTapping] = useState(false), [marks, setMarks] = useState<number[]>([]), marksRef = useRef<number[]>([]), tapBtn = useRef<HTMLButtonElement>(null), tappedAt = useRef(0);
   useEffect(() => () => { marksRef.current = []; }, []);
   useEffect(() => { if (tapping && !playing) { setTapping(false); setMsg('Playback stopped. Start tapping again.'); } }, [tapping, playing]);
   const use = () => {
@@ -18,7 +18,9 @@ export function LyricsPanel({ words, lyr, draft, onDraft, playing, onApply, onCl
   const begin = () => { marksRef.current = []; setMarks([]); setTapping(true); setMsg(''); onStart(); setTimeout(() => tapBtn.current?.focus(), 60); };
   const end = (save: boolean) => { setTapping(false); onStop(); if (save && marksRef.current.length === words.length && words.length) { onApply(words.join(' '), spreadStarts(marksRef.current)); setMsg(`${words.length} words timed`); } else if (save) setMsg('Not saved: tap every word'); };
   const tap = () => {
-    const t = clock(); if (t === null) return; const a = marksRef.current; if (a.length && t < a[a.length - 1] - 1) { setTapping(false); onStop(); setMsg('The song looped. Start again.'); return; } const v = Math.max(a.length ? a[a.length - 1] : 0, Math.max(0, t - REACT)); a.push(Math.round(v * 1000) / 1000); setMarks([...a]);
+    const t = clock(); if (t === null) return; const a = marksRef.current; const wall = performance.now() / 1000, since = wall - tappedAt.current; tappedAt.current = wall;
+    // the song position should have moved on by about as long as we waited; far less means it wrapped around
+    if (a.length && t - a[a.length - 1] < since - REACT - 1.5) { setTapping(false); onStop(); setMsg('The song looped. Start again.'); return; } const v = Math.max(a.length ? a[a.length - 1] : 0, Math.max(0, t - REACT)); a.push(Math.round(v * 1000) / 1000); setMarks([...a]);
     if (a.length >= words.length) end(true);
   };
   const undo = () => { marksRef.current.pop(); setMarks([...marksRef.current]); };

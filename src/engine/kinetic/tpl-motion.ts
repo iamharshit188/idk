@@ -48,7 +48,10 @@ const lines: KTemplate = {
       const barOn = i % 3 === 1, ink = barOn ? inkOn(f, pal.b) : i % 2 ? pal.a : pal.fg;
       if (barOn) { const x0 = W * ease.io(pout), x1 = W * ease.io(tw(lb, i * 0.42, 0.75)); if (x1 > x0) B.rect(x0, y0 + rowH * 0.06, x1 - x0, rowH * 0.88, pal.b); }
       const rl = ease.io(pin) * W * 0.84 * (1 - ease.io(pout)); B.line([W * 0.08 + W * 0.84 * ease.io(pout), y0], [W * 0.08 + W * 0.84 * ease.io(pout) + rl, y0], pal.line, S * 0.003);
-      B.group({ clip: [0, y0 + 1, W, rowH - 2] }, b => drawWord({ ...f, B: b }, w, W * 0.08, y0 + rowH * 0.5, size, { align: 'l', fill: ink, per: (ci, cn) => ({ dy: (1 - ease.cine(stag(ci, cn, pin, 0.6))) * rowH * 1.1 - ease.in(stag(ci, cn, pout, 0.5)) * rowH * 1.1 }) }));
+      // the mask is only needed while letters slide: at rest it would shave accents, and it must never cut a word that was moved or resized
+      const row = (b: typeof B) => drawWord({ ...f, B: b }, w, W * 0.08, y0 + rowH * 0.5, size, { align: 'l', fill: ink, per: (ci, cn) => ({ dy: (1 - ease.cine(stag(ci, cn, pin, 0.6))) * rowH * 1.1 - ease.in(stag(ci, cn, pout, 0.5)) * rowH * 1.1 }) });
+      const moved = !!f.lay || !!f.ed?.[(blk * R + i) % f.words.length];
+      if (moved || (pin >= 1 && pout <= 0)) row(B); else B.group({ clip: [0, y0 + 1, W, rowH - 2] }, row);
       tag(f, pad2(i + 1), W * 0.89, y0 + rowH * 0.2, S * 0.022, pal.fg, 0.55 * pin * (1 - pout));
     }
     tag(f, `${Math.round(60 / f.spb)} BPM  /  BAR ${pad2(Math.floor(beat / 4) + 1)}`, W * 0.08, H * 0.05, S * 0.022, pal.fg, 0.55);
@@ -136,7 +139,7 @@ const cine: KTemplate = {
       const sk = Math.sin(sp * Math.PI), sl = S * 0.2; for (let k = 0; k < 3; k++) { const hw = S * (0.012 + k * 0.012); B.alpha(0.2 * sk); B.fill(poly([sweepX - hw + sl * 0.35, H / 2 - sl], [sweepX + hw + sl * 0.35, H / 2 - sl], [sweepX + hw - sl * 0.35, H / 2 + sl], [sweepX - hw - sl * 0.35, H / 2 + sl]), k ? pal.a : '#FFFFFF'); }
       for (let k = 0; k < 4; k++) { B.alpha(0.1 * sk); B.rect(W * 0.04, H / 2 - S * (0.002 + k * 0.002), W * 0.92, S * (0.004 + k * 0.004), pal.a); } for (let k = 0; k < 6; k++) { B.alpha(0.09 * sk); B.circle(sweepX, H / 2, S * 0.02 * (k + 1), '#FFFFFF'); } B.alpha(1);
     }
-    const sub = tw(lb, 3, 1.5) * (1 - out); if (sub > 0.01) drawWord(f, `- ${pick(f, cue + 1)} -`, W / 2, y + size * 0.95, size * 0.2, { track: 0.5, fill: pal.fg, alpha: 0.6 * sub });
+    const sub = tw(lb, 3, 1.5) * (1 - out); if (sub > 0.01) drawWord(f, `- ${pick(f, cue + 1)} -`, W / 2, y + size * 0.95, Math.min(size * 0.2, fit(wordEm(f, `- ${f.words[(cue + 1) % f.words.length]} -`, 0.5), W * 0.86, H)), { track: 0.5, fill: pal.fg, alpha: 0.6 * sub });
     const bh = H * lerp(0.2, 0.115, ease.cine(tw(lb, 0, 2))) + out * H * 0.02; B.rect(-2, -2, W + 4, bh + 2, '#000000'); B.rect(-2, H - bh, W + 4, bh + 2, '#000000'); B.rect(0, bh, W, S * 0.0018, pal.a); B.rect(0, H - bh - S * 0.0018, W, S * 0.0018, pal.a);
   }
 };
