@@ -108,6 +108,8 @@ const lf = p.leafy, cv = p.curvy; p.leafy = 0; p.curvy = 0.35; // grass at the f
       const n = 2 + (r() < 0.5 * d ? 1 : 0); for (let i = 0; i < n; i++) { const [q] = pointAt(P, 0.2 + (0.7 * (i + r() * 0.6)) / n), s = i % 2 ? 1 : -1; go({ base: q, dir: up + s * (0.35 + r() * 0.6), len: 0.14 + r() * 0.42, d0: 200 + i * 110, tip: i === 0 || r() < 0.5 ? 'bloom' : 'leaf', depth: i ? 1 : 0, layer0: 0 }); }
     }
   }
+  // tall and hanging growth sits wholly behind the lettering, or the words cannot be read
+  if (ctx.habit === 'meadow' || ctx.habit === 'trailing') for (const e of E) if (e.k === 'stem') e.segs = [{ u0: 0, u1: 1, layer: 0 }]; else e.layer = 0;
 }
 export function genLetter(l: Letter, seed: number, ctx: GenCtx) {
   const r = rng(mix(seed, l.ws, l.wi, l.ch.codePointAt(0) || 0, l.idx)), p = wordParams(l.ws, ctx.density), E: El[] = []; let k0 = 0;
