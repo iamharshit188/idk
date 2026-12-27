@@ -38,18 +38,22 @@ const slam: KTemplate = {
 const lines: KTemplate = {
   id: 'lines', cue: n => 8 / Math.min(5, Math.max(3, n)), label: 'Reveal', desc: 'Line masks, letter staggers, bars that wipe on the grid', group: 'Title', font: 'heavy', palette: 10, bpm: 98, pattern: 'dembow', caps: true,
   cam: { punch: 0.02, drift: 0.05, hand: 0.6 }, look: { grain: 0.6, vig: 0.7 },
+  // rows are all in by beat 3 of each 8 and start leaving at 6.2
+  still: beat => Math.floor(beat / 8) * 8 + 4.5,
   draw(f) {
     const { B, W, H, S, beat, pal } = f, cyc = 8, blk = Math.floor(beat / cyc), lb = beat - blk * cyc, R = Math.min(5, Math.max(3, f.words.length));
     ground(f, pal.bg); B.gradient(W, H, pal.bg2, pal.bg);
     const big = [...pick(f, blk * R)][0] || 'A'; drawWord(f, big, W * 0.72 - lb * S * 0.03, H * 0.5, S * 1.9, { stroke: pal.line, sw: S * 0.004, alpha: 0.35 });
     const rowH = (H * 0.78) / R, top = H * 0.11;
     for (let i = 0; i < R; i++) {
-      const y0 = top + i * rowH, w = pick(f, blk * R + i), pin = tw(lb, i * 0.42, 1.25), pout = tw(lb, 6.2 + i * 0.28, 0.9), size = fit(wordEm(f, w), W * 0.84, rowH * 0.8);
+      const y0 = top + i * rowH, w = pick(f, blk * R + i), pin = tw(lb, i * 0.42, 1.25), pout = tw(lb, 6.2 + i * 0.28, 0.9);
+      // accented capitals stand taller than the row allows for: set them smaller and a little lower
+      const tall = /[\u0300-\u036f]/.test(w.normalize('NFD')), size = fit(wordEm(f, w), W * 0.84, rowH * (tall ? 0.6 : 0.8)), dy0 = tall ? rowH * 0.11 : 0;
       const barOn = i % 3 === 1, ink = barOn ? inkOn(f, pal.b) : i % 2 ? pal.a : pal.fg;
       if (barOn) { const x0 = W * ease.io(pout), x1 = W * ease.io(tw(lb, i * 0.42, 0.75)); if (x1 > x0) B.rect(x0, y0 + rowH * 0.06, x1 - x0, rowH * 0.88, pal.b); }
       const rl = ease.io(pin) * W * 0.84 * (1 - ease.io(pout)); B.line([W * 0.08 + W * 0.84 * ease.io(pout), y0], [W * 0.08 + W * 0.84 * ease.io(pout) + rl, y0], pal.line, S * 0.003);
       // the mask is only needed while letters slide: at rest it would shave accents, and it must never cut a word that was moved or resized
-      const row = (b: typeof B) => drawWord({ ...f, B: b }, w, W * 0.08, y0 + rowH * 0.5, size, { align: 'l', fill: ink, per: (ci, cn) => ({ dy: (1 - ease.cine(stag(ci, cn, pin, 0.6))) * rowH * 1.1 - ease.in(stag(ci, cn, pout, 0.5)) * rowH * 1.1 }) });
+      const row = (b: typeof B) => drawWord({ ...f, B: b }, w, W * 0.08, y0 + rowH * 0.5 + dy0, size, { align: 'l', fill: ink, per: (ci, cn) => ({ dy: (1 - ease.cine(stag(ci, cn, pin, 0.6))) * rowH * 1.1 - ease.in(stag(ci, cn, pout, 0.5)) * rowH * 1.1 }) });
       const moved = !!f.lay || !!f.ed?.[(blk * R + i) % f.words.length];
       if (moved || (pin >= 1 && pout <= 0)) row(B); else B.group({ clip: [0, y0 + 1, W, rowH - 2] }, row);
       tag(f, pad2(i + 1), W * 0.89, y0 + rowH * 0.2, S * 0.022, pal.fg, 0.55 * pin * (1 - pout));
@@ -103,6 +107,8 @@ const liquid: KTemplate = {
 const swiss: KTemplate = {
   id: 'swiss', cue: 2, label: 'Swiss', desc: 'Grid poster: split-flap words, counters, rings, cells that fire on the beat', group: 'Title', font: 'heavy', palette: 6, bpm: 112, pattern: 'broken', caps: true, extra: ['mono'],
   cam: { punch: 0.012, hand: 0.4 }, look: { grain: 0.8, vig: 0.4 },
+  // letters flip during the first beat of each pair; the half-beat shift keeps a moment caught mid-flip with the outgoing word
+  still: beat => Math.max(0, Math.floor((beat - 0.5) / 2)) * 2 + 1.4,
   draw(f) {
     const { B, W, H, S, beat, step, frac, pal } = f; ground(f, pal.bg); const cols = 6, cw = W / cols, rows = Math.max(6, Math.round((cols * H) / W)), rh = H / rows, bar = Math.floor(beat / 4), lb4 = beat - bar * 4, gp = ease.io(tw(lb4, 0, 1));
     for (let c = 1; c < cols; c++) B.line([c * cw, 0], [c * cw, H * gp], pal.line, S * 0.0018); for (let r = 1; r < rows; r++) B.line([0, r * rh], [W * gp, r * rh], pal.line, S * 0.0018);
@@ -113,7 +119,9 @@ const swiss: KTemplate = {
     tag(f, String(step + 1).padStart(3, '0'), W * 0.05, H * 0.075, S * 0.1, pal.fg); tag(f, 'BEAT', W * 0.05, H * 0.03, S * 0.022, pal.fg, 0.6);
     const rcx = W * 0.85, rcy = H * 0.075, rr = S * 0.055; arc(B, rcx, rcy, rr, 0, TAU, pal.line, S * 0.006); arc(B, rcx, rcy, rr, -Math.PI / 2, -Math.PI / 2 + TAU * (lb4 / 4) + 0.001, pal.a, S * 0.012); B.circle(rcx + Math.cos(-Math.PI / 2 + TAU * (beat / 1)) * rr, rcy + Math.sin(-Math.PI / 2 + TAU * (beat / 1)) * rr, S * 0.011, pal.fg);
     // split-flap word, two beats each
-    const k2 = Math.floor(beat / 2), lb2 = beat - k2 * 2, cur = [...pick(f, k2)], old = [...pick(f, k2 - 1)], n = Math.max(cur.length, old.length), size = fit(wordEm(f, pick(f, k2)), W * 0.88, H * 0.26), fp = tw(lb2, 0, 0.9);
+    const k2 = Math.floor(beat / 2), lb2 = beat - k2 * 2, cur = [...pick(f, k2)], old = [...pick(f, k2 - 1)], n = Math.max(cur.length, old.length), fp = tw(lb2, 0, 0.9);
+    // the outgoing word keeps its own size and eases into the next one's, so a long word never bursts out of the frame
+    const size = lerp(fit(wordEm(f, pick(f, k2 - 1)), W * 0.88, H * 0.26), fit(wordEm(f, pick(f, k2)), W * 0.88, H * 0.26), ease.io(fp));
     const shown = Array.from({ length: n }, (_, i) => (stag(i, n, fp, 0.6) < 0.5 ? old[i] ?? ' ' : cur[i] ?? ' ')).join('');
     drawWord(f, shown, W * 0.06, H * 0.77, size, { align: 'l', fill: pal.fg, per: (i, c) => ({ sy: Math.max(0.02, Math.abs(Math.cos(Math.PI * stag(i, c, fp, 0.6)))) }) });
     B.line([0, H * 0.77], [W, H * 0.77], pal.bg, S * 0.004);

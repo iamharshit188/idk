@@ -99,6 +99,9 @@ export function probeJob(fonts: FontStore, s: KSettings, steps = 4): { run: (bud
       let from = 0, best: [number, number] = [0, 0];
       for (let k = 1; k <= big.length; k++) if (k === big.length || big[k] - big[k - 1] > gap) { if (k - from > best[1] - best[0]) best = [from, k]; from = k; }
       if (best[1] > best[0]) o.t = big[Math.floor((best[0] + best[1]) / 2)];
+      // a template whose words keep their size while they slide in and out has to say when it is at rest
+      // only if the word is really on screen then: the resting beat of a neighbouring cue shows another word
+      if (tpl.still) { const r = tpl.still(o.t / spb) * spb; if (seen[i].some(([t]) => Math.abs(t - r) <= gap)) o.t = r; }
     }
     done = true; return true;
   };

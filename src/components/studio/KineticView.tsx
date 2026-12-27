@@ -240,7 +240,9 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
   const stillAt = (t: number) => {
     const cur = kRef.current, L = (cur.bars * 4 * 60) / cur.bpm / Math.max(0.01, cur.pace), pos = ((t % L) + L) % L;
     let best: number | null = null; for (const p of probeSt.key === probeKey(cur) ? probeSt.p : []) if (p && (best === null || Math.abs(p.t - pos) < Math.abs(best - pos))) best = p.t;
-    return best === null ? settled(t, cur.bpm) : t - pos + best;
+    if (best !== null) return t - pos + best;
+    const spb = 60 / cur.bpm / Math.max(0.01, cur.pace), rest = templateById(cur.template).still;
+    return rest ? rest(t / spb) * spb : settled(t, cur.bpm);
   };
   const render = async (w: number, h: number, t: number) => { const mark = markFor(licRef.current); await exportFonts(mark); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; renderKinetic(new CanvasBackend(g, clientFonts), clientFonts, { ...kRef.current, mblur: 'off' }, t, w, h, 1, { mark }); return c; };
   const png = async () => {
