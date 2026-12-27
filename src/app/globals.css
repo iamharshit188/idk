@@ -19,6 +19,8 @@ input,textarea,select{font:inherit;color:inherit}
 
 /* ---------- frame ---------- */
 .studio{position:fixed;left:0;top:var(--vvt,0px);width:100%;height:var(--vvh,100dvh);display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:var(--top-h) minmax(0,1fr) auto;grid-template-areas:"top top" "main side" "bar side";background:var(--loam);color:var(--lichen);overflow:hidden;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+/* desktop: an open panel stops above the bar, so the bar keeps its full width */
+@media (min-width:761px) and (min-height:501px){.studio.mode-garden.has-drawer{grid-template-areas:"top top" "main side" "bar bar"}}
 .top{grid-area:top;display:flex;align-items:center;gap:12px;padding:env(safe-area-inset-top) 12px 0 16px;min-width:0}
 .brand{display:flex;align-items:center;gap:8px;font:400 21px/1 var(--display);letter-spacing:-.01em;color:var(--lichen);margin-right:8px;white-space:nowrap}
 .brand svg{flex:none}

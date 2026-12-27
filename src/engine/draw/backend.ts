@@ -134,11 +134,12 @@ export class NullBackend implements Backend {
   stamp(_key: string, _W: number, _H: number, draw: (B: Backend) => void) { draw(this); }
 }
 const n2 = (v: number) => Math.round(v * 100) / 100;
+const n4 = (v: number) => Math.round(v * 1e4) / 1e4;
 export class SvgBackend implements Backend {
   parts: string[] = []; defs: string[] = []; op = 1; /** canvas size: layered groups are clipped to it so off-screen overdraw never allocates a giant layer */ view: [number, number] | null = null; private gid = new Map<string, string>(); private seq = 0;
   constructor(private fonts: FontStore) {}
   /** opacity as fill/stroke-opacity: no per-element compositing layer (cheaper, and avoids a resvg abort with nested layers) */
-  private o() { return this.op < 1 ? ` fill-opacity="${n2(this.op)}" stroke-opacity="${n2(this.op)}"` : ''; }
+  private o() { return this.op < 1 ? ` fill-opacity="${n4(this.op)}" stroke-opacity="${n4(this.op)}"` : ''; }
   private d(p: Pt[], closed: boolean) {
     let d = ''; trace({ moveTo: (x, y) => (d += `M${n2(x)} ${n2(y)}`), lineTo: (x, y) => (d += `L${n2(x)} ${n2(y)}`), quadraticCurveTo: (a, b, x, y) => (d += `Q${n2(a)} ${n2(b)} ${n2(x)} ${n2(y)}`), closePath: () => (d += 'Z') }, p, closed); return d;
   }
@@ -148,13 +149,13 @@ export class SvgBackend implements Backend {
     const vp = !o.clip && this.view && (o.alpha != null || o.blend || o.blur) ? ([0, 0, this.view[0], this.view[1]] as const) : null, clip = o.clip || vp;
     if (clip && !o.m) { const id = 'c' + this.seq++; this.defs.push(`<clipPath id="${id}"><rect x="${n2(clip[0])}" y="${n2(clip[1])}" width="${n2(clip[2])}" height="${n2(clip[3])}"/></clipPath>`); at.push(`clip-path="url(#${id})"`); } else if (o.clip) { const id = 'c' + this.seq++; this.defs.push(`<clipPath id="${id}"><rect x="${n2(o.clip[0])}" y="${n2(o.clip[1])}" width="${n2(o.clip[2])}" height="${n2(o.clip[3])}"/></clipPath>`); at.push(`clip-path="url(#${id})"`); }
     if (o.blur) { const id = 'f' + this.seq++; this.defs.push(`<filter id="${id}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${n2(o.blur)}"/></filter>`); at.push(`filter="url(#${id})"`); }
-    if (a < 1) at.push(`opacity="${n2(a)}"`); if (o.blend) at.push(`style="mix-blend-mode:${o.blend}"`);
+    if (a < 1) at.push(`opacity="${n4(a)}"`); if (o.blend) at.push(`style="mix-blend-mode:${o.blend}"`);
     this.parts.push(`<g ${at.join(' ')}>`); const prev = this.op; this.op = 1; fn(this); this.op = prev; this.parts.push('</g>');
   }
   scan(W: number, H: number, gap: number, amount: number, col: string) {
     const id = 's' + this.seq++, g2 = Math.max(2, Math.round(gap));
     this.defs.push(`<pattern id="${id}" width="1" height="${g2}" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="${col}"/></pattern>`);
-    this.parts.push(`<rect width="${n2(W)}" height="${n2(H)}" fill="url(#${id})" opacity="${n2(amount * this.op)}"/>`);
+    this.parts.push(`<rect width="${n2(W)}" height="${n2(H)}" fill="url(#${id})" opacity="${n4(amount * this.op)}"/>`);
   }
   stamp(_key: string, _W: number, _H: number, draw: (B: Backend) => void) { draw(this); }
   fill(p: Pt[], col: string) { this.parts.push(`<path d="${this.d(p, true)}" fill="${col}"${this.o()}/>`); }
@@ -170,7 +171,7 @@ export class SvgBackend implements Backend {
     const key = font + ':' + ch; let id = this.gid.get(key);
     if (!id) { id = 'g' + this.seq++; this.gid.set(key, id); this.defs.push(`<path id="${id}" d="${gl.d}"/>`); }
     const k = size / 1000, tx = x - (gl.adv * size) / 2 + (st.dx || 0), ty = y + (st.dy || 0), a = st.alpha != null ? this.op * st.alpha : this.op;
-    const at = (a < 1 ? ` fill-opacity="${n2(a)}" stroke-opacity="${n2(a)}"` : '') + (st.stroke ? ` stroke="${st.stroke}" stroke-width="${n2((st.sw || 1) / k)}" stroke-linejoin="round"` : '');
+    const at = (a < 1 ? ` fill-opacity="${n4(a)}" stroke-opacity="${n4(a)}"` : '') + (st.stroke ? ` stroke="${st.stroke}" stroke-width="${n2((st.sw || 1) / k)}" stroke-linejoin="round"` : '');
     this.parts.push(`<use href="#${id}" transform="translate(${n2(tx)} ${n2(ty)}) scale(${n2(k * 1e4) / 1e4})" fill="${st.fill || 'none'}"${at}/>`);
   }
   glyphM(font: FontId, ch: string, m: readonly number[], st: GlyphStyle) {
@@ -178,7 +179,7 @@ export class SvgBackend implements Backend {
     const key = font + ':' + ch; let id = this.gid.get(key);
     if (!id) { id = 'g' + this.seq++; this.gid.set(key, id); this.defs.push(`<path id="${id}" d="${gl.d}"/>`); }
     const sc = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1, a = st.alpha != null ? this.op * st.alpha : this.op, f = (v: number) => Math.round(v * 1e5) / 1e5;
-    const at = (a < 1 ? ` fill-opacity="${n2(a)}" stroke-opacity="${n2(a)}"` : '') + (st.stroke ? ` stroke="${st.stroke}" stroke-width="${n2((st.sw || 1) / sc)}" stroke-linejoin="round"` : '');
+    const at = (a < 1 ? ` fill-opacity="${n4(a)}" stroke-opacity="${n4(a)}"` : '') + (st.stroke ? ` stroke="${st.stroke}" stroke-width="${n2((st.sw || 1) / sc)}" stroke-linejoin="round"` : '');
     this.parts.push(`<use href="#${id}" transform="matrix(${f(m[0])} ${f(m[1])} ${f(m[2])} ${f(m[3])} ${n2(m[4])} ${n2(m[5])})" fill="${st.fill || 'none'}"${at}/>`);
   }
   /** one def per distinct key: ids must be unique in the document or browsers resolve every reference to the first */

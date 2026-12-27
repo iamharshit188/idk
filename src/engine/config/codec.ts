@@ -13,6 +13,7 @@ export function encodeGarden(text: string, s: Settings): string {
   const o: Record<string, unknown> = { t: clipText(text) };
   const sx = s as unknown as Record<string, unknown>, dx = DEFAULTS as unknown as Record<string, unknown>;
   for (const k of VISUAL) if (sx[k] !== dx[k]) o[k] = sx[k];
+  o.boil = s.boil; // always written: codes without it date from when the default was on
   if (s.palette >= CUSTOM_PALETTE) o.custom = s.custom;
   return 'v2.' + b64u(JSON.stringify(o));
 }
@@ -23,6 +24,6 @@ export function decodeGarden(code: string, base: Settings = DEFAULTS): Garden | 
     if (!o || typeof o !== 'object' || typeof o.t !== 'string') return null;
     const text = clipText(o.t.replace(/[\u0000-\u001f\u007f]/g, '')); // codes made when the limit was 120 still decode unchanged
     if (!text.trim()) return null;
-    return { text, settings: sanitize(o, base) };
+    return { text, settings: sanitize({ boil: true, ...o }, base) };
   } catch { return null; }
 }

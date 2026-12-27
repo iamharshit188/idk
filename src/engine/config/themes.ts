@@ -76,7 +76,7 @@ export const THEMES: Theme[] = [...shownRows.map(toTheme(false)), ...hiddenRows.
 export const PICKER_THEMES: Theme[] = THEMES.filter(t => !t.hidden);
 export const HIDDEN_THEME_IDS: ReadonlySet<string> = new Set(THEMES.filter(t => t.hidden).map(t => t.id));
 export const themeById = (id: string) => THEMES.find(t => t.id === id) || null;
-const RESET = { wind: 0.2, boil: true, density: 1, bloomSize: 1, leafSize: 1, weight: 1 } as const;
+const RESET = { wind: 0.2, boil: false, density: 1, bloomSize: 1, leafSize: 1, weight: 1 } as const;
 /** Settings patch for a theme (resets the tunables a previous theme may have changed). Sound on/off and volume are never touched. */
 export function themePatch(t: Theme): Partial<Settings> {
   return { ...RESET, ...t.extra, bloom: t.bloom, palette: palIdx(t.palette), stem: t.stem, leaf: t.leaf, font: t.font, typeStyle: t.typeStyle, bg: t.bg, finish: t.finish, ambient: t.ambient, critters: t.critters, instrument: t.instrument, scale: t.scale, ambience: t.ambience, score: t.score, theme: t.id };

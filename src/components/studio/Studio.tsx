@@ -136,7 +136,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
       if (e.key === 'F2') { e.preventDefault(); setDrawer(d => !d); return; }
       // ? is a letter in a garden with text; on an empty garden (and in the other modes) it opens help
       if (e.key === '?' && !mod && !e.altKey && (e.target === ta.current || !typingInField(e.target)) && (modeRef.current !== 'garden' || !app.text())) { e.preventDefault(); setHelp(true); return; }
-      if (e.key === 'Escape') { if (modeRef.current === 'zen') exitZen(); else if (drawer) setDrawer(false); return; }
+      if (e.key === 'Escape') { if (app.replaying) app.stopReplay(); else if (modeRef.current === 'zen') exitZen(); else if (drawer) setDrawer(false); return; }
       if (mod && e.key.toLowerCase() === 's') { if (modeRef.current === 'poster' || modeRef.current === 'kinetic') return; e.preventDefault(); if (e.shiftKey) saveSvg(); else savePng(); return; }
       if (mod && !e.altKey && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y') && modeRef.current === 'garden' && typable(e.target)) { e.preventDefault(); const redo = e.key.toLowerCase() === 'y' || e.shiftKey; if (redo ? app.redo() : app.undo()) toast(redo ? 'Redone' : 'Undone'); else toast(redo ? 'Nothing to redo' : 'Nothing to undo'); return; }
       if ((e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement | null)?.closest?.('button,a,[role=button],[role=tab],[role=radio]')) return; // activate the focused control, never type or clear
@@ -158,11 +158,11 @@ export default function Studio({ initial }: { initial?: { text: string; settings
 
   // ---- pointer ----
   const xy = (e: React.PointerEvent) => { const st = stage.current!, r = st.getBoundingClientRect(), k = r.width ? st.clientWidth / r.width : 1; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k] as const; };
-  const lastTap = useRef(0);
+  const lastTap = useRef({ t: -1e9, x: 0, y: 0 });
   const onPointerDown = (e: React.PointerEvent) => {
     if (modeRef.current === 'poster' || modeRef.current === 'kinetic') return; const app = appRef.current; if (!app) return; const [x, y] = xy(e);
     if (e.pointerType === 'touch') { app.point(x, y); if (modeRef.current === 'garden') e.preventDefault(); } // keeps the tap from stealing focus back from the typing sink
-    const now = performance.now(), dbl = now - lastTap.current < 320; lastTap.current = now;
+    const now = performance.now(), l = lastTap.current, dbl = now - l.t < 320 && Math.hypot(x - l.x, y - l.y) < 40; lastTap.current = { t: now, x, y };
     app.press(x, y, dbl);
     if (modeRef.current === 'garden') { ta.current?.focus({ preventScroll: true }); setDrawer(false); }
   };
@@ -238,7 +238,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
       <div className="sr" aria-live="polite" data-testid="live-text">{said}</div>
 
       {mode === 'garden' && (
-        <footer className="bar" data-notype>
+        <footer className="bar" data-notype onMouseDown={e => e.preventDefault()}>
           <div className="bar-start">
             <div className="seg" role="radiogroup" aria-label="What the pointer does" data-testid="pointer" onKeyDown={onRadioKeys}>
               {(Object.keys(MOUSE_MODES) as MouseMode[]).map((m, i, all) => <button key={m} role="radio" aria-checked={mouse === m} tabIndex={rovingTab(i, all.indexOf(mouse))} className={mouse === m ? 'on' : ''} onClick={() => setMouse(m)} title={m === 'play' ? 'Click for visitors, double-click to plant a rose' : m === 'draw' ? 'Drag to paint flowers' : 'The pointer does nothing'} data-testid={`ptr-${m}`}>{m === 'play' ? 'Visitors' : m === 'draw' ? 'Draw' : 'Off'}</button>)}

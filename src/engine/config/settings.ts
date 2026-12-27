@@ -55,7 +55,7 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   palette: PALETTES.findIndex(q => q.n === 'Velvet'), custom: { bg: '#101418', flower: '#FF5C8A', stem: '#58E6B0', line: '#FFE3EC', text: '#FFFFFF' }, randomSeed: 1,
   bloom: 'mixed', stem: 'vine', leaf: 'lance', font: 'serif', typeStyle: 'solid', bg: 'flat', ambient: 'none', critters: 'butterfly',
-  boil: true, recoil: 20, density: 1, speed: 1, wind: 0.2, weight: 1,
+  boil: false, recoil: 20, density: 1, speed: 1, wind: 0.2, weight: 1,
   lean: true, hints: true, sound: false, typing: true, music: true, transparent: false, seed: 7,
   bloomSize: 1, leafSize: 1, instrument: 'keys', scale: 'penta', volume: 0.6, ambience: 'off', sfx: true, theme: '', finish: 'flat', score: 'off',
   posterText: 'in bloom', preset: 'breathe', posterSeed: 7, aspect: '1:1'

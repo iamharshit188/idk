@@ -89,11 +89,16 @@ export class GardenApp {
   /** replace the whole garden as one undoable step (opening a saved garden); returns whether there was text to restore */
   load(t: string, instant = false) { const had = this.text(); if (had !== t) { this.hist.push(had); this.record({ t: this.now(), k: 's', ch: t }, had); } this.setText(t, instant); return !!had.trim() && had !== t; }
   resize(w: number, h: number, dpr: number) {
-    this.W = Math.max(1, Math.floor(w)); this.H = Math.max(1, Math.floor(h)); this.dpr = dpr; this.fit();
+    const oW = this.W, oH = this.H;
+    this.W = Math.max(1, Math.floor(w)); this.H = Math.max(1, Math.floor(h)); this.dpr = dpr;
+    // planted and drawn flowers keep their place in the frame
+    if (oW > 1 && oH > 1 && (oW !== this.W || oH !== this.H)) for (const p of this.planted) { p.x *= this.W / oW; p.y *= this.H / oH; }
     this.scene.setSize(this.W, this.H);
+    // setting canvas.width wipes it, so redraw before the browser paints
+    if (this.fit() && this.running) this.frame(this.now());
   }
   /** backing-store size: device pixel ratio times the adaptive scale (drops when frames run slow, recovers when they get cheap) */
-  private fit() { const e = this.dpr * this.scale, w = Math.round(this.W * e), h = Math.round(this.H * e); if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; } }
+  private fit() { const e = this.dpr * this.scale, w = Math.round(this.W * e), h = Math.round(this.H * e); if (this.canvas.width === w && this.canvas.height === h) return false; this.canvas.width = w; this.canvas.height = h; return true; }
   /** call on any input: the loop runs at full rate for a few seconds after, then relaxes to 30 fps while nothing happens */
   wake() { this.lastAct = this.now(); }
   start() {
@@ -123,7 +128,7 @@ export class GardenApp {
   private tune(ms: number) {
     this.ema = this.ema ? this.ema * 0.92 + ms * 0.08 : ms; if (this.frames % 30) return;
     const r = govern({ scale: this.scale, dpr: this.dpr, ms: this.ema, gap: this.gap, slowN: this.slowN, capped: this.capped });
-    if (r.scale !== this.scale) { this.scale = r.scale; this.fit(); this.gap = 1; }
+    if (r.scale !== this.scale) { this.scale = r.scale; this.gap = 1; } // applied by the next frame(), which redraws right after resizing
     this.slowN = r.slowN;
     if (r.cap && !this.autoCap) { this.autoCap = true; if (this.ema > 14 || this.gap > 1.4) noteSlow(); } else if (r.release) this.autoCap = false;
   }
@@ -145,7 +150,7 @@ export class GardenApp {
   clear(remote = false, silent = false) {
     if (!remote) this.sound.event('clear'); const had = this.text();
     if (had && (!silent || remote)) { this.hist.push(had); this.hooks.toast?.(remote ? 'Cleared by someone in the room. Ctrl+Z restores' : 'Cleared. Ctrl+Z restores'); }
-    this.scene.clear(); this.planted = []; this.fauna.clear(); if (!silent) this.record({ t: this.now(), k: 'x' }, had); if (this.broadcasts(remote, silent)) this.live?.send('t', { k: 'x' }); this.hooks.change?.();
+    if (this.reduced || !this.running) this.scene.clear(); else this.scene.witherAll(this.now()); this.planted = []; this.fauna.clear(); if (!silent) this.record({ t: this.now(), k: 'x' }, had); if (this.broadcasts(remote, silent)) this.live?.send('t', { k: 'x' }); this.hooks.change?.();
   }
   /** only our own, real keystrokes reach the room: never Zen's quotes, a replay, or letters a peer sent us */
   private broadcasts(remote: boolean, silent: boolean) { return !remote && !silent && this.shareTyping && !this.zenOn && !this.replaying; }
@@ -185,17 +190,23 @@ export class GardenApp {
   // ---- replay & zen ----
   /** re-type the recorded session from the text it started on; ends on the garden it began with. Nothing is saved, recorded or sent meanwhile. */
   replay(onDone?: () => void) {
-    if (!this.rec.length || this.replaying) return; const ev = this.rec.slice(), end = this.text(); this.replaying = true; this.hist.seal(); this.planted = []; this.setText(this.recBase, true);
-    ev.forEach(e => this.replayTimers.push(setTimeout(() => { if (e.k === 'a') this.type(e.ch!, false, true); else if (e.k === 'b') this.backspace(false, true); else if (e.k === 's') this.setText(e.ch ?? '', false); else this.clear(false, true); }, e.t + 250)));
-    this.replayTimers.push(setTimeout(() => { this.replaying = false; if (this.text() !== end) this.setText(end, true); else this.hooks.change?.(); onDone?.(); }, ev[ev.length - 1].t + 1800));
+    if (!this.rec.length || this.replaying) return; const ev = this.rec.slice(), end = this.text(), kept = this.planted; this.replaying = true; this.hist.seal(); this.planted = []; this.setText(this.recBase, true);
+    const done = () => { this.clearTimers(); this.replayStop = null; this.replaying = false; this.planted = kept; if (this.text() !== end) this.setText(end, true); else this.hooks.change?.(); onDone?.(); };
+    this.replayStop = done;
+    let at = 250, prev = 0; // the person's rhythm, with long pauses shortened
+    for (const e of ev) { at += Math.min(700, Math.max(0, e.t - prev)); prev = e.t; this.replayTimers.push(setTimeout(() => { if (e.k === 'a') this.type(e.ch!, false, true); else if (e.k === 'b') this.backspace(false, true); else if (e.k === 's') this.setText(e.ch ?? '', false); else this.clear(false, true); }, at)); }
+    this.replayTimers.push(setTimeout(done, at + 1500));
   }
+  private replayStop: (() => void) | null = null;
+  /** end a running replay at once, on the garden it began with */
+  stopReplay() { this.replayStop?.(); }
   /** step the text back (or forward) one undo step; false when there is none */
   undo() { if (this.replaying || this.zenOn) return false; const t = this.hist.undo(this.text()); if (t === undefined) return false; this.restore(t); return true; }
   redo() { if (this.replaying || this.zenOn) return false; const t = this.hist.redo(this.text()); if (t === undefined) return false; this.restore(t); return true; }
   /** go to a text from the history: grow or wither the difference when one is a prefix of the other, otherwise regrow it */
   private restore(t: string) {
     const cur = this.text(), now = this.now(), a = [...cur], b = [...t]; this.record({ t: now, k: 's', ch: t }, cur); this.wake(); this.keyAt = now;
-    if (t.startsWith(cur)) { for (const ch of b.slice(a.length)) this.scene.add(ch, now); this.hooks.change?.(); }
+    if (t.startsWith(cur)) { const n = b.length - a.length; for (const ch of b.slice(a.length)) this.scene.add(ch, n > 1 ? now - 600 : now); if (n > 1) this.scene.settle(a.length); this.hooks.change?.(); }
     else if (cur.startsWith(t)) { for (let i = b.length; i < a.length; i++) this.scene.wither(now); this.hooks.change?.(); }
     else this.setText(t, false);
   }
@@ -229,7 +240,7 @@ export class GardenApp {
     }
   }
   frame(t: number) {
-    const dt = Math.min(64, t - (this.last || t)); this.last = t; this.frames++;
+    const dt = Math.max(0, Math.min(64, t - (this.last || t))); this.last = t; this.frames++; if (this.W) this.fit();
     const s = this.s, g = this.g, B = this.B, sc = this.scene; if (!this.W) return;
     const e = this.dpr * this.scale; g.setTransform(e, 0, 0, e, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, this.W, this.H);
     sc.step(t, dt); const C = resolvePalette(s);

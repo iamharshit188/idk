@@ -9,7 +9,7 @@ export interface Letter {
   ch: string; id: number; idx: number; birth: number; tb: number; ws: number; wi: number; prev: Letter | null;
   els: El[]; endEls: El[] | null; tend: StemEl[];
   x: number; y: number; tx: number; ty: number; tw: number; line: number;
-  dead: number | null; cut: number | null; lean: [number, number];
+  dead: number | null; cut: number | null; /** end flowers are withering since this time */ endDead?: number | null; /** another letter followed: the tendril draws back since this time */ tendCut?: number | null; lean: [number, number];
   b?: number; d?: number; cutRel?: number | null;
 }
 export const newLetter = (ch: string, id: number, idx: number, birth = 0): Letter => ({ ch, id, idx, birth, tb: birth, ws: 0, wi: 0, prev: null, els: [], endEls: null, tend: [], x: NaN, y: NaN, tx: 0, ty: 0, tw: 0, line: 0, dead: null, cut: null, lean: [0, 0] });

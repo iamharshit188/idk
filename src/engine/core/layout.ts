@@ -7,11 +7,13 @@ export function layoutCore(A: Letter[], W: number, H: number, prevWrapped: boole
   A.forEach((l, i) => { if (l.ch === ' ') { if (cur) { words.push(cur); cur = null; } words.push({ sp: true, idx: [i] }); } else { (cur = cur || { idx: [] }).idx.push(i); } });
   if (cur) words.push(cur);
   const lineW = (li: number[], s: number) => { let e = li.length; while (e > 0 && A[li[e - 1]].ch === ' ') e--; let w = 0; for (let k = 0; k < e; k++) w += ws[li[k]]; return w * s; };
-  const wrap = (s: number) => { const lines: number[][] = [[]]; let lw = 0; for (const w of words) { const ww = w.idx.reduce((a, i) => a + ws[i], 0) * s; if (!w.sp && lw > 0 && lw + ww > maxW) { lines.push([]); lw = 0; } lines[lines.length - 1].push(...w.idx); lw += ww; } return lines; };
+  // a word too wide for one line even at a small size is broken between letters
+  const emOf = (w: { idx: number[] }) => w.idx.reduce((a, i) => a + ws[i], 0), huge = (w: { idx: number[] }) => emOf(w) * H * 0.075 > maxW;
+  const wrap = (s: number) => { const lines: number[][] = [[]]; let lw = 0; const put = (idx: number[], ww: number, sp?: boolean) => { if (!sp && lw > 0 && lw + ww > maxW) { lines.push([]); lw = 0; } lines[lines.length - 1].push(...idx); lw += ww; }; for (const w of words) { if (!w.sp && huge(w)) for (const i of w.idx) put([i], ws[i] * s); else put(w.idx, emOf(w) * s, w.sp); } return lines; };
   let lines: number[][] = [A.map((_, i) => i)];
   const unit = lineW(lines[0], 1);
   let sz = unit > 0 ? Math.min(S0, maxW / unit) : S0;
-  const multi = words.filter(w => !w.sp).length > 1;
+  const multi = words.filter(w => !w.sp).length > 1 || words.some(w => !w.sp && huge(w));
   let wrapped = multi && (sz < H * 0.1 || (prevWrapped && sz < H * 0.14));
   if (wrapped) {
     let lo = H * 0.03, hi = Math.min(H * 0.15, W * 0.2);

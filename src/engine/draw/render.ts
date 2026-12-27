@@ -189,17 +189,25 @@ export class Renderer {
         if (l.ch === ' ') continue;
         const age = (now - l.birth) * sp, kk = kd(l);
         const each = (e: El) => { if (e.k === 'stem') this.drawStem(FB, e, l, age, kk, st, f, amp, layer); else if (e.layer === layer) this.drawEl(FB, e, l, age, kk, st, f, amp); };
-        l.els.forEach(each); if (l.endEls) l.endEls.forEach(each);
+        l.els.forEach(each);
+        if (l.endEls) { const ek = l.endDead != null ? kk * (1 - easeOut((now - l.endDead) / st.wither)) : kk; l.endEls.forEach(e => { if (e.k === 'stem') this.drawStem(FB, e, l, age, ek, st, f, amp, layer); else if (e.layer === layer) this.drawEl(FB, e, l, age, ek, st, f, amp); }); }
         const i = act.indexOf(l), nx = i >= 0 ? act[i + 1] : null;
-        if (l.tend.length && (l.dead != null || !nx || nx.ch === ' ')) {
-          let fr = easeOut(((now - l.tb) * sp - 150) / 450);
+        const followed = l.dead == null && !!nx && nx.ch !== ' ', back = followed && l.tendCut != null ? 1 - easeOut(((now - l.tendCut) * sp) / 220) : followed ? 0 : 1;
+        if (l.tend.length && back > 0) {
+          let fr = easeOut(((now - l.tb) * sp - 150) / 450) * back;
           if (l.cut != null) fr *= 1 - easeOut(((now - l.cut) * sp) / 150) * Math.min(0.85, st.recoil / (0.6 * sz));
           for (const e of l.tend) this.drawStem(FB, e, l, age, kk, st, f, amp, layer, fr * kk);
         }
       }
     };
     pass(0);
-    for (const l of L) if (l.ch !== ' ' && (st.textAll || l.dead == null)) this.typeGlyph(B, l, st);
+    for (const l of L) {
+      if (l.ch === ' ') continue;
+      // letters ease in as they are typed and out as they wither
+      const a = st.textAll ? 1 : l.dead != null ? 1 - (now - l.dead) / 200 : Math.min(1, 0.15 + ((now - l.birth) * sp) / 160);
+      if (a <= 0) continue;
+      if (a >= 1) this.typeGlyph(B, l, st); else B.group({ alpha: Math.max(0.02, a) }, G => this.typeGlyph(G, l, st));
+    }
     pass(1);
   }
 }

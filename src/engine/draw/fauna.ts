@@ -88,34 +88,39 @@ export class Fauna {
   }
 }
 
-interface Particle { x: number; y: number; vx: number; vy: number; rot: number; vr: number; sz: number; ph: number; a: number }
+interface Particle { x: number; y: number; vx: number; vy: number; rot: number; vr: number; sz: number; ph: number; a: number; k?: AmbientId }
 const CAP: Record<AmbientId, number> = { none: 0, petals: 90, leaves: 60, snow: 170, rain: 150, fireflies: 26, bubbles: 70, embers: 70, confetti: 90 };
 export class Ambient {
   ps: Particle[] = [];
   update(kind: AmbientId, dt: number, W: number, H: number, perch: Perch[], now: number) {
     const cap = CAP[kind];
-    if (kind === 'fireflies') { while (this.ps.length < cap) this.ps.push({ x: Math.random() * W, y: Math.random() * H, vx: 0, vy: 0, rot: 0, vr: 0, sz: 2 + Math.random() * 2, ph: Math.random() * 100, a: 1 }); }
+    let have = 0; for (const q of this.ps) if (q.k === kind) have++;
+    const before = this.ps.length;
+    if (kind === 'fireflies') { while (have++ < cap) this.ps.push({ x: Math.random() * W, y: Math.random() * H, vx: 0, vy: 0, rot: 0, vr: 0, sz: 2 + Math.random() * 2, ph: Math.random() * 100, a: 1 }); }
     else if (kind !== 'none') {
       const rate = kind === 'bubbles' ? dt / 160 : kind === 'embers' ? dt / 130 : kind === 'confetti' ? dt / 90 : kind === 'rain' ? dt / 6 : kind === 'snow' ? dt / 55 : kind === 'leaves' ? dt / 420 : dt / 380;
-      for (let n = rate; n > 0 && this.ps.length < cap; n--) {
+      for (let n = rate; n > 0 && have + this.ps.length - before < cap; n--) {
         if (n < 1 && Math.random() > n) break;
         if (kind === 'petals') { if (!perch.length) break; const p = perch[Math.floor(Math.random() * perch.length)]; this.ps.push({ x: p.x + (Math.random() - 0.5) * p.R, y: p.y, vx: (Math.random() - 0.3) * 0.02, vy: 0.02 + Math.random() * 0.03, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.004, sz: Math.max(3, p.R * (0.16 + Math.random() * 0.12)), ph: Math.random() * 6, a: 1 }); }
         else if (kind === 'bubbles' || kind === 'embers') this.ps.push({ x: Math.random() * (W + 40) - 20, y: H + 20, vx: 0, vy: -(0.03 + Math.random() * 0.05) * (kind === 'embers' ? 1.6 : 1), rot: 0, vr: 0, sz: kind === 'bubbles' ? 3 + Math.random() * 7 : 1.2 + Math.random() * 2, ph: Math.random() * 6, a: 1 });
         else this.ps.push({ x: Math.random() * (W + 120) - 60, y: -20, vx: kind === 'rain' ? 0.08 : (Math.random() - 0.4) * 0.03, vy: kind === 'rain' ? 0.9 + Math.random() * 0.5 : kind === 'snow' ? 0.04 + Math.random() * 0.06 : 0.05 + Math.random() * 0.05, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.004, sz: kind === 'rain' ? 10 + Math.random() * 14 : kind === 'snow' ? 1.2 + Math.random() * 2.2 : 6 + Math.random() * 8, ph: Math.random() * 6, a: 1 });
       }
     }
-    if (kind === 'none') this.ps.length = Math.max(0, this.ps.length - 3);
+    for (let i = before; i < this.ps.length; i++) this.ps[i].k = kind;
     this.ps = this.ps.filter(q => {
-      if (kind === 'fireflies') { const t = now / 1000 + q.ph; q.x += (Math.sin(t * 0.7) + Math.sin(t * 1.9) * 0.5) * 0.03 * dt; q.y += (Math.cos(t * 0.5) + Math.cos(t * 1.3) * 0.5) * 0.03 * dt; q.x = (q.x + W) % W; q.y = (q.y + H) % H; return true; }
-      q.x += (q.vx + (kind === 'rain' ? 0 : Math.sin(now / 700 + q.ph) * 0.03)) * dt; q.y += q.vy * dt; q.rot += q.vr * dt; if (kind === 'petals') q.vy = Math.min(0.09, q.vy + 0.00003 * dt);
-      if (kind === 'none') return true;
-      return kind === 'bubbles' || kind === 'embers' ? q.y > -30 : q.y < H + 24;
+      const k = q.k ?? kind;
+      if (k !== kind) { q.a -= dt / 600; if (q.a <= 0) return false; } // the old weather drifts on and fades
+      if (k === 'fireflies') { const t = now / 1000 + q.ph; q.x += (Math.sin(t * 0.7) + Math.sin(t * 1.9) * 0.5) * 0.03 * dt; q.y += (Math.cos(t * 0.5) + Math.cos(t * 1.3) * 0.5) * 0.03 * dt; q.x = ((q.x + 40 + W + 80) % (W + 80)) - 40; q.y = ((q.y + 40 + H + 80) % (H + 80)) - 40; return true; }
+      q.x += (q.vx + (k === 'rain' ? 0 : Math.sin(now / 700 + q.ph) * 0.03)) * dt; q.y += q.vy * dt; q.rot += q.vr * dt; if (k === 'petals') q.vy = Math.min(0.09, q.vy + 0.00003 * dt);
+      return k === 'bubbles' || k === 'embers' ? q.y > -30 : q.y < H + 24;
     });
   }
-  draw(B: Backend, kind: AmbientId, C: Palette, now: number) {
+  draw(B: Backend, current: AmbientId, C: Palette, now: number) {
     if (!this.ps.length) return;
     const night = lum(C.bg) < 0.45;
     for (const q of this.ps) {
+      const kind = q.k ?? current;
+      if (q.a < 1) B.mul(Math.max(0, q.a));
       if (kind === 'petals') B.fill(petal(q.x, q.y, q.rot, q.sz * 2, q.sz * 0.7, 8), C.flower);
       else if (kind === 'leaves') B.fill(petal(q.x, q.y, q.rot, q.sz * 2.2, q.sz * 0.8, 8), C.stem);
       else if (kind === 'snow') { B.alpha(0.85); B.circle(q.x, q.y, q.sz, night ? C.text : C.stem); B.alpha(1); }
@@ -124,6 +129,7 @@ export class Ambient {
       else if (kind === 'embers') { const p = 0.5 + 0.5 * Math.sin(now / 140 + q.ph * 5); B.alpha(0.12 * p); B.circle(q.x, q.y, q.sz * 4, C.flower); B.alpha(0.4 + 0.6 * p); B.circle(q.x, q.y, q.sz, C.flower); B.alpha(1); }
       else if (kind === 'confetti') { const c = Math.cos(q.rot), sn = Math.sin(q.rot), w = q.sz, h = q.sz * 0.5 * (0.4 + 0.6 * Math.abs(Math.sin(now / 300 + q.ph))); B.fill([[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => [q.x + x * c - y * sn, q.y + x * sn + y * c] as Pt), [C.flower, C.stem, C.line, C.text][Math.floor(q.ph) % 4]); }
       else if (kind === 'fireflies') { const p = 0.5 + 0.5 * Math.sin(now / 500 + q.ph * 3), col = night ? '#F4FF8A' : C.flower; B.alpha(0.07 * p); B.circle(q.x, q.y, q.sz * 5, col); B.alpha(0.16 * p); B.circle(q.x, q.y, q.sz * 2.6, col); B.alpha(0.5 + 0.5 * p); B.circle(q.x, q.y, q.sz * 0.7, col); B.alpha(1); }
+      if (q.a < 1) B.mul(1);
     }
   }
 }
