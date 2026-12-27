@@ -16,22 +16,22 @@ describe('themes', () => {
     const groups = new Set(THEME_GROUPS.map(g => g.id)); for (const t of THEMES) expect(groups.has(t.group as never), t.id).toBe(true);
     for (const g of THEME_GROUPS) expect(THEMES.filter(t => t.group === (g.id as string)).length, g.id).toBeGreaterThan(0);
   });
-  it('the picker shows 21 themes in Bloom, Print, Night, Seasons; the rest stay resolvable', () => {
-    expect(THEME_GROUPS.map(g => g.label)).toEqual(['Bloom', 'Print', 'Night', 'Seasons']);
+  it('the picker shows Lifelike first, then 21 themes in Bloom, Print, Night, Seasons; the rest stay resolvable', () => {
+    expect(THEME_GROUPS.map(g => g.label)).toEqual(['Lifelike', 'Bloom', 'Print', 'Night', 'Seasons']);
     const by = (g: string) => PICKER_THEMES.filter(t => t.group === g).map(t => t.id);
     expect(by('bloom')).toEqual(['meadow', 'cherry-blossom', 'poppy-field', 'spring-tulips', 'hibiscus-tropics']);
     expect(by('print')).toEqual(['woodblock', 'cyanotype', 'risograph', 'matisse', 'botanical-plate', 'typewriter']);
     expect(by('night')).toEqual(['rose-garden', 'lotus-pond', 'dark-academia', 'starfield', 'night-market']);
     expect(by('seasons')).toEqual(['autumn-maple', 'mushroom-grove', 'pine-forest', 'winter-night', 'coral-reef']);
-    expect(PICKER_THEMES.length).toBe(21); expect(HIDDEN_THEME_IDS.size).toBe(THEMES.length - 21);
+    expect(by('real')).toHaveLength(24); expect(PICKER_THEMES.length).toBe(21 + 24); expect(HIDDEN_THEME_IDS.size).toBe(THEMES.length - 45);
     for (const id of ['sunflower-field', 'candy-land', 'crystal-cave', 'sunset-drive']) { expect(themeById(id)?.hidden, id).toBe(true); expect(HIDDEN_THEME_IDS.has(id)).toBe(true); }
   });
   it('no shown theme leans on a hidden lettering, background, font or weather', () => {
     for (const t of PICKER_THEMES) { expect(HIDDEN_TYPES.has(t.typeStyle), t.id).toBe(false); expect(HIDDEN_BACKGROUNDS.has(t.bg), t.id).toBe(false); expect(HIDDEN_FONTS.has(t.font), t.id).toBe(false); expect(HIDDEN_AMBIENTS.has(t.ambient), t.id).toBe(false); expect(HIDDEN_PALETTES.has(themePatch(t).palette!), t.id).toBe(false); }
   });
   it('picker option lists hide without deleting', () => {
-    expect(Object.keys(PICKER_TYPES)).toHaveLength(5); expect(Object.keys(PICKER_BACKGROUNDS)).toHaveLength(10); expect(Object.keys(PICKER_FONTS)).toHaveLength(8);
-    expect(Object.keys(TYPES)).toHaveLength(7); expect(Object.keys(BACKGROUNDS)).toHaveLength(18); expect(Object.keys(FONT_IDS)).toHaveLength(12); expect(Object.keys(AMBIENTS)).toHaveLength(9);
+    expect(Object.keys(PICKER_TYPES)).toHaveLength(5); expect(Object.keys(PICKER_BACKGROUNDS)).toHaveLength(20); expect(Object.keys(PICKER_FONTS)).toHaveLength(8);
+    expect(Object.keys(TYPES)).toHaveLength(7); expect(Object.keys(BACKGROUNDS)).toHaveLength(28); expect(Object.keys(FONT_IDS)).toHaveLength(12); expect(Object.keys(AMBIENTS)).toHaveLength(13);
     for (const g of PICKER_BLOOM_GROUPS) for (const k of Object.keys(g.items)) expect(HIDDEN_BLOOMS.has(k as never), k).toBe(false);
     expect(PICKER_BLOOM_GROUPS.reduce((n, g) => n + Object.keys(g.items).length, 0)).toBe(Object.keys(BLOOMS).length - HIDDEN_BLOOMS.size);
     expect(TYPES.riso).toBe('Riso'); expect(BACKGROUNDS.gradient).toBe('Glow'); expect(BACKGROUNDS.paper).toBe('Notebook');
@@ -43,9 +43,9 @@ describe('themes', () => {
     for (const k of [...HIDDEN_BLOOMS]) expect(sanitize({ bloom: k }).bloom).toBe(k);
     for (const i of [...HIDDEN_PALETTES]) expect(sanitize({ palette: i }).palette).toBe(i);
   });
-  it('picker palettes: 12 on dark ground, 12 on light, all distinct, list never shrank', () => {
-    expect(PALETTES.length).toBe(71); expect(PALETTES[69].n).toBe('Velvet'); expect(PALETTES[12].n).toBe('Sakura');
-    expect(new Set(PICKER_PALETTE_IDS).size).toBe(24); expect(HIDDEN_PALETTES.size).toBe(PALETTES.length - 24);
+  it('picker palettes: split by ground, all distinct, list only ever grows and stays below the custom index', () => {
+    expect(PALETTES.length).toBe(95); expect(PALETTES.length).toBeLessThanOrEqual(CUSTOM_PALETTE); expect(PALETTES[70].n).toBe('Aster'); expect(PALETTES[71].n).toBe('Conservatory'); expect(PALETTES[69].n).toBe('Velvet'); expect(PALETTES[12].n).toBe('Sakura');
+    expect(new Set(PICKER_PALETTE_IDS).size).toBe(48); expect(HIDDEN_PALETTES.size).toBe(PALETTES.length - 48);
     for (const i of PICKER_PALETTES.dark) expect(lum(PALETTES[i].bg), PALETTES[i].n).toBeLessThan(0.45);
     for (const i of PICKER_PALETTES.light) expect(lum(PALETTES[i].bg), PALETTES[i].n).toBeGreaterThan(0.45);
   });

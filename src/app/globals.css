@@ -158,12 +158,13 @@ input,textarea,select{font:inherit;color:inherit}
 
 /* themes */
 .trow{display:flex;gap:8px;align-items:center;margin-bottom:14px}
-.gtabs{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
-.gtabs button{height:32px;padding:0 12px;border-radius:var(--r-ctl);border:1px solid transparent;background:var(--node);font-size:13.5px;font-weight:500;color:var(--sage)}
+.gtabs{display:flex;flex-wrap:wrap;gap:5px;flex:1;min-width:0}
+.gtabs button{height:32px;padding:0 9px;border-radius:var(--r-ctl);border:1px solid transparent;background:var(--node);font-size:13.5px;font-weight:500;color:var(--sage)}
 .gtabs button:hover{color:var(--lichen)}
 .gtabs button.on{color:var(--lichen);border-color:var(--pollen);background:color-mix(in srgb,var(--pollen) 16%,var(--node))}
 .shuffle{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:var(--r-ctl);border:1px solid var(--vein);background:none;color:var(--lichen);font-size:13.5px;font-weight:500}
 .shuffle:hover{background:var(--node)}
+.shuffle.vary{margin:-4px 0 14px}
 .trow .shuffle{width:32px;padding:0;justify-content:center}
 .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tcard{display:flex;flex-direction:column;gap:2px;padding:5px 5px 9px;border-radius:var(--r-card);border:1px solid var(--vein);background:var(--node);text-align:left;min-width:0;color:var(--lichen)}

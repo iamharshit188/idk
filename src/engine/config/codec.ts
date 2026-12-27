@@ -1,7 +1,7 @@
 import { DEFAULTS, sanitize, type Settings } from '@/engine/config/settings';
 import { CUSTOM_PALETTE } from '@/engine/config/palettes';
 /** Share codes: `v2.` + base64url(JSON). Only visual settings travel; every field is re-validated on decode. */
-const VISUAL = ['palette', 'randomSeed', 'bloom', 'stem', 'leaf', 'font', 'typeStyle', 'bg', 'density', 'wind', 'weight', 'seed', 'boil', 'ambient', 'bloomSize', 'leafSize', 'critters', 'finish'] as const;
+const VISUAL = ['palette', 'randomSeed', 'bloom', 'stem', 'leaf', 'font', 'typeStyle', 'bg', 'density', 'wind', 'weight', 'seed', 'boil', 'ambient', 'bloomSize', 'leafSize', 'critters', 'finish', 'habit'] as const;
 /** the one garden length limit (letters, counted as code points): typing, autosave, gallery, share codes and server renders all use it */
 export const MAX_TEXT = 160;
 /** the first `n` code points of `t` (String.slice counts UTF-16 units and can split an emoji) */

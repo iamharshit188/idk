@@ -5,6 +5,14 @@ export interface GlyphStyle { fill?: string; stroke?: string; sw?: number; dx?: 
 /** A scoped layer: transform, rectangular clip (both in the local space), opacity, blend with what is below, gaussian blur. Plain transform/clip groups cost nothing; opacity, blend and blur render the group on its own layer first. */
 export interface GroupOpts { m?: readonly number[]; clip?: readonly [number, number, number, number]; alpha?: number; blend?: 'screen' | 'multiply'; blur?: number }
 type Rect = [number, number, number, number];
+/** a gradient stop: offset 0..1, hex colour, opacity (default 1) */
+export type Stop = readonly [number, string, number?];
+/** a flat colour, or a linear / radial gradient in the current local space */
+export type Paint = string | { x0: number; y0: number; x1: number; y1: number; s: readonly Stop[] } | { cx: number; cy: number; r: number; s: readonly Stop[] };
+export const lin = (x0: number, y0: number, x1: number, y1: number, s: readonly Stop[]): Paint => ({ x0, y0, x1, y1, s });
+export const rad = (cx: number, cy: number, r: number, s: readonly Stop[]): Paint => ({ cx, cy, r, s });
+/** draws a sprite in its own local space; px = pixels per local unit it will be shown at (choose detail from it) */
+export type SpriteDraw = (B: Backend, px: number) => void;
 export interface Backend {
   group(o: GroupOpts, fn: (B: Backend) => void): void;
   /** horizontal scanlines: 1 px of colour every `gap` px */
@@ -25,7 +33,35 @@ export interface Backend {
   grain(W: number, H: number, amount: number, dark: boolean, seed?: number): void;
   /** draw something that only changes with `key` (a vignette, scanlines): a canvas keeps it painted once and later frames copy it; vector backends just draw it */
   stamp(key: string, W: number, H: number, draw: (B: Backend) => void): void;
+  /** like fill(), with a gradient */
+  paint(p: Pt[], q: Paint): void;
+  /** polygon with straight edges and sharp corners */
+  poly(p: Pt[], q: Paint): void;
+  /** disc filled with a gradient: soft light, soft shadow, a shaded ball */
+  glow(x: number, y: number, r: number, q: Paint): void;
+  /** draw only inside a smooth closed shape */
+  clip(p: Pt[], fn: (B: Backend) => void): void;
+  /**
+   * A picture that depends only on `key`, placed under matrix `m`. `box` is its extent in its own space, `res` the size one local unit will have once grown (used to
+   * pick the raster resolution, so a sprite that is still unfolding is not redrawn at every size). A canvas keeps the raster; SVG defines it once and refers to it.
+   */
+  sprite(key: string, box: Rect, m: readonly number[], res: number, draw: SpriteDraw): void;
 }
+interface Raster { c: HTMLCanvasElement; px: number; used: number; bytes: number }
+/** rasters shared by every canvas backend, by key and size step; the least recently used go first when the total passes the cap */
+class SpriteStore {
+  map = new Map<string, Map<number, Raster>>(); bytes = 0; cap = 48e6; tick = 0;
+  get(key: string, step: number) { return this.map.get(key)?.get(step); }
+  /** another size of the same picture, preferably a larger one, at most one octave away */
+  near(key: string, step: number): Raster | undefined { const m = this.map.get(key); if (!m) return; for (const d of [1, 2, 3, -1, -2, -3]) { const r = m.get(step + d); if (r) return r; } return; }
+  put(key: string, step: number, r: Raster) { let m = this.map.get(key); if (!m) this.map.set(key, (m = new Map())); m.set(step, r); this.bytes += r.bytes; if (this.bytes > this.cap) this.trim(); }
+  private trim() {
+    const all: [string, number, Raster][] = []; for (const [k, m] of this.map) for (const [s, r] of m) all.push([k, s, r]); all.sort((a, b) => a[2].used - b[2].used);
+    for (const [k, s, r] of all) { if (this.bytes < this.cap * 0.7 || r.used >= this.tick - 1) break; r.c.width = r.c.height = 0; this.bytes -= r.bytes; const m = this.map.get(k)!; m.delete(s); if (!m.size) this.map.delete(k); }
+  }
+  clear() { this.map.clear(); this.bytes = 0; }
+}
+const rgba = (c: string, a = 1) => { if (a >= 1) return c; const n = parseInt(c.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
 export class CanvasBackend implements Backend {
   /** test switch: composite whole layers instead of tracked boxes, to prove both give identical pixels */
   static fullLayers = false;
@@ -81,6 +117,35 @@ export class CanvasBackend implements Backend {
     this.markAll(); g.save(); g.drawImage(this.stampCv.c, 0, 0, W, H); g.restore();
   }
   private sink(): PathSink { return this.g; }
+  private ink(q: Paint): string | CanvasGradient { if (typeof q === 'string') return q; const g = this.g, x = 'r' in q ? g.createRadialGradient(q.cx, q.cy, 0, q.cx, q.cy, Math.max(0.01, q.r)) : g.createLinearGradient(q.x0, q.y0, q.x1, q.y1); for (const [o, c, a] of q.s) x.addColorStop(o, rgba(c, a)); return x; }
+  paint(p: Pt[], q: Paint) { const g = this.g; this.markPts(p, 1); g.beginPath(); trace(this.sink(), p, true); g.fillStyle = this.ink(q); g.fill(); }
+  poly(p: Pt[], q: Paint) { const g = this.g; if (p.length < 3) return; this.markPts(p, 1); g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); g.closePath(); g.fillStyle = this.ink(q); g.fill(); }
+  glow(x: number, y: number, r: number, q: Paint) { if (!(r > 0)) return; const g = this.g; this.mark(x - r - 1, y - r - 1, x + r + 1, y + r + 1); g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = this.ink(q); g.fill(); }
+  clip(p: Pt[], fn: (B: Backend) => void) { const g = this.g; g.save(); g.beginPath(); trace(this.sink(), p, true); g.clip(); fn(this); g.restore(); }
+  /** sprite rasters, shared by all canvases of the page */
+  static sprites = new SpriteStore();
+  /** test switch: draw sprites directly, to prove the cached copy looks the same */
+  static noSprite = false;
+  /** ms a frame may spend redrawing sprites that already exist at another size (a live view sets it; Infinity = always exact, for exports) */
+  budget = Infinity; private spent = 0;
+  /** call at the start of each live frame */
+  beginFrame() { this.spent = 0; CanvasBackend.sprites.tick++; }
+  sprite(key: string, box: Rect, m: readonly number[], res: number, draw: SpriteDraw) {
+    const g = this.g, S = CanvasBackend.sprites, t = g.getTransform(), want = Math.max(0.02, res * Math.sqrt(Math.abs(t.a * t.d - t.b * t.c))), step = Math.ceil(3 * Math.log2(want) - 0.02), px = Math.pow(2, step / 3);
+    g.save(); g.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    const w = box[2] - box[0], h = box[3] - box[1]; this.mark(box[0], box[1], box[2], box[3]);
+    if (CanvasBackend.noSprite || typeof document === 'undefined' || w * px > 2400 || h * px > 2400) { const a = this.am; const ga = g.globalAlpha; this.am = ga; g.globalAlpha = ga; draw(this, px); this.am = a; g.restore(); return; }
+    let r = S.get(key, step);
+    // live: text shrinks as it grows longer, so a raster up to two steps (1.6x) larger is shown as it is instead of being redrawn at every size on the way
+    if (!r && this.budget < Infinity) r = S.get(key, step + 1) ?? S.get(key, step + 2);
+    if (!r && this.spent >= this.budget) r = S.near(key, step);
+    if (!r) {
+      const t0 = performance.now(), c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w * px)); c.height = Math.max(1, Math.ceil(h * px)); const x = c.getContext('2d');
+      if (!x) { draw(this, px); g.restore(); return; }
+      x.setTransform(px, 0, 0, px, -box[0] * px, -box[1] * px); draw(new CanvasBackend(x, this.fonts, this.paths), px); r = { c, px, used: S.tick, bytes: c.width * c.height * 4 }; S.put(key, step, r); this.spent += performance.now() - t0;
+    }
+    r.used = S.tick; g.drawImage(r.c, box[0], box[1], r.c.width / r.px, r.c.height / r.px); g.restore();
+  }
   fill(p: Pt[], col: string) { const g = this.g; this.markPts(p, 1); g.beginPath(); trace(this.sink(), p, true); g.fillStyle = col; g.fill(); }
   stroke(p: Pt[], col: string, w: number) { const g = this.g; this.markPts(p, w + 1); g.beginPath(); trace(this.sink(), p, false); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); }
   line(a: Pt, b: Pt, col: string, w: number) { const g = this.g; this.mark(Math.min(a[0], b[0]) - w - 1, Math.min(a[1], b[1]) - w - 1, Math.max(a[0], b[0]) + w + 1, Math.max(a[1], b[1]) + w + 1); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); }
@@ -132,6 +197,8 @@ export class NullBackend implements Backend {
   group(_o: GroupOpts, fn: (B: Backend) => void) { fn(this); }
   scan() {} fill() {} stroke() {} line() {} rect() {} circle() {} glyph() {} glyphM() {} alpha() {} mul() {} gradient() {} vgradient() {} grain() {}
   stamp(_key: string, _W: number, _H: number, draw: (B: Backend) => void) { draw(this); }
+  paint() {} poly() {} glow() {} sprite() {}
+  clip(_p: Pt[], fn: (B: Backend) => void) { fn(this); }
 }
 const n2 = (v: number) => Math.round(v * 100) / 100;
 const n4 = (v: number) => Math.round(v * 1e4) / 1e4;
@@ -140,7 +207,10 @@ export class SvgBackend implements Backend {
   constructor(private fonts: FontStore) {}
   /** opacity as fill/stroke-opacity: no per-element compositing layer (cheaper, and avoids a resvg abort with nested layers) */
   private o() { return this.op < 1 ? ` fill-opacity="${n4(this.op)}" stroke-opacity="${n4(this.op)}"` : ''; }
+  /** inside a sprite one unit is well under a pixel, so one decimal is plenty */
+  private fine = true;
   private d(p: Pt[], closed: boolean) {
+    if (!this.fine) { const r = (v: number) => Math.round(v * 10) / 10; let d = ''; trace({ moveTo: (x, y) => (d += `M${r(x)} ${r(y)}`), lineTo: (x, y) => (d += `L${r(x)} ${r(y)}`), quadraticCurveTo: (a, b, x, y) => (d += `Q${r(a)} ${r(b)} ${r(x)} ${r(y)}`), closePath: () => (d += 'Z') }, p, closed); return d; }
     let d = ''; trace({ moveTo: (x, y) => (d += `M${n2(x)} ${n2(y)}`), lineTo: (x, y) => (d += `L${n2(x)} ${n2(y)}`), quadraticCurveTo: (a, b, x, y) => (d += `Q${n2(a)} ${n2(b)} ${n2(x)} ${n2(y)}`), closePath: () => (d += 'Z') }, p, closed); return d;
   }
   group(o: GroupOpts, fn: (B: Backend) => void) {
@@ -163,6 +233,24 @@ export class SvgBackend implements Backend {
   line(a: Pt, b: Pt, col: string, w: number) { this.parts.push(`<path d="M${n2(a[0])} ${n2(a[1])}L${n2(b[0])} ${n2(b[1])}" fill="none" stroke="${col}" stroke-width="${n2(w)}" stroke-linecap="round"${this.o()}/>`); }
   rect(x: number, y: number, w: number, h: number, col: string) { this.parts.push(`<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" fill="${col}"${this.o()}/>`); }
   circle(x: number, y: number, r: number, col: string) { if (!(r > 0.01)) return; this.parts.push(`<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(Math.max(0, r))}" fill="${col}"${this.o()}/>`); }
+  private stops(s: readonly Stop[]) { return s.map(([o, c, a]) => `<stop offset="${n4(o)}" stop-color="${c}"${a != null && a < 1 ? ` stop-opacity="${n4(Math.max(0, a))}"` : ''}/>`).join(''); }
+  private ink(q: Paint): string {
+    if (typeof q === 'string') return q; const s = this.stops(q.s);
+    const at = 'r' in q ? `cx="${n2(q.cx)}" cy="${n2(q.cy)}" r="${n2(Math.max(0.01, q.r))}"` : `x1="${n2(q.x0)}" y1="${n2(q.y0)}" x2="${n2(q.x1)}" y2="${n2(q.y1)}"`, tag = 'r' in q ? 'radialGradient' : 'linearGradient';
+    return `url(#${this.defId('q|' + at + s, 'q', i => `<${tag} id="${i}" gradientUnits="userSpaceOnUse" ${at}>${s}</${tag}>`)})`;
+  }
+  paint(p: Pt[], q: Paint) { this.parts.push(`<path d="${this.d(p, true)}" fill="${this.ink(q)}"${this.o()}/>`); }
+  poly(p: Pt[], q: Paint) { if (p.length < 3) return; this.parts.push(`<path d="${p.map((v, i) => (i ? 'L' : 'M') + n2(v[0]) + ' ' + n2(v[1])).join('')}Z" fill="${this.ink(q)}"${this.o()}/>`); }
+  glow(x: number, y: number, r: number, q: Paint) {
+    // a gradient centred on its own disc does not depend on where the disc is: one definition serves them all
+    if (typeof q !== 'string' && 'r' in q && q.cx === x && q.cy === y && q.r === r && r > 0.01) { const s = this.stops(q.s), id = this.defId('o|' + s, 'q', i => `<radialGradient id="${i}">${s}</radialGradient>`); this.parts.push(`<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(r)}" fill="url(#${id})"${this.o()}/>`); return; }
+    if (r > 0.01) this.parts.push(`<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(r)}" fill="${this.ink(q)}"${this.o()}/>`);
+  }
+  clip(p: Pt[], fn: (B: Backend) => void) { const d = this.d(p, true), id = this.defId('k|' + d, 'k', i => `<clipPath id="${i}"><path d="${d}"/></clipPath>`), op = this.op; this.parts.push(`<g clip-path="url(#${id})">`); fn(this); this.op = op; this.parts.push('</g>'); }
+  sprite(key: string, _box: Rect, m: readonly number[], _res: number, draw: SpriteDraw) {
+    const id = this.defId('S|' + key, 'p', i => { const parts = this.parts, op = this.op, am = this.am, fine = this.fine; this.fine = false; this.parts = []; this.op = 1; this.am = 1; draw(this, 0.5); const body = this.parts.join(''); this.parts = parts; this.op = op; this.am = am; this.fine = fine; return `<g id="${i}">${body}</g>`; });
+    const f = (v: number) => Math.round(v * 1e4) / 1e4; this.parts.push(`<use href="#${id}" transform="matrix(${f(m[0])} ${f(m[1])} ${f(m[2])} ${f(m[3])} ${n2(m[4])} ${n2(m[5])})"${this.op < 1 ? ` opacity="${n4(this.op)}"` : ''}/>`);
+  }
   private am = 1;
   alpha(a: number) { this.op = a * this.am; }
   mul(m: number) { const old = this.am; this.am = m; this.op = (this.op / old) * m; }

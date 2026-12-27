@@ -3,6 +3,7 @@ import { layoutCore } from '@/engine/core/layout';
 import { genEnd, genLetter } from '@/engine/garden/plant';
 import { newLetter, type Letter } from '@/engine/core/types';
 import { drawButterfly } from '@/engine/draw/fauna';
+import { drawRealButterfly } from '@/engine/draw/visitors';
 import { Renderer, drawBackground, type RenderOpts } from '@/engine/draw/render';
 import { resolvePalette } from '@/engine/config/theme';
 import { ASPECTS, type PresetId, type Settings } from '@/engine/config/settings';
@@ -26,7 +27,7 @@ export interface Poster { W: number; H: number; letters: Letter[]; S: number; T:
 
 export function buildPoster(fonts: FontStore, s: Settings): Poster {
   const [W, H] = ASPECTS[s.aspect], pr = PRESETS.find(p => p.id === s.preset) || PRESETS[0], text = ([...(s.posterText || '')].slice(0, 40).join('') || ' '), seed = s.posterSeed;
-  const width = (ch: string) => fonts.width(s.font, ch), ctx = { width, density: s.density };
+  const width = (ch: string) => fonts.width(s.font, ch), ctx = { width, density: s.density, habit: s.habit };
   const L: Letter[] = []; let prev: Letter | null = null, i = 0;
   for (const ch of text) {
     const l = newLetter(ch, 9000 + i, i, 0);
@@ -57,7 +58,7 @@ export function buildPoster(fonts: FontStore, s: Settings): Poster {
   return { W, H, letters: L, S: sz * k, T: pr.T, preset: id };
 }
 
-function flyPath(B: Backend, rend: Renderer, tt: number, P: Poster, C: RenderOpts['C']) {
+function flyPath(B: Backend, rend: Renderer, tt: number, P: Poster, C: RenderOpts['C'], real: boolean) {
   const ps = rend.perch.slice().sort((a, b) => a.x - b.x); if (!ps.length) return;
   const { W, H } = P, p1 = ps[Math.floor(ps.length * 0.25)], p2 = ps[Math.min(ps.length - 1, Math.floor(ps.length * 0.75))];
   const A: Pt = [-W * 0.08, H * 0.28], s1: Pt = [p1.x, p1.y - p1.R * 0.55], s2: Pt = [p2.x, p2.y - p2.R * 0.55], E: Pt = [W * 1.07, H * 0.24], sz = Math.max(12, P.S * 0.09), t = tt / 1000;
@@ -67,7 +68,7 @@ function flyPath(B: Backend, rend: Renderer, tt: number, P: Poster, C: RenderOpt
   let o: number, ang: number;
   if (flying) { o = Math.abs(Math.cos(t * 17)); p = [p[0] + Math.sin(t * 7) * 6, p[1] + Math.sin(t * 13) * 4]; ang = vx * 0.3; }
   else { const burst = (t > 2.4 && t < 2.8) || (t > 5 && t < 5.3); o = burst ? 0.2 + 0.8 * Math.abs(Math.cos(t * 9)) : 0.3 + 0.1 * Math.sin(t * 3); ang = 0; }
-  drawButterfly(B, p[0], p[1], sz, ang, o, C);
+  (real ? drawRealButterfly : drawButterfly)(B, p[0], p[1], sz, ang, o, C);
 }
 
 /** Draw one frame of a poster loop at time t (ms). Pure function of (poster, settings, t) apart from the renderer's transient lean/face state. */
@@ -105,6 +106,6 @@ export function drawPoster(B: Backend, rend: Renderer, P: Poster, s: Settings, t
   }
   rend.render(B, tt, st);
   if (light) { const r = sz * 0.09; B.fill(ellipse(light[0], light[1], r, r, 0, 20), C.line); }
-  if (id === 'visit') flyPath(B, rend, tt, P, C);
+  if (id === 'visit') flyPath(B, rend, tt, P, C, s.finish === 'real');
   if (id === 'typed') { const born = st.letters, last = born[born.length - 1]; if (Math.floor(tt / 400) % 2 === 0 || (last && tt - last.birth < 300)) { const x = last ? last.tx + last.tw / 2 + 0.07 * sz : W / 2, y = last ? last.ty - 0.33 * sz : H / 2, w = Math.max(2, sz * 0.03); B.rect(x - w / 2, y - 0.4 * sz, w, 0.8 * sz, C.text); } }
 }

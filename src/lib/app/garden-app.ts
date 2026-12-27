@@ -65,7 +65,7 @@ export class GardenApp {
   /** frames stayed slow even at the lowest backing scale: cap at the saver's rate until they get cheap again (never when saverChosen) */
   autoCap = false; private slowN = 0; private ema = 0; private lastAct = 0; private lastDraw = 0; private drawLast: [number, number] | null = null;
   constructor(private canvas: HTMLCanvasElement, public fonts: FontStore, public s: Settings, private hooks: AppHooks = {}) {
-    this.g = canvas.getContext('2d', { alpha: true })!; this.B = new CanvasBackend(this.g, fonts); this.scene = new Scene(fonts, s);
+    this.g = canvas.getContext('2d', { alpha: true })!; this.B = new CanvasBackend(this.g, fonts); this.B.budget = 7; this.scene = new Scene(fonts, s);
     this.reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.applySound(s);
   }
@@ -74,7 +74,7 @@ export class GardenApp {
   text() { return this.scene.text(); }
   /** replace settings; regenerates plants when the seed/density/font changes (they are baked at birth) */
   update(next: Settings) {
-    const prev = this.s, shown = this.scene.s.font, regrow = prev.seed !== next.seed || prev.density !== next.density;
+    const prev = this.s, shown = this.scene.s.font, regrow = prev.seed !== next.seed || prev.density !== next.density || prev.habit !== next.habit;
     this.s = next; this.applySound(next);
     // a typeface still downloading has no outlines yet: keep drawing with the one on screen until it arrives
     if (!this.fonts.has(next.font)) {
@@ -248,14 +248,14 @@ export class GardenApp {
   frame(t: number) {
     const dt = Math.max(0, Math.min(64, t - (this.last || t))); this.last = t; this.frames++; if (this.W) this.fit();
     const s = this.s, g = this.g, B = this.B, sc = this.scene; if (!this.W) return;
-    const e = this.dpr * this.scale; g.setTransform(e, 0, 0, e, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, this.W, this.H);
+    const e = this.dpr * this.scale; g.setTransform(e, 0, 0, e, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, this.W, this.H); B.beginFrame();
     sc.step(t, dt); const C = resolvePalette(s);
     if (!s.transparent && STATIC_BG.has(s.bg)) this.drawStaticBg(C, e); else drawBackground(B, s.bg, C, this.W, this.H, t, s.transparent);
     const near = s.lean && this.mouse !== 'off' && !this.reduced && this.pointer ? (() => { const p = this.pointer!; return [p.x, p.y] as [number, number]; }) : undefined;
     this.rend.render(B, t, sc.opts({ face: s.lean && !this.reduced, wind: this.reduced ? 0 : s.wind, boil: s.boil && !this.reduced, near, perchOn: true, lite: this.capped }));
     this.drawPlanted(t, C);
-    this.fauna.draw(B, t, sc.Sd, C, this.W, this.H, this.rend.perch);
-    if (!this.reduced) { this.amb.update(s.ambient, dt, this.W, this.H, this.rend.perch, t); this.amb.draw(B, s.ambient, C, t); }
+    this.fauna.draw(B, t, sc.Sd, C, this.W, this.H, this.rend.perch, s.finish === 'real');
+    if (!this.reduced) { this.amb.update(s.ambient, dt, this.W, this.H, this.rend.perch, t); this.amb.draw(B, s.ambient, C, t, s.finish === 'real'); }
     this.drawPeers(t, C);
     if (!this.zenOn) this.drawCaret(g, sc, C, t);
   }

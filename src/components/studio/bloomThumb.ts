@@ -1,5 +1,5 @@
 import { SvgBackend } from '@/engine/draw/backend';
-import { drawBloom, kindFor } from '@/engine/draw/blooms';
+import { drawBloom, drawBloomReal, kindFor } from '@/engine/draw/blooms';
 import type { BloomEl } from '@/engine/core/types';
 import type { Palette } from '@/engine/config/palettes';
 import type { BloomId } from '@/engine/config/settings';
@@ -11,14 +11,15 @@ const el = (kr: number): BloomEl => ({ k: 'bloom', id: 1, kr, x: 0, y: 0, R: 1, 
 const MIX_SPOTS: [number, number, number, number][] = [[0.95, 20, 21, 9.5], [0.55, 44, 23, 10], [0.02, 32, 33, 13]];
 
 /** A fully grown bloom (or three members of a mix) on the palette's ground, as a data URL. Uses the real bloom drawing code. */
-const keyOf = (id: BloomId, C: Palette) => id + '|' + C.bg + C.flower + C.stem + C.line + C.text;
+const keyOf = (id: BloomId, C: Palette, real: boolean) => id + (real ? '|R|' : '|') + (C.acc?.join('') ?? '') + C.bg + C.flower + C.stem + C.line + C.text;
 /** the thumbnail if it has been drawn already, else undefined (never draws) */
-export const bloomThumbCached = (id: BloomId, C: Palette): string | undefined => cache.get(keyOf(id, C));
-export function bloomThumb(fonts: FontStore, id: BloomId, C: Palette, mix: boolean): string {
-  const key = keyOf(id, C); let u = cache.get(key); if (u) return u;
+export const bloomThumbCached = (id: BloomId, C: Palette, real = false): string | undefined => cache.get(keyOf(id, C, real));
+export function bloomThumb(fonts: FontStore, id: BloomId, C: Palette, mix: boolean, real = false): string {
+  const key = keyOf(id, C, real); let u = cache.get(key); if (u) return u;
   const B = new SvgBackend(fonts), W = 64, H = 48; B.view = [W, H];
   B.rect(0, 0, W, H, C.bg);
-  if (mix) for (const [kr, x, y, R] of MIX_SPOTS) drawBloom(B, C, kindFor(id, kr), el(kr), x, y, R, -0.2, 6000, null);
-  else drawBloom(B, C, kindFor(id, 0.5), el(0.5), W / 2, H / 2 + 1, 16, -0.15, 6000, null);
+  const hang = id === 'wisteria' ? 0.55 : id === 'lavender' ? 0.75 : 1, draw = (kr: number, x: number, y: number, R: number, rot: number) => (real ? drawBloomReal(B, C, id, { ...el(kr), ph1: 1.6 }, x, y, R, rot, 1e5) : drawBloom(B, C, kindFor(id, kr), el(kr), x, y, R, rot, 6000, null));
+  if (mix) for (const [kr, x, y, R] of MIX_SPOTS) draw(kr, x, y, R, -0.2);
+  else draw(0.5, W / 2, id === 'wisteria' ? 12 : H / 2 + 1, 16 * hang, -0.15);
   u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(B.done(W, H, '')); cache.set(key, u); return u;
 }

@@ -1,6 +1,6 @@
 'use client';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { AMBIENCES, AMBIENTS, BACKGROUNDS, BLOOM_GROUPS, CRITTERS, FINISHES, FONT_IDS, INSTRUMENTS, LEAVES, MIX_IDS, PICKER_AMBIENTS, PICKER_BACKGROUNDS, PICKER_BLOOM_GROUPS, PICKER_FONTS, PICKER_TYPES, SCALES, SCORES, STEMS, TYPES, type BloomId, type Settings } from '@/engine/config/settings';
+import { AMBIENCES, AMBIENTS, BACKGROUNDS, BLOOM_GROUPS, CRITTERS, FINISHES, FONT_IDS, HABITS, INSTRUMENTS, LEAVES, MIX_IDS, PICKER_AMBIENTS, PICKER_BACKGROUNDS, PICKER_BLOOM_GROUPS, PICKER_FONTS, PICKER_TYPES, SCALES, SCORES, STEMS, TYPES, type BloomId, type Settings } from '@/engine/config/settings';
 import { CUSTOM_PALETTE, PALETTES, PICKER_PALETTES, RANDOM_PALETTE, type Palette } from '@/engine/config/palettes';
 import { resolvePalette } from '@/engine/config/theme';
 import type { GalleryItem } from '@/lib/platform/storage';
@@ -38,7 +38,7 @@ const plate = (p: Pick<Palette, 'bg' | 'flower' | 'stem'>): React.CSSProperties 
 
 /** Blooms as thumbnails drawn by the real bloom code. A saved hidden bloom joins its group so it still shows as selected. */
 function BloomPicker({ s, onChange, active }: { s: Settings; onChange: (b: BloomId) => void; active: boolean }) {
-  const C = useMemo(() => resolvePalette(s), [s]), [, setDrawn] = useState(0);
+  const C = useMemo(() => resolvePalette(s), [s]), real = s.finish === 'real', [, setDrawn] = useState(0);
   const list = useMemo(() => {
     const out: [BloomId, string][] = [];
     for (const g of BLOOM_GROUPS) { const shown = PICKER_BLOOM_GROUPS.find(x => x.id === g.id)?.items ?? {}; for (const [k, l] of Object.entries(g.items) as [BloomId, string][]) if (k in shown || k === s.bloom) out.push([k, l]); }
@@ -46,16 +46,16 @@ function BloomPicker({ s, onChange, active }: { s: Settings; onChange: (b: Bloom
   }, [s.bloom]);
   // thumbnails draw after the panel has painted, in idle slices (a few per slice), and show together once all are ready
   useEffect(() => {
-    if (!active || list.every(([k]) => bloomThumbCached(k, C))) return; let i = 0;
-    return runIdle(budget => { const t0 = performance.now(); while (i < list.length) { const [k] = list[i++]; bloomThumb(clientFonts, k, C, MIXES.has(k)); if (performance.now() - t0 >= budget) break; } return i >= list.length; }, () => setDrawn(n => n + 1), { maxSlice: 10 });
-  }, [active, list, C]);
-  const show = list.every(([k]) => bloomThumbCached(k, C));
+    if (!active || list.every(([k]) => bloomThumbCached(k, C, real))) return; let i = 0;
+    return runIdle(budget => { const t0 = performance.now(); while (i < list.length) { const [k] = list[i++]; bloomThumb(clientFonts, k, C, MIXES.has(k), real); if (performance.now() - t0 >= budget) break; } return i >= list.length; }, () => setDrawn(n => n + 1), { maxSlice: 10 });
+  }, [active, list, C, real]);
+  const show = list.every(([k]) => bloomThumbCached(k, C, real));
   const cur = list.findIndex(([k]) => k === s.bloom);
   return (
     <div className="bgrid" role="radiogroup" aria-label="Blooms" onKeyDown={onRadioKeys}>
       {list.map(([k, l], i) => <button key={k} type="button" role="radio" aria-checked={s.bloom === k} tabIndex={rovingTab(i, cur)} className={'bcard' + (s.bloom === k ? ' on' : '')} onClick={() => onChange(k)} data-testid={`blooms-${k}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {show ? <img src={bloomThumbCached(k, C)} alt="" width={64} height={48} draggable={false} /> : <img alt="" width={64} height={48} src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" />}
+        {show ? <img src={bloomThumbCached(k, C, real)} alt="" width={64} height={48} draggable={false} /> : <img alt="" width={64} height={48} src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" />}
         <span>{l}</span></button>)}
     </div>
   );
@@ -103,6 +103,8 @@ export const Drawer = memo(function Drawer(p: DrawerProps) {
         {p.tab === 'themes' && <ThemePicker s={s} set={pick} active={p.open && p.tab === 'themes'} />}
         {p.tab === 'style' && <>
           <Group title="Blooms"><BloomPicker s={s} onChange={v => set({ bloom: v })} active={p.open} /></Group>
+          <Chips label="Finish" value={s.finish} options={FINISHES} onChange={v => set({ finish: v })} />
+          <Chips label="Growth" value={s.habit} options={HABITS} onChange={v => set({ habit: v })} />
           <Chips label="Font" value={s.font} options={PICKER_FONTS} all={FONT_IDS} onChange={v => set({ font: v })} />
           <Chips label="Lettering" value={s.typeStyle} options={PICKER_TYPES} all={TYPES} onChange={v => set({ typeStyle: v })} />
           <Chips label="Background" value={s.bg} options={PICKER_BACKGROUNDS} all={BACKGROUNDS} onChange={v => set({ bg: v })} />
@@ -112,7 +114,6 @@ export const Drawer = memo(function Drawer(p: DrawerProps) {
             <Chips label="Stems" value={s.stem} options={STEMS} onChange={v => set({ stem: v })} />
             <Chips label="Leaves" value={s.leaf} options={LEAVES} onChange={v => set({ leaf: v })} />
             <Slider label="Leaf size" value={s.leafSize} min={0.6} max={1.7} step={0.05} onChange={v => set({ leafSize: v })} fmt={v => v.toFixed(2) + '×'} />
-            <Chips label="Finish" value={s.finish} options={FINISHES} onChange={v => set({ finish: v })} />
             <Chips label="Visitors" value={s.critters} options={CRITTERS} onChange={v => set({ critters: v })} />
             <Slider label="Wind" value={s.wind} min={0} max={1} step={0.05} onChange={v => set({ wind: v })} fmt={v => v.toFixed(2)} />
             <Slider label="Growth speed" value={s.speed} min={0.4} max={2.5} step={0.1} onChange={v => set({ speed: v })} fmt={v => v.toFixed(1) + '×'} />
@@ -123,7 +124,7 @@ export const Drawer = memo(function Drawer(p: DrawerProps) {
             <div className="field"><div className="lbl">Seed<b data-testid="seed-val">{s.seed}</b></div><Btn onClick={p.reseed} testid="reseed" wide>Regrow with a new seed</Btn></div>
             <div className="field"><div className="lbl" id="l-mouse">Pointer</div>
               <div className="chips" role="radiogroup" aria-labelledby="l-mouse" onKeyDown={onRadioKeys}>{mouseKeys.map((m, i) => <button key={m} type="button" role="radio" aria-checked={p.mouse === m} tabIndex={rovingTab(i, mouseKeys.indexOf(p.mouse))} className={'chip' + (p.mouse === m ? ' on' : '')} onClick={() => p.setMouse(m)} data-testid={`pointer-${m}`}>{MOUSE_MODES[m]}</button>)}</div>
-              <p className="muted">{p.mouse === 'play' ? 'Click for a visitor, double-click to plant a rose.' : p.mouse === 'draw' ? 'Press and drag to paint a trail of flowers.' : 'The pointer is free: nothing spawns, nothing leans.'}</p></div>
+              <p className="muted">{p.mouse === 'play' ? 'Click for a visitor, double-click to plant a flower.' : p.mouse === 'draw' ? 'Press and drag to paint a trail of flowers.' : 'The pointer is free: nothing spawns, nothing leans.'}</p></div>
             <Toggle label="Lean toward pointer" value={s.lean} onChange={v => set({ lean: v })} hint="Flowers turn to face the cursor" />
             <Toggle label="Show hints" value={s.hints} onChange={v => set({ hints: v })} />
             <Toggle label="Battery saver" value={p.saver} onChange={p.setSaver} hint="30 fps, slower when idle, plainer leaves. Exports are unchanged" />

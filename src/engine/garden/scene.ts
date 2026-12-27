@@ -15,7 +15,7 @@ export class Scene {
   Sd = 0; St = 0; cx = 0; cy = 0; tcx = 0; tcy = 0;
   constructor(public fonts: FontStore, public s: Settings) {}
   width = (ch: string) => this.fonts.width(this.s.font, ch);
-  private ctx(): GenCtx { return { width: this.width, density: this.s.density }; }
+  private ctx(): GenCtx { return { width: this.width, density: this.s.density, habit: this.s.habit }; }
   active() { return this.letters.filter(l => l.dead == null); }
   text() { return this.active().map(l => l.ch).join(''); }
   add(ch: string, now: number): boolean {
