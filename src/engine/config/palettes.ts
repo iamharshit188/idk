@@ -106,8 +106,8 @@ export const PALETTE_COUNT = PALETTES.length;
  * Never reorder or delete PALETTES: settings store the index.
  */
 export const PICKER_PALETTES = {
-  dark: [71, 72, 74, 77, 78, 80, 81, 83, 84, 85, 87, 92, 69, 54, 59, 65, 68, 70, 63, 50, 31, 33, 38, 41],
-  light: [73, 75, 76, 79, 82, 86, 88, 89, 90, 91, 93, 94, 49, 51, 52, 61, 56, 26, 12, 13, 58, 36, 67, 60]
+  dark: [0, 2, 3, 4, 5, 6, 9, 10, 11, 14, 16, 17, 21, 23, 31, 33, 38, 41, 50, 54, 59, 65, 68, 69],
+  light: [1, 7, 8, 12, 13, 15, 18, 20, 22, 24, 26, 29, 36, 49, 51, 52, 56, 60, 58, 61, 39, 40, 44, 67]
 } as const satisfies { dark: readonly number[]; light: readonly number[] };
 /** dark ground first, then light */
 export const PICKER_PALETTE_IDS: readonly number[] = [...PICKER_PALETTES.dark, ...PICKER_PALETTES.light];

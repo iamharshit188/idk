@@ -1,15 +1,17 @@
-/* Herbarium: a quiet, fixed, green-black frame around the artwork. Interface colours never follow the artwork palette. */
+/* Black frame, hairline pills, mono lettering (after Type Garden). Interface colours never follow the artwork palette. */
+@font-face{font-family:"TG Mono";src:url(/fonts/mono.woff) format("woff");font-display:swap}
+@font-face{font-family:"TG Serif";src:url(/fonts/serif.woff) format("woff");font-display:swap}
 :root{
-  --loam:#1B201D;--sheath:#242A26;--node:#2F3631;--node-2:#3A433D;--vein:#414A44;--lichen:#E6EADF;--sage:#9BA79E;--pollen:#EBC651;--signal:#F2545B;
+  --loam:#000000;--sheath:#0B0B0B;--node:#161616;--node-2:#232323;--vein:#2C2C2C;--lichen:#F5F5F5;--sage:#9C9C9C;--pollen:#FFFFFF;--signal:#FF1A00;
   /* aliases read by canvas code (waveform, word editor) */
   --bg:var(--loam);--fg:var(--lichen);--accent:var(--pollen);--accent-fg:var(--loam);--hair:var(--vein);--soft:var(--node);--muted:var(--sage);
-  --ui:"Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--display:"Fraunces",Georgia,"Times New Roman",serif;
-  --r-ctl:6px;--r-card:10px;--r-panel:16px;--bar-h:64px;--top-h:56px;
+  --ui:"TG Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--display:"TG Serif",Georgia,"Times New Roman",serif;
+  --r-ctl:10px;--r-card:14px;--r-panel:18px;--bar-h:64px;--top-h:56px;
   color-scheme:dark
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--loam);overscroll-behavior:none}
-body{font:400 14px/1.45 var(--ui);color:var(--lichen);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;text-size-adjust:100%;font-feature-settings:"ss01"}
+body{font:400 13px/1.45 var(--ui);color:var(--lichen);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;text-size-adjust:100%;font-feature-settings:"ss01"}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 button:disabled{cursor:default}
 input,textarea,select{font:inherit;color:inherit}
@@ -484,3 +486,16 @@ b,strong{font-weight:500}
 @media (min-width:721px) and (max-width:1000px){.studio.has-drawer .poster{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,48%) minmax(0,1fr)}}
 .kb .pfoot{display:none}
 fieldset.pbody{border:0;margin:0;min-width:0}
+
+/* ---------- pills ---------- */
+.modes,.seg,.modes button,.seg button,.tool,.act,.chip,.btn,.topbtn,.gtabs button,.shuffle,.newhere,.kprog{border-radius:999px}
+.tool,.act,.btn,.chip,.topbtn,.modes button,.seg button,.gtabs button,.shuffle,.newhere,.tabs button{font-size:12.5px;letter-spacing:-.01em}
+/* the ten classic colourways, one tap away on the canvas */
+.swatches{display:none}
+@media (min-width:900px) and (min-height:501px){
+  .swatches{position:absolute;right:16px;bottom:16px;display:flex;gap:4px;padding:4px;border-radius:999px;background:#000;border:1px solid var(--vein);cursor:default}
+  .swatches button{display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.14)}
+  .swatches button[aria-pressed="true"]{box-shadow:0 0 0 2px #fff}
+  .swatches i{width:10px;height:10px;border-radius:50%}
+}
+.tabs button{padding:0 3px;font-size:12px;letter-spacing:-.04em}

@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { encodeGarden } from '@/engine/config/codec';
-import { PICKER_PALETTES, RANDOM_PALETTE } from '@/engine/config/palettes';
+import { PALETTES, PICKER_PALETTES, RANDOM_PALETTE } from '@/engine/config/palettes';
 import { renderGardenSvg } from '@/engine/garden/svg';
 import { DEFAULTS, sanitize, type Settings } from '@/engine/config/settings';
 import { resolvePalette } from '@/engine/config/theme';
@@ -232,6 +232,9 @@ export default function Studio({ initial }: { initial?: { text: string; settings
         <textarea ref={ta} className="sink" defaultValue={SENT} onInput={onInput} onCompositionEnd={onCompEnd} aria-label="Type here to grow your garden" data-testid="input" autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={resetTa} enterKeyHint="done" />
         {ready && !text && mode === 'garden' && s.hints && <div className="hint" data-testid="hint" aria-hidden="true"><b>{coarse ? 'Tap and type' : 'Type something'}</b><span>{coarse ? 'Each letter grows a flower. Double-tap to plant a rose.' : 'Each letter grows a flower. Space starts a new word, Backspace withers, Enter clears.'}</span></div>}
         {ready && !text && mode === 'garden' && s.hints && <button className="newhere" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); setHelp(true); }} data-testid="new-here">See how it works</button>}
+        {ready && mode === 'garden' && <div className="swatches" role="group" aria-label="Colourways" data-notype data-testid="swatches" onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.preventDefault()}>
+          {PALETTES.slice(0, 10).map((q, i) => <button key={q.n} type="button" aria-label={q.n} title={q.n} aria-pressed={s.palette === i} style={{ background: q.bg }} onClick={() => set({ palette: i })}><i style={{ background: q.flower }} /></button>)}
+        </div>}
       </div>
       {mode === 'poster' && <PosterView s={s} set={set} toast={toast} />}
       {kSeen && <KineticView toast={toast} active={mode === 'kinetic'} />}

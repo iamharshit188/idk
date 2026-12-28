@@ -84,7 +84,7 @@ try {
     const r = await settings(p); eq([r.bloom, r.font, r.palette, r.ambient], ['lotus', 'heavy', 12, 'snow']);
   });
   await check('the interface keeps its own colours whatever the palette (only the garden plate follows it)', async () => {
-    const ui = () => p.$eval('[data-testid=studio]', e => getComputedStyle(e).backgroundColor); eq(await ui(), 'rgb(27, 32, 29)');
+    const ui = () => p.$eval('[data-testid=studio]', e => getComputedStyle(e).backgroundColor); eq(await ui(), 'rgb(0, 0, 0)');
     const plate = await p.$eval('.stage', e => getComputedStyle(e).getPropertyValue('--canvas-bg').trim()); ok(plate.length > 0, 'plate colour ' + plate);
   });
   await check('custom palette and random palette', async () => {
@@ -224,10 +224,9 @@ try {
     await p.click('[data-testid=tgroup-night]'); await p.waitForSelector('[data-testid=theme-starfield] img', { timeout: 8000 }); await p.click('[data-testid=theme-starfield]'); eq((await settings(p)).bg, 'stars');
   });
   await check('theme keeps sound on/off and applies instantly', async () => { const before = (await settings(p)).sound; await p.click('[data-testid=tgroup-night]'); await p.click('[data-testid=theme-rose-garden]'); eq((await settings(p)).sound, before); });
-  await check('lifelike theme sets finish and growth; growth chip regrows; a new variation keeps the look', async () => {
-    await p.click('[data-testid=tgroup-real]'); await p.click('[data-testid=theme-first-light]'); let s = await settings(p); eq([s.finish, s.habit, s.bg, s.bloom], ['real', 'branch', 'overcast', 'cherry']);
-    const seed = s.seed; await p.click('[data-testid=theme-vary]'); s = await settings(p); eq([s.finish, s.bloom, s.theme], ['real', 'cherry', 'first-light']); ok(s.seed !== seed && s.habit !== 'branch', 'new plants');
-    await p.click('[data-testid=tab-style]'); await p.click('[data-testid=growth-meadow]'); eq((await settings(p)).habit, 'meadow'); await p.click('[data-testid=tab-themes]');
+  await check('classic theme sets the flat drawn look; a new variation and the colour dots keep it', async () => {
+    await p.click('[data-testid=tgroup-classic]'); await p.click('[data-testid=theme-midnight]'); let s = await settings(p); eq([s.finish, s.bg, s.bloom, s.typeStyle], ['flat', 'flat', 'anemone', 'solid']);
+    const seed = s.seed; await p.click('[data-testid=theme-vary]'); s = await settings(p); eq([s.finish, s.bloom, s.theme], ['flat', 'anemone', 'midnight']); ok(s.seed !== seed, 'new plants');
   });
   await check('random theme button works', async () => { await p.click('[data-testid=theme-shuffle]'); ok((await settings(p)).theme.length > 0, 'theme set'); });
   await check('sound tab: instrument, scale, ambience, volume and enabling', async () => {

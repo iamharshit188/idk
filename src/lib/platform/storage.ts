@@ -6,11 +6,11 @@ const get = (k: string) => { try { return localStorage.getItem(k); } catch { ret
 /** false when the browser refused the write (storage full or blocked) */
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
 /**
- * A first visit opens in a lifelike theme. DEFAULTS stays as it is, because share links and old saves fill their gaps from it;
+ * A first visit opens in the classic drawn look. DEFAULTS stays as it is, because share links and old saves fill their gaps from it;
  * anyone with words or a gallery already saved keeps the look they made them in. The choice is saved, so a reload keeps it.
  */
 function firstVisit(): Settings {
-  const t = themeById('conservatory'); if (!t || get(K.text) || get(K.gallery)) return DEFAULTS;
+  const t = themeById('rose-noir'); if (!t || get(K.text) || get(K.gallery)) return DEFAULTS;
   const s = sanitize({ ...DEFAULTS, ...themePatch(t) }); saveSettings(s); return s;
 }
 export function loadSettings(): Settings { const r = get(K.settings); if (!r) return firstVisit(); try { return sanitize(JSON.parse(r)); } catch { return DEFAULTS; } }

@@ -9,6 +9,7 @@ import { kin } from '@/engine/core/color';
 import * as X from '@/engine/draw/blooms2';
 import { drawPlain, drawReal, REAL } from '@/engine/draw/real';
 import { FinishBackend } from '@/engine/draw/finish';
+import { INK } from '@/engine/draw/ink';
 import type { MixId } from '@/engine/config/settings';
 export type BloomKind = Exclude<BloomId, MixId>;
 /** kind, share, and for the lifelike finish which palette colour it takes: 0 flower, 1 and 2 companions, 3 near white (default: by position, daisies white) */
@@ -156,12 +157,13 @@ function dandelion(B: Backend, C: Palette, e: BloomEl, cx: number, cy: number, R
   for (let i = 0; i < n; i++) {
     const s = spring((a - i * 22) / 1000, 7, 10); if (s <= 0.001) continue;
     const t = rot + (i / n) * TAU + e.ph1 * 0.05, r0 = R * 0.12, r1 = R * 0.95 * s, x = cx + Math.cos(t) * r1, y = cy + Math.sin(t) * r1;
-    B.line([cx + Math.cos(t) * r0, cy + Math.sin(t) * r0], [x, y], C.text, w);
-    if (R > 9) for (let k = -1; k <= 1; k++) B.line([x, y], [x + Math.cos(t + k * 0.45) * R * 0.2 * s, y + Math.sin(t + k * 0.45) * R * 0.2 * s], C.text, w * 0.7);
+    B.line([cx + Math.cos(t) * r0, cy + Math.sin(t) * r0], [x, y], C.flower, w);
+    if (R > 9) for (let k = -1; k <= 1; k++) B.line([x, y], [x + Math.cos(t + k * 0.45) * R * 0.2 * s, y + Math.sin(t + k * 0.45) * R * 0.2 * s], C.flower, w * 0.7);
   }
   B.circle(cx, cy, R * 0.12, C.stem);
 }
 export function drawBloom(B: Backend, C: Palette, kind: BloomKind, e: BloomEl, cx: number, cy: number, R: number, rot: number, a: number, tl: [number, number] | null) {
+  if (Object.prototype.hasOwnProperty.call(INK, kind)) return INK[kind](B, C, e, cx, cy, R, rot, a);
   switch (kind) {
     case 'daisy': return daisy(B, C, e, cx, cy, R, rot, a);
     case 'tulip': return tulip(B, C, e, cx, cy, R, rot, a);

@@ -9,38 +9,29 @@ export interface Theme {
   /** kept so saved settings that name it still resolve, but not offered in the picker */
   hidden?: boolean;
 }
-export const THEME_GROUPS = [{ id: 'real', label: 'Lifelike' }, { id: 'bloom', label: 'Bloom' }, { id: 'print', label: 'Print' }, { id: 'night', label: 'Night' }, { id: 'seasons', label: 'Seasons' }] as const;
-export type ThemeGroupId = (typeof THEME_GROUPS)[number]['id'];
+export const THEME_GROUPS = [{ id: 'classic', label: 'Classic' }, { id: 'bloom', label: 'Bloom' }, { id: 'print', label: 'Print' }, { id: 'night', label: 'Night' }, { id: 'seasons', label: 'Seasons' }] as const;
+/** 'real' is retired from the picker: its themes only resolve saved settings and old links */
+export type ThemeGroupId = (typeof THEME_GROUPS)[number]['id'] | 'real';
 
 type T = [string, string, ThemeGroupId, string, BloomId, string, StemId, LeafId, FontId, TypeId, BgId, FinishId, AmbientId, CritterId, InstrumentId, ScaleId, AmbienceId, ScoreId, Theme['extra']?];
 /** shown in the picker, in display order inside each group */
 const shownRows: T[] = [
   // id, label, group, desc, bloom, palette, stem, leaf, font, lettering, background, finish, weather, visitors, instrument, scale, ambience, score
-  // ---- lifelike: shaded plants, painted light
-  ['conservatory', 'Conservatory', 'real', 'Peonies and hydrangea under glass', 'mix-conservatory', 'Conservatory', 'vine', 'lance', 'fraunces', 'solid', 'conservatory', 'real', 'shafts', 'butterfly', 'keys', 'major', 'birds', 'meadow', { habit: 'wild' }],
-  ['red-velvet', 'Red velvet', 'real', 'One deep red rose, one light', 'rose', 'Red velvet', 'vine', 'lance', 'serif', 'solid', 'velvet', 'real', 'petals', 'butterfly', 'keys', 'minor', 'off', 'dusk', { habit: 'climber' }],
-  ['golden-hour', 'Golden hour', 'real', 'Sunflowers in low sun', 'mix-harvest', 'Golden hour', 'vine', 'lance', 'fraunces', 'solid', 'goldenhour', 'real', 'pollen', 'bee', 'harp', 'major', 'birds', 'meadow', { habit: 'meadow' }],
-  ['blue-hour', 'Blue hour', 'real', 'Anemones after sunset', 'mix-bluehour', 'Blue hour', 'vine', 'round', 'cormorant', 'solid', 'bluehour', 'real', 'fireflies', 'moth', 'glass', 'penta', 'night', 'aurora', { habit: 'wild' }],
-  ['herbarium', 'Herbarium', 'real', 'Pressed flowers on old paper', 'mix-herbarium', 'Herbarium', 'vine', 'fern', 'cormorant', 'solid', 'herbarium', 'real', 'none', 'ladybug', 'kalimba', 'major', 'off', 'drift', { habit: 'wild' }],
-  ['first-light', 'First light', 'real', 'Cherry branches at dawn', 'cherry', 'First light', 'vine', 'lance', 'serif', 'solid', 'overcast', 'real', 'petals', 'butterfly', 'music', 'hirajoshi', 'breeze', 'hush', { habit: 'branch' }],
-  ['white-garden', 'White garden', 'real', 'Cream roses against deep green', 'mix-white', 'White garden', 'vine', 'round', 'cormorant', 'solid', 'conservatory', 'real', 'pollen', 'butterfly', 'harp', 'major', 'birds', 'drift', { habit: 'bouquet' }],
-  ['still-life', 'Dutch still life', 'real', 'Peony and tulip by candlelight', 'mix-stilllife', 'Dutch still life', 'vine', 'lance', 'cinzel', 'solid', 'velvet', 'real', 'none', 'ladybug', 'keys', 'dorian', 'off', 'dusk', { habit: 'bouquet' }],
-  ['wisteria-arch', 'Wisteria arch', 'real', 'Hanging racemes in soft light', 'wisteria', 'Wisteria arch', 'vine', 'round', 'cormorant', 'solid', 'overcast', 'real', 'petals', 'bee', 'harp', 'penta', 'breeze', 'hush', { habit: 'trailing', bloomSize: 1.35 }],
-  ['orchid-house', 'Orchid house', 'real', 'Warm glass, humid air', 'orchid', 'Orchid house', 'vine', 'round', 'syne', 'solid', 'conservatory', 'real', 'shafts', 'dragonfly', 'marimba', 'penta', 'rain', 'tide', { habit: 'climber', bloomSize: 1.2 }],
-  ['october', 'October', 'real', 'Maple and dahlia', 'mix-october', 'October', 'vine', 'lance', 'fraunces', 'solid', 'goldenhour', 'real', 'leaves', 'ladybug', 'keys', 'dorian', 'breeze', 'overworld', { habit: 'branch' }],
-  ['alpine', 'Alpine morning', 'real', 'Gentian and buttercup', 'mix-alpine', 'Alpine morning', 'vine', 'lance', 'fraunces', 'solid', 'overcast', 'real', 'none', 'bee', 'music', 'major', 'breeze', 'meadow', { habit: 'meadow' }],
-  ['koi-pond', 'Koi pond', 'real', 'Lotus over dark water', 'lotus', 'Koi pond', 'vine', 'round', 'fraunces', 'solid', 'water', 'real', 'none', 'koi', 'glass', 'penta', 'night', 'hush', { habit: 'meadow' }],
-  ['rainy-window', 'Rainy window', 'real', 'Roses behind wet glass', 'mix-rainy', 'Rainy window', 'vine', 'round', 'serif', 'solid', 'rainglass', 'real', 'rain', 'butterfly', 'keys', 'minor', 'rain', 'dusk', { habit: 'bouquet' }],
-  ['old-forest', 'Old forest', 'real', 'Fiddleheads, toadstools, wood anemone', 'mix-woodland', 'Old forest', 'vine', 'fern', 'cinzel', 'solid', 'forest', 'real', 'lowmist', 'moth', 'kalimba', 'dorian', 'breeze', 'cavern', { habit: 'climber' }],
-  ['snowdrop', 'Snowdrop', 'real', 'First flowers through the snow', 'snowdrop', 'Snowdrop', 'vine', 'lance', 'cormorant', 'solid', 'snowlight', 'real', 'snow', 'butterfly', 'music', 'major', 'breeze', 'aurora', { habit: 'meadow' }],
-  ['midnight-moth', 'Midnight moth', 'real', 'Moonflowers open at night', 'moonflower', 'Midnight moth', 'vine', 'heart', 'cormorant', 'solid', 'bluehour', 'real', 'fireflies', 'moth', 'bells', 'whole', 'night', 'aurora', { habit: 'climber' }],
-  ['desert-bloom', 'Desert bloom', 'real', 'Cactus flowers in the heat', 'mix-desert', 'Desert bloom', 'vine', 'lance', 'syne', 'solid', 'goldenhour', 'real', 'pollen', 'hummingbird', 'marimba', 'dorian', 'drone', 'tide', { habit: 'bouquet' }],
-  ['seaside', 'Seaside thrift', 'real', 'Pink thrift on the cliffs', 'mix-coast', 'Seaside thrift', 'vine', 'lance', 'fraunces', 'solid', 'overcast', 'real', 'none', 'bee', 'drops', 'major', 'sea', 'tide', { habit: 'meadow' }],
-  ['olive-grove', 'Olive grove', 'real', 'Silver leaves, ripe fruit', 'olive', 'Olive grove', 'vine', 'lance', 'typewriter', 'solid', 'herbarium', 'real', 'none', 'bee', 'harp', 'dorian', 'breeze', 'drift', { habit: 'branch' }],
-  ['magnolia', 'Magnolia', 'real', 'Porcelain cups on bare wood', 'magnolia', 'Magnolia', 'vine', 'round', 'serif', 'solid', 'overcast', 'real', 'petals', 'butterfly', 'keys', 'major', 'birds', 'hush', { habit: 'branch' }],
-  ['tropic-night', 'Tropic night', 'real', 'Hibiscus and bird of paradise', 'mix-tropic', 'Tropic night', 'vine', 'fern', 'syne', 'solid', 'conservatory', 'real', 'rain', 'hummingbird', 'marimba', 'penta', 'rain', 'cavern', { habit: 'wild' }],
-  ['lavender-rows', 'Lavender rows', 'real', 'Bees in the late sun', 'lavender', 'Lavender rows', 'vine', 'lance', 'cormorant', 'solid', 'goldenhour', 'real', 'seeds', 'bee', 'pad', 'dorian', 'breeze', 'dusk', { habit: 'meadow' }],
-  ['frosted-rose', 'Frosted rose', 'real', 'Roses on the first cold morning', 'rose', 'Frosted rose', 'vine', 'lance', 'serif', 'solid', 'snowlight', 'real', 'snow', 'butterfly', 'music', 'minor', 'off', 'aurora', { habit: 'garland' }],
+  // ---- classic: the flat, drawn look: solid colour, line-inked flowers
+  ['rose-noir', 'Rose noir', 'classic', 'Red roses, blue vines, black', 'rose', 'Rose noir', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
+  ['paper', 'Paper', 'classic', 'Vermilion on warm paper', 'rose', 'Paper', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
+  ['midnight', 'Midnight', 'classic', 'Coral anemones on deep navy', 'anemone', 'Midnight', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
+  ['citrus', 'Citrus', 'classic', 'Orange suns on dark green', 'sunflower', 'Citrus', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
+  ['orchid-night', 'Orchid', 'classic', 'Magenta hibiscus, teal vines', 'hibiscus', 'Orchid', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
+  ['moss', 'Moss', 'classic', 'Pink peonies on moss', 'peony', 'Moss', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
+  ['tomato', 'Tomato', 'classic', 'Cream daisies on tomato red', 'daisy', 'Tomato', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
+  ['butter', 'Butter', 'classic', 'Crimson tulips on butter', 'tulip', 'Butter', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
+  ['blush', 'Blush', 'classic', 'Red peonies, blue leaves, blush', 'peony', 'Blush', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
+  ['mono', 'Mono', 'classic', 'Black and white', 'rose', 'Mono', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
+  ['posy', 'Posy', 'classic', 'A bit of everything, on paper', 'mixed', 'Paper', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
+  ['dahlia-dusk', 'Dahlia', 'classic', 'Peach dahlias at dusk', 'dahlia', 'Dusk', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
+  ['cobalt', 'Cobalt', 'classic', 'Cobalt poppies, orange stems', 'poppy', 'Cobalt', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
+  ['lagoon', 'Lagoon', 'classic', 'Buttercups over a dark lagoon', 'buttercup', 'Lagoon', 'vine', 'lance', 'serif', 'solid', 'flat', 'flat', 'none', 'butterfly', 'keys', 'major', 'birds', 'overworld'],
   // ---- bloom
   ['meadow', 'Spirit meadow', 'bloom', 'Wildflowers on soft green hills', 'mixed', 'Spirit meadow', 'vine', 'lance', 'fraunces', 'solid', 'hills', 'wash', 'none', 'bee', 'keys', 'major', 'birds', 'meadow'],
   ['cherry-blossom', 'Cherry blossom', 'bloom', 'Sakura on watercolour paper', 'cherry', 'Sakura', 'brush', 'round', 'serif', 'solid', 'wash', 'wash', 'petals', 'butterfly', 'music', 'hirajoshi', 'breeze', 'hush', { wind: 0.14 }],
@@ -69,6 +60,31 @@ const shownRows: T[] = [
 ];
 /** retired from the picker; ids and looks kept so saved settings and old links still resolve */
 const hiddenRows: T[] = [
+  // ---- lifelike: shaded plants, painted light
+  ['conservatory', 'Conservatory', 'real', 'Peonies and hydrangea under glass', 'mix-conservatory', 'Conservatory', 'vine', 'lance', 'fraunces', 'solid', 'conservatory', 'real', 'shafts', 'butterfly', 'keys', 'major', 'birds', 'meadow', { habit: 'wild' }],
+  ['red-velvet', 'Red velvet', 'real', 'One deep red rose, one light', 'rose', 'Red velvet', 'vine', 'lance', 'serif', 'solid', 'velvet', 'real', 'petals', 'butterfly', 'keys', 'minor', 'off', 'dusk', { habit: 'climber' }],
+  ['golden-hour', 'Golden hour', 'real', 'Sunflowers in low sun', 'mix-harvest', 'Golden hour', 'vine', 'lance', 'fraunces', 'solid', 'goldenhour', 'real', 'pollen', 'bee', 'harp', 'major', 'birds', 'meadow', { habit: 'meadow' }],
+  ['blue-hour', 'Blue hour', 'real', 'Anemones after sunset', 'mix-bluehour', 'Blue hour', 'vine', 'round', 'cormorant', 'solid', 'bluehour', 'real', 'fireflies', 'moth', 'glass', 'penta', 'night', 'aurora', { habit: 'wild' }],
+  ['herbarium', 'Herbarium', 'real', 'Pressed flowers on old paper', 'mix-herbarium', 'Herbarium', 'vine', 'fern', 'cormorant', 'solid', 'herbarium', 'real', 'none', 'ladybug', 'kalimba', 'major', 'off', 'drift', { habit: 'wild' }],
+  ['first-light', 'First light', 'real', 'Cherry branches at dawn', 'cherry', 'First light', 'vine', 'lance', 'serif', 'solid', 'overcast', 'real', 'petals', 'butterfly', 'music', 'hirajoshi', 'breeze', 'hush', { habit: 'branch' }],
+  ['white-garden', 'White garden', 'real', 'Cream roses against deep green', 'mix-white', 'White garden', 'vine', 'round', 'cormorant', 'solid', 'conservatory', 'real', 'pollen', 'butterfly', 'harp', 'major', 'birds', 'drift', { habit: 'bouquet' }],
+  ['still-life', 'Dutch still life', 'real', 'Peony and tulip by candlelight', 'mix-stilllife', 'Dutch still life', 'vine', 'lance', 'cinzel', 'solid', 'velvet', 'real', 'none', 'ladybug', 'keys', 'dorian', 'off', 'dusk', { habit: 'bouquet' }],
+  ['wisteria-arch', 'Wisteria arch', 'real', 'Hanging racemes in soft light', 'wisteria', 'Wisteria arch', 'vine', 'round', 'cormorant', 'solid', 'overcast', 'real', 'petals', 'bee', 'harp', 'penta', 'breeze', 'hush', { habit: 'trailing', bloomSize: 1.35 }],
+  ['orchid-house', 'Orchid house', 'real', 'Warm glass, humid air', 'orchid', 'Orchid house', 'vine', 'round', 'syne', 'solid', 'conservatory', 'real', 'shafts', 'dragonfly', 'marimba', 'penta', 'rain', 'tide', { habit: 'climber', bloomSize: 1.2 }],
+  ['october', 'October', 'real', 'Maple and dahlia', 'mix-october', 'October', 'vine', 'lance', 'fraunces', 'solid', 'goldenhour', 'real', 'leaves', 'ladybug', 'keys', 'dorian', 'breeze', 'overworld', { habit: 'branch' }],
+  ['alpine', 'Alpine morning', 'real', 'Gentian and buttercup', 'mix-alpine', 'Alpine morning', 'vine', 'lance', 'fraunces', 'solid', 'overcast', 'real', 'none', 'bee', 'music', 'major', 'breeze', 'meadow', { habit: 'meadow' }],
+  ['koi-pond', 'Koi pond', 'real', 'Lotus over dark water', 'lotus', 'Koi pond', 'vine', 'round', 'fraunces', 'solid', 'water', 'real', 'none', 'koi', 'glass', 'penta', 'night', 'hush', { habit: 'meadow' }],
+  ['rainy-window', 'Rainy window', 'real', 'Roses behind wet glass', 'mix-rainy', 'Rainy window', 'vine', 'round', 'serif', 'solid', 'rainglass', 'real', 'rain', 'butterfly', 'keys', 'minor', 'rain', 'dusk', { habit: 'bouquet' }],
+  ['old-forest', 'Old forest', 'real', 'Fiddleheads, toadstools, wood anemone', 'mix-woodland', 'Old forest', 'vine', 'fern', 'cinzel', 'solid', 'forest', 'real', 'lowmist', 'moth', 'kalimba', 'dorian', 'breeze', 'cavern', { habit: 'climber' }],
+  ['snowdrop', 'Snowdrop', 'real', 'First flowers through the snow', 'snowdrop', 'Snowdrop', 'vine', 'lance', 'cormorant', 'solid', 'snowlight', 'real', 'snow', 'butterfly', 'music', 'major', 'breeze', 'aurora', { habit: 'meadow' }],
+  ['midnight-moth', 'Midnight moth', 'real', 'Moonflowers open at night', 'moonflower', 'Midnight moth', 'vine', 'heart', 'cormorant', 'solid', 'bluehour', 'real', 'fireflies', 'moth', 'bells', 'whole', 'night', 'aurora', { habit: 'climber' }],
+  ['desert-bloom', 'Desert bloom', 'real', 'Cactus flowers in the heat', 'mix-desert', 'Desert bloom', 'vine', 'lance', 'syne', 'solid', 'goldenhour', 'real', 'pollen', 'hummingbird', 'marimba', 'dorian', 'drone', 'tide', { habit: 'bouquet' }],
+  ['seaside', 'Seaside thrift', 'real', 'Pink thrift on the cliffs', 'mix-coast', 'Seaside thrift', 'vine', 'lance', 'fraunces', 'solid', 'overcast', 'real', 'none', 'bee', 'drops', 'major', 'sea', 'tide', { habit: 'meadow' }],
+  ['olive-grove', 'Olive grove', 'real', 'Silver leaves, ripe fruit', 'olive', 'Olive grove', 'vine', 'lance', 'typewriter', 'solid', 'herbarium', 'real', 'none', 'bee', 'harp', 'dorian', 'breeze', 'drift', { habit: 'branch' }],
+  ['magnolia', 'Magnolia', 'real', 'Porcelain cups on bare wood', 'magnolia', 'Magnolia', 'vine', 'round', 'serif', 'solid', 'overcast', 'real', 'petals', 'butterfly', 'keys', 'major', 'birds', 'hush', { habit: 'branch' }],
+  ['tropic-night', 'Tropic night', 'real', 'Hibiscus and bird of paradise', 'mix-tropic', 'Tropic night', 'vine', 'fern', 'syne', 'solid', 'conservatory', 'real', 'rain', 'hummingbird', 'marimba', 'penta', 'rain', 'cavern', { habit: 'wild' }],
+  ['lavender-rows', 'Lavender rows', 'real', 'Bees in the late sun', 'lavender', 'Lavender rows', 'vine', 'lance', 'cormorant', 'solid', 'goldenhour', 'real', 'seeds', 'bee', 'pad', 'dorian', 'breeze', 'dusk', { habit: 'meadow' }],
+  ['frosted-rose', 'Frosted rose', 'real', 'Roses on the first cold morning', 'rose', 'Frosted rose', 'vine', 'lance', 'serif', 'solid', 'snowlight', 'real', 'snow', 'butterfly', 'music', 'minor', 'off', 'aurora', { habit: 'garland' }],
   ['sunflower-field', 'Sunflower field', 'bloom', 'Paper-cut heads on a golden hill', 'sunflower', 'Sunflower', 'brush', 'heart', 'dmserif', 'shadow', 'hills', 'cut', 'none', 'bee', 'marimba', 'major', 'birds', 'meadow', { bloomSize: 1.15 }],
   ['lavender-fields', 'Lavender fields', 'bloom', 'Rows at dusk, slow bees', 'lavender', 'Lavender field', 'vine', 'lance', 'cormorant', 'soft', 'hills', 'wash', 'none', 'bee', 'pad', 'dorian', 'breeze', 'dusk', { bloomSize: 1.1 }],
   ['dandelion-wish', 'Dandelion wish', 'bloom', 'Make a wish under the stars', 'dandelion', 'Dusk', 'wire', 'lance', 'caveat', 'soft', 'moonlit', 'flat', 'fireflies', 'butterfly', 'bells', 'penta', 'night', 'aurora'],
@@ -93,10 +109,12 @@ const hiddenRows: T[] = [
   ['sunset-drive', 'Sunset drive', 'print', 'Warm horizon, layered hills', 'mix-spring', 'Sunset', 'brush', 'lance', 'script', 'soft', 'hills', 'cut', 'none', 'butterfly', 'glass', 'major', 'drone', 'dusk']
 ];
 const palIdx = (n: string) => { const i = PALETTES.findIndex(p => p.n === n); if (i < 0) throw new Error('theme palette missing: ' + n); return i; };
+/** the picker's look is one family: solid ground, plain lettering, no weather. Named print styles keep their own finish and lettering. */
+const flatten = (t: Theme): Theme => t.group === 'print' ? t : { ...t, bg: t.bg === 'stars' ? 'stars' : 'flat', finish: 'flat', typeStyle: 'solid', ambient: 'none' };
 const toTheme = (hidden: boolean) => ([id, label, group, desc, bloom, palette, stem, leaf, font, typeStyle, bg, finish, ambient, critters, instrument, scale, ambience, score, extra]: T): Theme =>
   ({ id, label, group, desc, bloom, palette, stem, leaf, font, typeStyle, bg, finish, ambient, critters, instrument, scale, ambience, score, extra, ...(hidden ? { hidden: true } : {}) });
 /** every theme, shown and hidden (resolve saved ids against this) */
-export const THEMES: Theme[] = [...shownRows.map(toTheme(false)), ...hiddenRows.map(toTheme(true))];
+export const THEMES: Theme[] = [...shownRows.map(toTheme(false)).map(flatten), ...hiddenRows.map(toTheme(true))];
 /** the themes the picker offers, in display order */
 export const PICKER_THEMES: Theme[] = THEMES.filter(t => !t.hidden);
 export const HIDDEN_THEME_IDS: ReadonlySet<string> = new Set(THEMES.filter(t => t.hidden).map(t => t.id));

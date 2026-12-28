@@ -13,17 +13,18 @@ const F = serverFonts();
 describe('themes', () => {
   it('has unique ids, valid groups, enough variety', () => {
     const ids = new Set(THEMES.map(t => t.id)); expect(ids.size).toBe(THEMES.length); expect(THEMES.length).toBeGreaterThanOrEqual(30);
-    const groups = new Set(THEME_GROUPS.map(g => g.id)); for (const t of THEMES) expect(groups.has(t.group as never), t.id).toBe(true);
+    const groups = new Set(THEME_GROUPS.map(g => g.id)); for (const t of THEMES) expect(t.group === 'real' || groups.has(t.group as never), t.id).toBe(true);
+    expect(THEMES.filter(t => t.group === 'real').every(t => t.hidden)).toBe(true);
     for (const g of THEME_GROUPS) expect(THEMES.filter(t => t.group === (g.id as string)).length, g.id).toBeGreaterThan(0);
   });
-  it('the picker shows Lifelike first, then 21 themes in Bloom, Print, Night, Seasons; the rest stay resolvable', () => {
-    expect(THEME_GROUPS.map(g => g.label)).toEqual(['Lifelike', 'Bloom', 'Print', 'Night', 'Seasons']);
+  it('the picker shows 14 Classic themes first, then 21 in Bloom, Print, Night, Seasons; the rest stay resolvable', () => {
+    expect(THEME_GROUPS.map(g => g.label)).toEqual(['Classic', 'Bloom', 'Print', 'Night', 'Seasons']);
     const by = (g: string) => PICKER_THEMES.filter(t => t.group === g).map(t => t.id);
     expect(by('bloom')).toEqual(['meadow', 'cherry-blossom', 'poppy-field', 'spring-tulips', 'hibiscus-tropics']);
     expect(by('print')).toEqual(['woodblock', 'cyanotype', 'risograph', 'matisse', 'botanical-plate', 'typewriter']);
     expect(by('night')).toEqual(['rose-garden', 'lotus-pond', 'dark-academia', 'starfield', 'night-market']);
     expect(by('seasons')).toEqual(['autumn-maple', 'mushroom-grove', 'pine-forest', 'winter-night', 'coral-reef']);
-    expect(by('real')).toHaveLength(24); expect(PICKER_THEMES.length).toBe(21 + 24); expect(HIDDEN_THEME_IDS.size).toBe(THEMES.length - 45);
+    expect(by('classic')).toHaveLength(14); expect(by('real')).toHaveLength(0); expect(PICKER_THEMES.length).toBe(21 + 14); expect(HIDDEN_THEME_IDS.size).toBe(THEMES.length - 35);
     for (const id of ['sunflower-field', 'candy-land', 'crystal-cave', 'sunset-drive']) { expect(themeById(id)?.hidden, id).toBe(true); expect(HIDDEN_THEME_IDS.has(id)).toBe(true); }
   });
   it('no shown theme leans on a hidden lettering, background, font or weather', () => {
