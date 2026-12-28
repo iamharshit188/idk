@@ -82,6 +82,14 @@ try {
     await p.keyboard.press('Enter'); eq(await n(), 0, 'cleared'); await p.keyboard.press('Control+z'); eq(await n(), 2, 'undone'); await waitText(p, 'bed');
     await p.keyboard.press('Enter'); eq(await p.evaluate(() => localStorage.getItem('tgn.planted')), '[]');
   });
+  await check('a share link carries the planted flowers to another visitor without a warning on arrival', async () => {
+    await p.keyboard.type('give'); await p.mouse.dblclick(250, 560); await p.mouse.dblclick(980, 180); await p.click('[data-testid=act-share]');
+    const link = await p.inputValue('[data-testid=share-page]'); const c2 = await browser.newContext({ viewport: { width: 1280, height: 800 } }), q = await c2.newPage();
+    await c2.addInitScript(() => localStorage.setItem('tgn.text', 'mine')); await q.goto(link); await q.waitForSelector('[data-testid=studio][data-ready="1"]');
+    eq(await q.evaluate(() => window.__tg.app.planted.length), 2, 'flowers arrived'); eq(await q.evaluate(() => localStorage.getItem('tgn.planted')), null, 'not saved over the visitor');
+    ok(!/shared garden/i.test(await q.textContent('[data-testid=toast]') ?? ''), 'no warning'); await q.waitForTimeout(1500); if (process.env.SHOT) await q.screenshot({ path: process.env.SHOT });
+    await c2.close(); await p.keyboard.press('Escape'); await p.keyboard.press('Enter');
+  });
   await check('every style option applies and persists across reload', async () => {
     await p.keyboard.type('styles'); await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-style]'); await openAll(p);
     for (const id of ['blooms-lotus', 'stems-brush', 'leaves-fern', 'font-heavy', 'lettering-riso', 'background-stars', 'weather-snow', 'visitors-bee']) await p.click(`[data-testid="${id}"]`);
