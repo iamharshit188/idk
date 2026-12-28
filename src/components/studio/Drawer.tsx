@@ -81,6 +81,9 @@ export const Drawer = memo(function Drawer(p: DrawerProps) {
     const id = requestAnimationFrame(() => { if (!box.contains(document.activeElement)) document.getElementById('tab-' + tabRef.current)?.focus({ preventScroll: true }); });
     return () => { cancelAnimationFrame(id); const f = from.current; from.current = null; if (kb && f?.isConnected && (!document.activeElement || document.activeElement === document.body || box.contains(document.activeElement))) f.focus({ preventScroll: true }); };
   }, [p.open]);
+  // the panel can be switched from the toolbar while open: a focus ring left on the old tab moves to the new one
+  useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }); }, [p.tab]);
+  useEffect(() => { const a = document.activeElement; if (p.open && a?.getAttribute('role') === 'tab' && el.current?.contains(a) && a.id !== 'tab-' + p.tab) document.getElementById('tab-' + p.tab)?.focus({ preventScroll: true }); }, [p.tab, p.open]);
   const trap = (e: React.KeyboardEvent) => {
     if (e.key !== 'Tab' || !el.current) return; const f = [...el.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(x => x.tabIndex >= 0 && x.getClientRects().length > 0 && !x.closest('[inert]')); if (!f.length) return;
     const first = f[0], last = f[f.length - 1], a = document.activeElement;

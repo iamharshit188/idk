@@ -13,7 +13,7 @@ import { clientFonts, loadFont, warmParser } from '@/lib/platform/fonts-client';
 import { LiveClient, randomName, type Roster } from '@/lib/live/client';
 import { lastWord } from '@/lib/app/history';
 import { clientTier } from '@/lib/platform/tier';
-import { loadGallery, loadSettings, loadText, saveGallery, saveSettings, saveText, type GalleryItem } from '@/lib/platform/storage';
+import { loadGallery, loadPlanted, loadSettings, loadText, saveGallery, savePlanted, saveSettings, saveText, type GalleryItem } from '@/lib/platform/storage';
 import { Drawer, MOUSE_MODES, type Tab } from '@/components/studio/Drawer';
 import { HelpDialog } from '@/components/studio/HelpDialog';
 import { printPixels, svgToPrintPng, type PaperId } from '@/lib/export/print';
@@ -47,7 +47,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const [kSeen, setKSeen] = useState(false); if (mode === 'kinetic' && !kSeen) setKSeen(true);
   const [drawer, setDrawer] = useState(false), [tab, setTab] = useState<Tab>('themes'), [help, setHelp] = useState(false), [mouse, setMouseState] = useState<MouseMode>('play'), [saver, setSaverState] = useState(false);
   const [zen, setZenState] = useState<{ set: ZenSet; pace: number; q: { text: string; by?: string; n: number } | null }>({ set: 'calm', pace: 1, q: null });
-  const [text, setText] = useState(''), [ready, setReady] = useState(false), [toastMsg, setToast] = useState(''), [canReplay, setCanReplay] = useState(false), [replaying, setReplaying] = useState(false), [coarse, setCoarse] = useState(false);
+  const [text, setText] = useState(''), [ready, setReady] = useState(false), [toastMsg, setToast] = useState(''), [toastOn, setToastOn] = useState(false), [canReplay, setCanReplay] = useState(false), [replaying, setReplaying] = useState(false), [coarse, setCoarse] = useState(false);
   const [gallery, setGallery] = useState<GalleryItem[]>([]), [deleted, setDeleted] = useState<{ item: GalleryItem; at: number } | null>(null);
   /** a shared /g/ page: nothing is written over the visitor's own garden until they choose Keep */
   const [shared, setShared] = useState(false), sharedWarned = useRef(false);
@@ -62,7 +62,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const setMouse = useCallback((m: MouseMode) => { setMouseState(m); lsSet('tgn.mouse', m); const a = appRef.current; if (a) { a.mouse = m; if (m === 'off') a.leave(); } }, []);
   const setSaver = useCallback((v: boolean) => { setSaverState(v); lsSet('tgn.saver', v ? '1' : '0'); if (appRef.current) { appRef.current.saver = v; appRef.current.saverChosen = true; } }, []);
 
-  const toast = useCallback((m: string) => { setToast(m); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 2600); }, []);
+  const toast = useCallback((m: string) => { setToast(m); setToastOn(true); if (toastTimer.current) clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => { setToastOn(false); toastTimer.current = setTimeout(() => setToast(''), 300); }, 2600); }, []);
   /** on a shared page that is not kept, say once that edits stay on this page */
   const sharedNote = useCallback(() => { if (persist.current || sharedWarned.current) return; sharedWarned.current = true; toast('Shared garden: changes are not saved here. To keep it, open Save and choose Keep this garden'); }, [toast]);
   const set = useCallback((p: Partial<Settings>, keep = true) => {
@@ -87,13 +87,13 @@ export default function Studio({ initial }: { initial?: { text: string; settings
       const t = app.text(); setText(t); setCanReplay(app.rec.length > 0);
       if (modeRef.current === 'garden' && !app.replaying) { if (persist.current) saveText(t); else if (t !== (initial?.text ?? '')) sharedNote(); }
       if (sayTimer.current) clearTimeout(sayTimer.current); sayTimer.current = setTimeout(() => { const w = modeRef.current === 'garden' ? lastWord(t) : ''; if (w !== lastSaid) { lastSaid = w; setSaid(w); } }, 700);
-    }, toast });
+    }, toast, planted: () => { if (persist.current) savePlanted(app.plantedRel()); else sharedNote(); } });
     appRef.current = app; window.__tg = { app, text: () => app.text(), settings: () => app.s };
     { const m = lsGet('tgn.mouse'); if (m === 'play' || m === 'draw' || m === 'off') { app.mouse = m; setMouseState(m); } const sv = lsGet('tgn.saver'); app.saverChosen = sv === '1' || sv === '0'; if (sv === '1' || (sv === null && tier === 'low')) { app.saver = true; setSaverState(true); } /* a weak device starts with the saver on; a stored choice always wins */ const zs = lsGet('tgn.zen'); if (zs && (ZEN_SETS as readonly string[]).includes(zs)) setZenState(z => ({ ...z, set: zs as ZenSet })); }
     setGallery(loadGallery()); const nm = lsGet('tgn.name') || randomName(); setLiveState(l => ({ ...l, name: nm, room: lsGet('tgn.room') || 'garden', on: lsGet('tgn.live') ? lsGet('tgn.live') === '1' : LIVE_DEFAULT, shareTyping: lsGet('tgn.share') === '1' }));
     const size = () => { const st = stage.current!; app.resize(st.clientWidth, st.clientHeight, Math.min(2, window.devicePixelRatio || 1)); };
     size(); if (tier === 'low') app.startLow(); ro = new ResizeObserver(size); ro.observe(stage.current!);
-    loadFont(clientFonts, base.font).then(() => { if (cancelled) return; size(); app.setText(initial ? initial.text : loadText(), true); app.start(); setReady(true); });
+    loadFont(clientFonts, base.font).then(() => { if (cancelled) return; size(); app.setText(initial ? initial.text : loadText(), true); if (!initial) app.setPlanted(loadPlanted()); app.start(); setReady(true); });
     const vv = window.visualViewport, root = document.documentElement; const onVv = () => { if (vv) { if (Math.abs(vv.scale - 1) > 0.01) { root.classList.remove('kb'); return; } /* pinch-zoomed: leave the layout alone */ root.style.setProperty('--vvh', vv.height + 'px'); root.style.setProperty('--vvt', vv.offsetTop + 'px'); root.classList.toggle('kb', window.innerHeight - vv.height > 140); } };
     vv?.addEventListener('resize', onVv); vv?.addEventListener('scroll', onVv); onVv();
     const mq = window.matchMedia('(pointer:coarse)'); setCoarse(mq.matches);
@@ -179,13 +179,13 @@ export default function Studio({ initial }: { initial?: { text: string; settings
   const saveSvg = () => { const app = appRef.current; if (!app || !app.text().trim()) { toast('Type something first'); return; } const svg = renderGardenSvg(clientFonts, app.text(), sRef.current, { width: Math.round(app.W), height: Math.round(app.H), planted: app.plantedRel() }); download(new Blob([svg], { type: 'image/svg+xml' }), 'grapotapy.svg'); toast('SVG saved'); };
   const linkFor = (t: string, st: Settings) => `${location.origin}/g/${encodeGarden(t, st)}`;
   const copy = async (url: string) => { try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { window.prompt('Copy this link', url); } };
-  const saveCurrent = () => { const app = appRef.current; if (!app || !app.text().trim()) return; const item: GalleryItem = { id: Date.now().toString(36), text: app.text(), settings: sRef.current, thumb: app.thumb(), at: Date.now() }; const g = [item, ...gallery].slice(0, 40); if (!saveGallery(g)) { toast('Not saved: this browser\'s storage is full. Delete a saved garden and try again'); return; } setGallery(g); toast('Saved to gallery'); };
-  const openItem = (g: GalleryItem) => { const app = appRef.current; set(g.settings); const had = app ? app.load(g.text) : false; setDrawer(false); toast(had ? 'Opened. Ctrl+Z brings back your text' : 'Opened'); };
+  const saveCurrent = () => { const app = appRef.current; if (!app || !app.text().trim()) return; const item: GalleryItem = { id: Date.now().toString(36), text: app.text(), settings: sRef.current, thumb: app.thumb(), at: Date.now(), planted: app.plantedRel() }; const g = [item, ...gallery].slice(0, 40); if (!saveGallery(g)) { toast('Not saved: this browser\'s storage is full. Delete a saved garden and try again'); return; } setGallery(g); toast('Saved to gallery'); };
+  const openItem = (g: GalleryItem) => { const app = appRef.current; set(g.settings); const had = app ? app.load(g.text, false, g.planted) : false; setDrawer(false); toast(had ? 'Opened. Ctrl+Z brings back your text' : 'Opened'); };
   const removeItem = (id: string) => { const item = gallery.find(x => x.id === id); const g = gallery.filter(x => x.id !== id); setGallery(g); saveGallery(g); if (item) { setDeleted({ item, at: gallery.indexOf(item) }); toast('Deleted. Undo is in the gallery'); } };
   const undoDelete = () => { const d = deleted; if (!d) return; const g = [...gallery]; g.splice(Math.min(d.at, g.length), 0, d.item); if (!saveGallery(g.slice(0, 40))) { toast('Could not restore: storage is full'); return; } setGallery(g.slice(0, 40)); setDeleted(null); toast('Restored to gallery'); };
-  const keepShared = () => { const app = appRef.current; persist.current = true; setShared(false); saveSettings(sRef.current); if (app) saveText(app.text()); toast('Kept: this garden is now yours on this device'); };
+  const keepShared = () => { const app = appRef.current; persist.current = true; setShared(false); saveSettings(sRef.current); if (app) { saveText(app.text()); savePlanted(app.plantedRel()); } toast('Kept: this garden is now yours on this device'); };
   const doReplay = () => { const app = appRef.current; if (!app || app.replaying) return; setReplaying(true); app.replay(() => setReplaying(false)); };
-  const exitZen = () => { appRef.current?.zen(false); setMode('garden'); setZenState(z => ({ ...z, q: null })); const app = appRef.current, z = zenSave.current; zenSave.current = null; if (z) set(z.s, false); if (app) app.setText(z ? z.text : loadText(), true); };
+  const exitZen = () => { appRef.current?.zen(false); setMode('garden'); setZenState(z => ({ ...z, q: null })); const app = appRef.current, z = zenSave.current; zenSave.current = null; if (z) set(z.s, false); if (app) app.setText(z ? z.text : loadText(), true); requestAnimationFrame(() => ta.current?.focus({ preventScroll: true })); };
   const startZen = (set_: ZenSet, pace: number) => { const app = appRef.current; if (!app) return; app.zen(true, (i, qt) => { zenIdx.current = i; setZenState(z => ({ ...z, q: { text: qt.text, by: qt.by, n: i + 1 } })); set({ palette: ZEN_PALETTES[i % ZEN_PALETTES.length] }, false); }, { quotes: quotesFor(set_, zenSeed.current), pace }); };
   const zenSeed = useRef(Math.floor(Math.random() * 1e6));
   const enterZen = () => { const app = appRef.current; if (!app) return; zenSave.current = { s: { ...sRef.current }, text: app.text() }; setDrawer(false); setMode('zen'); modeRef.current = 'zen'; if (sRef.current.bg !== 'voxel') set({ bg: 'voxel', finish: 'cut' }, false); startZen(zen.set, zen.pace); };
@@ -222,8 +222,8 @@ export default function Studio({ initial }: { initial?: { text: string; settings
           {mode === 'garden' && live.on && <span className="peers-badge" title={connected ? 'Relay connected' : 'Relay offline: only tabs in this browser'} data-testid="peer-count" data-connected={connected ? '1' : '0'}>{Object.keys(peers).length + 1} here</span>}
           {mode === 'poster' && <button className="topbtn" onClick={() => openTab('palette')} aria-expanded={shownTab === 'palette'} aria-label="Colours" data-testid="act-settings"><Ic.Drop /><span className="bl">Colours</span></button>}
           {mode === 'zen'
-            ? <button className="topbtn" onClick={exitZen} data-testid="zen-exit">Exit zen</button>
-            : <button className="iconbtn helpbtn" onClick={() => setHelp(true)} aria-label="Help and keys" title="How it works (?)" data-testid="act-help">?</button>}
+            ? <button key="zen-exit" className="topbtn" onClick={exitZen} data-testid="zen-exit">Exit zen</button>
+            : <button key="help" className="iconbtn helpbtn" onClick={() => setHelp(true)} aria-label="Help and keys" title="How it works (?)" data-testid="act-help">?</button>}
         </div>
       </header>
 
@@ -270,7 +270,7 @@ export default function Studio({ initial }: { initial?: { text: string; settings
 
       <Drawer open={!!shownTab} tab={tab} setTab={setTab} s={s} set={set} links={links} gallery={gallery} deleted={deleted?.item ?? null} shared={shared} canSave={hasText}
         live={liveView} setLive={setLive} mouse={mouse} setMouse={setMouse} saver={saver} setSaver={setSaver} {...dh} />
-      <div className={'toast' + (toastMsg ? ' show' : '')} role="status" aria-live="polite" data-testid="toast">{toastMsg}</div>
+      <div className={'toast' + (toastOn ? ' show' : '')} role="status" aria-live="polite" data-testid="toast">{toastMsg}</div>
     </div>
   );
 }

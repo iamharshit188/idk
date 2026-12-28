@@ -2,7 +2,7 @@ import { CanvasBackend } from '@/engine/draw/backend';
 import { Ambient, Fauna } from '@/engine/draw/fauna';
 import { drawBackground, Renderer, STATIC_BG } from '@/engine/draw/render';
 import { MAX_LETTERS, Scene } from '@/engine/garden/scene';
-import { drawPlanted, type Planted, type PlantedRel } from '@/engine/garden/planted';
+import { drawPlanted, grownAt, type Planted, type PlantedRel } from '@/engine/garden/planted';
 import { resolvePalette } from '@/engine/config/theme';
 import type { FontStore } from '@/engine/core/fonts';
 import type { Settings } from '@/engine/config/settings';
@@ -44,7 +44,7 @@ export function frameGate(quiet: boolean, capped: boolean, idleMs: number): numb
 /** what the mouse does on the canvas: summon visitors and plant roses, draw a trail of flowers, or nothing at all */
 export type MouseMode = 'play' | 'draw' | 'off';
 export interface Peer { x: number; y: number; hidden: boolean; seen: number; ox: number; oy: number }
-export interface AppHooks { change?: () => void; toast?: (m: string) => void }
+export interface AppHooks { change?: () => void; toast?: (m: string) => void; /** the planted or drawn flowers changed (never fired by Zen or a replay, whose flowers are borrowed) */ planted?: () => void }
 
 export const QUOTES = ['grow something', 'slow is smooth', 'bloom where you type', 'small things, tended', 'wild and gentle', 'be a garden', 'rooted and reaching', 'soft power', 'make room for spring', 'every word a seed'];
 
@@ -57,6 +57,9 @@ export class GardenApp {
   rec: RecEv[] = []; private recT0 = 0; private recBase = ''; replaying = false; private replayTimers: ReturnType<typeof setTimeout>[] = [];
   /** text undo/redo: letters of one word, a run of backspaces, a clear, a whole-text replace are one step each */
   hist = new History<string>(100, 60000);
+  /** the flowers that go with the text on the other side of the last clear or open, so undoing it brings them back too */
+  private swap: { from: string; to: string; p: PlantedRel[] } | null = null;
+  private zenKept: PlantedRel[] = [];
   private keyAt = -1e9; private lastSend = 0; zenOn = false; private zenTimer: ReturnType<typeof setTimeout> | null = null; private zenQ = 0;
   reduced = false; frames = 0; shareTyping = false;
   mouse: MouseMode = 'play'; saver = false; private scale = 1;
@@ -93,7 +96,15 @@ export class GardenApp {
   }
   setText(t: string, instant = true) { this.scene.clear(); const now = this.now(); for (const ch of [...t].slice(0, MAX_LETTERS)) this.scene.add(ch, instant ? now - 4000 : now); this.scene.relayout(true); this.hooks.change?.(); }
   /** replace the whole garden as one undoable step (opening a saved garden); returns whether there was text to restore */
-  load(t: string, instant = false) { const had = this.text(); if (had !== t) { this.hist.push(had); this.record({ t: this.now(), k: 's', ch: t }, had); } this.setText(t, instant); return !!had.trim() && had !== t; }
+  load(t: string, instant = false, planted?: readonly PlantedRel[]) {
+    const had = this.text(), flowers = this.plantedRel();
+    if (had !== t) { this.hist.push(had); this.record({ t: this.now(), k: 's', ch: t }, had); }
+    if (planted || flowers.length) { this.swap = { from: t, to: had, p: flowers }; this.setPlanted(planted ?? []); }
+    this.setText(t, instant); return !!had.trim() && had !== t;
+  }
+  /** replace the planted and drawn flowers with saved ones, fully grown */
+  setPlanted(list: readonly PlantedRel[]) { this.planted = grownAt(list, this.W || 1, this.H || 1); this.plantedChanged(); }
+  private plantedChanged() { if (!this.replaying && !this.zenOn) this.hooks.planted?.(); }
   resize(w: number, h: number, dpr: number) {
     const oW = this.W, oH = this.H;
     this.W = Math.max(1, Math.floor(w)); this.H = Math.max(1, Math.floor(h)); this.dpr = dpr;
@@ -155,8 +166,9 @@ export class GardenApp {
   backspace(remote = false, silent = false) { this.wake(); const now = this.now(); if (!this.scene.active().length) return; const before = this.text(); this.scene.wither(now); this.keyAt = now; if (!silent) { this.hist.push(before, 'b', now); this.record({ t: now, k: 'b' }, before); } this.sound.event('wither'); if (this.broadcasts(remote, silent)) this.live?.send('t', { k: 'b' }); this.hooks.change?.(); }
   clear(remote = false, silent = false) {
     if (!remote) this.sound.event('clear'); const had = this.text();
-    if (had && (!silent || remote)) { this.hist.push(had); this.hooks.toast?.(remote ? 'Cleared by someone in the room. Ctrl+Z restores' : 'Cleared. Ctrl+Z restores'); }
-    if (this.reduced || !this.running) this.scene.clear(); else this.scene.witherAll(this.now()); this.planted = []; this.fauna.clear(); if (!silent) this.record({ t: this.now(), k: 'x' }, had); if (this.broadcasts(remote, silent)) this.live?.send('t', { k: 'x' }); this.hooks.change?.();
+    const flowers = this.plantedRel();
+    if ((had || flowers.length) && (!silent || remote)) { this.hist.push(had); if (flowers.length) this.swap = { from: '', to: had, p: flowers }; this.hooks.toast?.(remote ? 'Cleared by someone in the room. Ctrl+Z restores' : 'Cleared. Ctrl+Z restores'); }
+    if (this.reduced || !this.running) this.scene.clear(); else this.scene.witherAll(this.now()); this.planted = []; this.plantedChanged(); this.fauna.clear(); if (!silent) this.record({ t: this.now(), k: 'x' }, had); if (this.broadcasts(remote, silent)) this.live?.send('t', { k: 'x' }); this.hooks.change?.();
   }
   /** only our own, real keystrokes reach the room: never Zen's quotes, a replay, or letters a peer sent us */
   private broadcasts(remote: boolean, silent: boolean) { return !remote && !silent && this.shareTyping && !this.zenOn && !this.replaying; }
@@ -173,16 +185,16 @@ export class GardenApp {
   click(x: number, y: number) { if (this.mouse !== 'play') return; this.wake(); this.sound.event('visitor'); this.fauna.spawn(this.s.critters, x, y, this.W, this.H, this.rend.perch, this.now()); }
   /** primary press: in draw mode it starts a trail, in play mode a double press plants a rose */
   press(x: number, y: number, double: boolean) {
-    this.wake(); if (this.mouse === 'off') return;
+    this.wake(); if (this.mouse === 'off' || this.replaying) return;
     if (this.mouse === 'draw') { this.drawLast = [x, y]; this.sprout(x, y); return; }
     if (double) this.plant(x, y); else this.click(x, y);
   }
   release() { this.drawLast = null; }
   /** drawing: a small flower every few pixels along the drag */
   private drawTo(x: number, y: number) { const l = this.drawLast; if (!l) return; if (Math.hypot(x - l[0], y - l[1]) < Math.max(26, (this.scene.Sd || 100) * 0.11)) return; this.drawLast = [x, y]; this.sprout(x, y); }
-  private sprout(x: number, y: number) { this.sound.event('plant'); if (this.planted.length >= 48) this.planted.shift(); const seed = (Math.random() * 1e9) | 0; this.planted.push({ x, y, s: seed, born: this.now(), k: 0.42 + (seed % 100) / 100 * 0.18 }); }
+  private sprout(x: number, y: number) { this.sound.event('plant'); if (this.planted.length >= 48) this.planted.shift(); const seed = (Math.random() * 1e9) | 0; this.planted.push({ x, y, s: seed, born: this.now(), k: 0.42 + (seed % 100) / 100 * 0.18 }); this.plantedChanged(); }
   plant(x: number, y: number, seed = (Math.random() * 1e9) | 0, remote = false) {
-    this.wake(); this.sound.event('plant'); if (this.planted.length >= 40) this.planted.shift(); this.planted.push({ x, y, s: seed, born: this.now() });
+    this.wake(); this.sound.event('plant'); if (this.planted.length >= 40) this.planted.shift(); this.planted.push({ x, y, s: seed, born: this.now() }); this.plantedChanged();
     if (!remote) this.live?.send('r', { x: x / this.W, y: y / this.H, s: seed });
   }
   /** apply a relayed live message */
@@ -212,12 +224,18 @@ export class GardenApp {
   /** go to a text from the history: grow or wither the difference when one is a prefix of the other, otherwise regrow it */
   private restore(t: string) {
     const cur = this.text(), now = this.now(), a = [...cur], b = [...t]; this.record({ t: now, k: 's', ch: t }, cur); this.wake(); this.keyAt = now;
+    const w = this.swap; if (w && w.from === cur && w.to === t) { this.swap = { from: t, to: cur, p: this.plantedRel() }; this.setPlanted(w.p); }
     if (t.startsWith(cur)) { const n = b.length - a.length; for (const ch of b.slice(a.length)) this.scene.add(ch, n > 1 ? now - 600 : now); if (n > 1) this.scene.settle(a.length); this.hooks.change?.(); }
     else if (cur.startsWith(t)) { for (let i = b.length; i < a.length; i++) this.scene.wither(now); this.hooks.change?.(); }
     else this.setText(t, false);
   }
   zen(on: boolean, onQuote?: (i: number, q: ZenQuote) => void, o: { quotes?: ZenQuote[]; pace?: number } = {}) {
-    this.zenOn = on; if (this.zenTimer) clearTimeout(this.zenTimer); this.zenTimer = null; if (!on) return;
+    // the visitor's own flowers step aside while Zen runs, and come back when it ends
+    if (on && !this.zenOn) this.zenKept = this.plantedRel();
+    const leaving = !on && this.zenOn;
+    this.zenOn = on; if (this.zenTimer) clearTimeout(this.zenTimer); this.zenTimer = null;
+    if (leaving) this.planted = grownAt(this.zenKept, this.W || 1, this.H || 1);
+    if (!on) return;
     this.scene.clear(); this.planted = []; this.zenQ = 0; const list = o.quotes?.length ? o.quotes : [{ text: QUOTES[0] }], pace = Math.max(0.4, Math.min(3, o.pace ?? 1));
     const run = () => {
       if (!this.zenOn) return; const quote = list[this.zenQ % list.length], q = [...quote.text]; onQuote?.(this.zenQ++, quote); let i = 0;

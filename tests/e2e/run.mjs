@@ -74,6 +74,14 @@ try {
   });
 
   console.log('styles and persistence');
+  await check('planted flowers survive a reload, step aside for Zen, and come back with Ctrl+Z after a clear', async () => {
+    const n = () => p.evaluate(() => window.__tg.app.planted.length);
+    await p.keyboard.type('bed'); await p.mouse.dblclick(200, 180); await p.mouse.dblclick(1000, 220); eq(await n(), 2);
+    await p.reload(); await p.waitForSelector('[data-testid=studio][data-ready="1"]'); eq(await n(), 2, 'after reload');
+    await p.click('[data-testid=mode-zen]'); eq(await n(), 0, 'zen'); await p.click('[data-testid=zen-exit]'); eq(await n(), 2, 'after zen');
+    await p.keyboard.press('Enter'); eq(await n(), 0, 'cleared'); await p.keyboard.press('Control+z'); eq(await n(), 2, 'undone'); await waitText(p, 'bed');
+    await p.keyboard.press('Enter'); eq(await p.evaluate(() => localStorage.getItem('tgn.planted')), '[]');
+  });
   await check('every style option applies and persists across reload', async () => {
     await p.keyboard.type('styles'); await p.click('[data-testid=act-settings]'); await p.click('[data-testid=tab-style]'); await openAll(p);
     for (const id of ['blooms-lotus', 'stems-brush', 'leaves-fern', 'font-heavy', 'lettering-riso', 'background-stars', 'weather-snow', 'visitors-bee']) await p.click(`[data-testid="${id}"]`);
