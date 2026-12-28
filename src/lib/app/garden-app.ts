@@ -249,6 +249,8 @@ export class GardenApp {
     const dt = Math.max(0, Math.min(64, t - (this.last || t))); this.last = t; this.frames++; if (this.W) this.fit();
     const s = this.s, g = this.g, B = this.B, sc = this.scene; if (!this.W) return;
     const e = this.dpr * this.scale; g.setTransform(e, 0, 0, e, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, this.W, this.H); B.beginFrame();
+    // painting a finished flower costs about what drawing it does, once: give it a third of a usual frame, so a slow device is not left drawing paths for seconds
+    B.stillBudget = Math.max(10, this.ema * 0.35);
     sc.step(t, dt); const C = resolvePalette(s);
     if (!s.transparent && STATIC_BG.has(s.bg)) this.drawStaticBg(C, e); else drawBackground(B, s.bg, C, this.W, this.H, t, s.transparent);
     const near = s.lean && this.mouse !== 'off' && !this.reduced && this.pointer ? (() => { const p = this.pointer!; return [p.x, p.y] as [number, number]; }) : undefined;

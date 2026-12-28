@@ -25,10 +25,14 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#1B201D', colorScheme: 'dark' };
 
+/** the same versioned URL the canvas fetches (fonts-client), so a file that serves both is downloaded once */
+const font = (name: string) => `/fonts/${name}.woff?v=${process.env.NEXT_PUBLIC_FONT_V ?? '0'}`;
+const face = (family: string, name: string) => `@font-face{font-family:"${family}";src:url(${font(name)}) format("woff");font-display:swap}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <head><link rel="preload" href={`/fonts/serif.woff?v=${process.env.NEXT_PUBLIC_FONT_V ?? '0'}`} as="fetch" crossOrigin="anonymous" /></head>
+      <head><link rel="preload" href={font('serif')} as="fetch" crossOrigin="anonymous" /><style dangerouslySetInnerHTML={{ __html: face('TG Mono', 'mono') + face('TG Serif', 'serif') }} /></head>
       <body>{children}</body>
     </html>
   );
