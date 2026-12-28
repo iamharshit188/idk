@@ -95,3 +95,6 @@ export function typedFreq(id: ScoreKey, bar: number, ch: string): number {
   const c = ch.toLowerCase().codePointAt(0) || 0, frac = c >= 97 && c <= 122 ? (c - 97) / 26 : ((c * 7) % 26) / 26;
   return degFreq(def, cand[Math.min(cand.length - 1, Math.floor(frac * cand.length))]);
 }
+
+/** slider position to gain: squared below the default position `mid` (ears are logarithmic, so a straight line leaves the quiet half doing almost nothing), unchanged from there up */
+export const taper = (v: number, mid: number) => (v < mid ? (v * v) / mid : v);

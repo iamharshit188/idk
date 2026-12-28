@@ -1,4 +1,4 @@
-import { chordDegrees, degFreq, degreeFor, freqFor, isScore, OCTAVE_MUL, planBar, ROOT_HZ, SCALE_STEPS, SCORE_DEFS, typedFreq, type ScoreKey } from '@/lib/audio/music';
+import { chordDegrees, degFreq, degreeFor, freqFor, isScore, OCTAVE_MUL, planBar, ROOT_HZ, SCALE_STEPS, SCORE_DEFS, taper, typedFreq, type ScoreKey } from '@/lib/audio/music';
 import type { AmbienceId, InstrumentId, ScaleId, ScoreId } from '@/engine/config/settings';
 
 export interface SoundCfg { sound: boolean; volume: number; instrument: InstrumentId; scale: ScaleId; ambience: AmbienceId; sfx: boolean; score: ScoreId; /** a note for every key (default on) */ typing?: boolean; /** the score plays (default on); false pauses it without losing the choice */ music?: boolean }
@@ -24,11 +24,12 @@ export class Sound {
   private rest() { if (this.nap) { clearTimeout(this.nap); this.nap = null; } if (this.active || !this.ctx || this.factory) return; this.nap = setTimeout(() => { if (!this.active && this.ctx instanceof AudioContext && this.ctx.state === 'running') void this.ctx.suspend(); }, 4500); }
   constructor(private factory?: () => Ctx) {}
   private get active() { return this.on && !this.muted; }
+  private level() { return this.active ? 0.85 * taper(this.volume, 0.6) : 0; }
   /** silence everything (used while another mode, like Kinetic, owns the speakers); settings are kept */
-  mute(m: boolean) { if (m === this.muted) return; this.muted = m; if (this.ctx) { this.master.gain.setTargetAtTime(this.active ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); if (this.active) this.ensure(); this.syncAmbience(); this.syncScore(); this.rest(); } }
+  mute(m: boolean) { if (m === this.muted) return; this.muted = m; if (this.ctx) { this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.05); if (this.active) this.ensure(); this.syncAmbience(); this.syncScore(); this.rest(); } }
   configure(c: SoundCfg) {
     const was = this.on; this.on = c.sound; this.volume = c.volume; this.instrument = c.instrument; this.scale = c.scale; this.ambience = c.ambience; this.sfx = c.sfx; this.score = c.score; this.typing = c.typing ?? true; this.music = c.music ?? true;
-    if (this.ctx) { this.master.gain.setTargetAtTime(this.active ? 0.85 * this.volume : 0, this.ctx.currentTime, 0.05); if (this.active) this.ensure(); this.syncAmbience(); this.syncScore(); this.rest(); }
+    if (this.ctx) { this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.05); if (this.active) this.ensure(); this.syncAmbience(); this.syncScore(); this.rest(); }
     else if (this.on && !was) this.ensure();
   }
   private ensure(): Ctx | null {
@@ -40,7 +41,7 @@ export class Sound {
         const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!AC) return null;
         c = new AC();
       }
-      this.master = c.createGain(); this.master.gain.value = this.active ? 0.85 * this.volume : 0;
+      this.master = c.createGain(); this.master.gain.value = this.level();
       const tone = c.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 8200; tone.Q.value = 0.4;
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -22; comp.knee.value = 18; comp.ratio.value = 6; comp.attack.value = 0.012; comp.release.value = 0.35;
       this.master.connect(tone).connect(comp).connect(c.destination);

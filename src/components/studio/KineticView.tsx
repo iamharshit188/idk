@@ -14,6 +14,7 @@ import { LyricsPanel } from '@/components/studio/kinetic/LyricsPanel';
 import { WordOverlay, type HitSet } from '@/components/studio/kinetic/WordOverlay';
 import { foldBpm, loadTrack, type Track } from '@/components/studio/kinetic/track';
 import { Beat, PATTERNS, type PlayId, type Vary } from '@/lib/audio/beat';
+import { taper } from '@/lib/audio/music';
 import { clientFonts, loadFont } from '@/lib/platform/fonts-client';
 import { loadKinetic, saveKinetic } from '@/lib/platform/kstorage';
 import { Btn, Chips, Section, Slider } from '@/components/ui/controls';
@@ -287,7 +288,7 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
       const ks = kRef.current, wp = warpRef.current, mark = markFor(licRef.current), vol = ks.volume;
       await Promise.all([font, 'mono' as const, ...(tpl.extra ?? [])].map(f => loadFont(clientFonts, f))); if (!alive.current) return true;
       const steps: { at: number; run: () => void }[] = [], audio = !wantAudio ? null : await renderAudio(len, ctx => {
-        if (T) { const g = ctx.createGain(), cp = ctx.createDynamicsCompressor(), s = ctx.createBufferSource(); cp.threshold.value = -3; cp.knee.value = 8; cp.ratio.value = 2; cp.attack.value = 0.002; cp.release.value = 0.2; g.gain.value = vol * 0.9; s.buffer = T.buffer; s.connect(g).connect(cp).connect(ctx.destination); s.start(0); }
+        if (T) { const g = ctx.createGain(), cp = ctx.createDynamicsCompressor(), s = ctx.createBufferSource(); cp.threshold.value = -3; cp.knee.value = 8; cp.ratio.value = 2; cp.attack.value = 0.002; cp.release.value = 0.2; g.gain.value = taper(vol, 0.7) * 0.9; s.buffer = T.buffer; s.connect(g).connect(cp).connect(ctx.destination); s.start(0); }
         else { const ob = new Beat(() => ctx), id = pat as PlayId; if (ob.prepare(ks.bpm, vol, vary(ks))) { ob.renderSteps(id, ks.bpm, 0, Math.min(32, ks.bars * 16), 0); for (let b = 1; b < ks.bars; b++) steps.push({ at: ob.stepAt(id, ks.bpm, b * 16, 0), run: () => ob.renderSteps(id, ks.bpm, (b + 1) * 16, Math.min(ks.bars * 16, (b + 2) * 16), 0) }); } }
       }, { steps, onProgress: p => { if (alive.current) setProg(Math.floor(p * 35)); }, cancelled: () => cancelRec.current || !alive.current });
       if (wantAudio && !audio) { if (alive.current) toast('Export cancelled'); return true; }

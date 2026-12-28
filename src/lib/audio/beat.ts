@@ -1,5 +1,6 @@
 import type { PatternId, MoodId, MixId } from '@/engine/kinetic/config';
 import { mix as mixHash } from '@/engine/core/rng';
+import { taper } from '@/lib/audio/music';
 
 /** Pure pattern data: 16 sixteenth-note steps per bar, each lane holds velocities (0 = silent). */
 export type Lane = readonly number[];
@@ -100,7 +101,7 @@ export class Beat {
     if (this.factory) c = this.factory();
     else { if (typeof window === 'undefined') return null; const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (!AC) return null; c = new AC(); }
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 12; comp.attack.value = 0.002; comp.release.value = 0.2;
-    this.out = c.createGain(); this.out.gain.value = this.volume * 0.7; this.out.connect(comp).connect(c.destination); this.comp = comp; this.bus = c.createGain(); this.bus.connect(this.out);
+    this.out = c.createGain(); this.out.gain.value = taper(this.volume, 0.7) * 0.7; this.out.connect(comp).connect(c.destination); this.comp = comp; this.bus = c.createGain(); this.bus.connect(this.out);
     this.ctx = c; return c;
   }
   /** decode an uploaded file with this transport's context (resampled to the context rate) */
@@ -117,7 +118,7 @@ export class Beat {
     this.stopTimer(); this.bpm = bpm; this.volume = volume; this.id = pattern === 'off' ? null : pattern; this.vary = vary;
     const c = this.ensure(); this.offset = atSec; this.perf0 = performance.now(); this.playing = true;
     if (!c) return; this.cut(c); if (!this.factory && (c as AudioContext).state === 'suspended') void (c as AudioContext).resume();
-    this.out.gain.setTargetAtTime(volume * this.gk(), c.currentTime, 0.02); this.t0 = c.currentTime + 0.06;
+    this.out.gain.setTargetAtTime(taper(volume, 0.7) * this.gk(), c.currentTime, 0.02); this.t0 = c.currentTime + 0.06;
     if (this.comp) { this.comp.threshold.value = this.track ? -3 : -14; this.comp.ratio.value = this.track ? 2 : 12; }
     if (this.track && !this.factory) { this.id = null; const s = c.createBufferSource(); s.buffer = this.track; s.loop = true; s.connect(this.bus); s.start(this.t0, ((atSec % this.track.duration) + this.track.duration) % this.track.duration); this.src = s; return; }
     this.next = Math.max(0, Math.ceil((atSec - 1e-6) / stepSeconds(bpm)));
@@ -134,7 +135,7 @@ export class Beat {
   /** silence what is already scheduled (up to 250 ms of look-ahead) and give the next start a clean bus, so a restart never doubles hits */
   private cut(c: Ctx) { if (this.src) { try { this.src.stop(c.currentTime + 0.05); } catch { /* not started */ } this.src = null; } const old = this.bus; if (!old) return; old.gain.cancelScheduledValues(c.currentTime); old.gain.setTargetAtTime(0, c.currentTime, 0.008); setTimeout(() => { try { old.disconnect(); } catch { /* already gone */ } }, 300); this.bus = c.createGain(); this.bus.connect(this.out); }
   private stopTimer() { if (this.timer) clearInterval(this.timer); this.timer = null; if (this.sleep) { clearTimeout(this.sleep); this.sleep = null; } }
-  setVolume(v: number) { this.volume = v; if (this.ctx) this.out.gain.setTargetAtTime(v * this.gk(), this.ctx.currentTime, 0.02); }
+  setVolume(v: number) { this.volume = v; if (this.ctx) this.out.gain.setTargetAtTime(taper(v, 0.7) * this.gk(), this.ctx.currentTime, 0.02); }
   /** seconds into the track as the listener hears it; null when stopped */
   time(): number | null {
     if (!this.playing) return null; const c = this.ctx;
@@ -150,7 +151,7 @@ export class Beat {
   /** schedule `bars` bars from time 0 on the injected context (offline rendering and tests) */
   renderBars(pattern: PlayId, bpm: number, bars: number, volume = 0.7, t0 = 0.05, vary: Vary = {}) { if (this.prepare(bpm, volume, vary)) this.renderSteps(pattern, bpm, 0, bars * 16, t0); }
   /** set tempo, variation and level on the injected context before any renderSteps; false when there is no context */
-  prepare(bpm: number, volume = 0.7, vary: Vary = {}) { const c = this.ensure(); if (!c) return false; this.bpm = bpm; this.vary = vary; this.out.gain.value = volume * 0.7; return true; }
+  prepare(bpm: number, volume = 0.7, vary: Vary = {}) { const c = this.ensure(); if (!c) return false; this.bpm = bpm; this.vary = vary; this.out.gain.value = taper(volume, 0.7) * 0.7; return true; }
   /** schedule steps [from, to) only: a long offline render adds a bar at a time so the audio graph stays small (it grows quadratically otherwise) */
   renderSteps(pattern: PlayId, bpm: number, from: number, to: number, t0 = 0.05) { const c = this.ensure(); if (!c) return; for (let i = from; i < to; i++) this.hit(c, pattern, i, t0 + stepTime(pattern, bpm, i)); }
   /** when step i sounds, in seconds from the start of the render */
