@@ -1,6 +1,6 @@
 import { TAU, easeOut, spring, clamp } from '@/engine/core/rng';
 import { ellipse, petal, notched, rangePts, type Pt } from '@/engine/core/geom';
-import type { Backend } from '@/engine/draw/backend';
+import { CanvasBackend, type Backend } from '@/engine/draw/backend';
 import type { Palette } from '@/engine/config/palettes';
 import type { BloomEl } from '@/engine/core/types';
 import type { BloomId } from '@/engine/config/settings';
@@ -162,7 +162,25 @@ function dandelion(B: Backend, C: Palette, e: BloomEl, cx: number, cy: number, R
   }
   B.circle(cx, cy, R * 0.12, C.stem);
 }
+/** kinds that keep moving once open (spinning, pulsing, twinkling): never cached */
+export const RESTLESS: ReadonlySet<BloomKind> = new Set<BloomKind>(['snowflake', 'jellyfish', 'crystal', 'heart', 'star']);
+/** by this age (ms) every other kind has stopped changing */
+export const SETTLED = 2600;
+/** how much of a change of angle a kind follows, where it is not all of it */
+const TURN: Partial<Record<BloomKind, number>> = { tulip: 0.4, mushroom: 0.5, coral: 0.4, shell: 0.6, planet: 0.5, strelitzia: 0.45, magnolia: 1, orchid: 0.45, snowdrop: 0.4, wisteria: 0, hydrangea: 1 };
+/** how far a kind reaches from its centre, in radii (a unit test holds every kind inside this) */
+export const REACH: Partial<Record<BloomKind, number>> = { wisteria: 2.45, coral: 3, strelitzia: 1.7 };
+export const reachOf = (kind: BloomKind) => REACH[kind] ?? 1.45;
 export function drawBloom(B: Backend, C: Palette, kind: BloomKind, e: BloomEl, cx: number, cy: number, R: number, rot: number, a: number, tl: [number, number] | null) {
+  // a live canvas shows an open flower from a picture painted once; a rose turning to the pointer is drawn
+  if (a > SETTLED && B instanceof CanvasBackend && B.stillBudget > 0 && !RESTLESS.has(kind) && !(tl && Math.abs(tl[0]) + Math.abs(tl[1]) > 0.006)) {
+    const key = `${kind}|${e.ph1}|${e.ph2}|${e.turns}|${e.n}|${e.rot}|${C.flower}${C.line}${C.stem}${C.bg}${C.text}`;
+    B.still(key, cx, cy, R, reachOf(kind), (rot - e.rot) * (TURN[kind] ?? 1), (G, x, y, r) => paintBloom(G, C, kind, e, x, y, r, e.rot, 1e5, null));
+    return;
+  }
+  paintBloom(B, C, kind, e, cx, cy, R, rot, a, tl);
+}
+function paintBloom(B: Backend, C: Palette, kind: BloomKind, e: BloomEl, cx: number, cy: number, R: number, rot: number, a: number, tl: [number, number] | null) {
   if (Object.prototype.hasOwnProperty.call(INK, kind)) return INK[kind](B, C, e, cx, cy, R, rot, a);
   switch (kind) {
     case 'daisy': return daisy(B, C, e, cx, cy, R, rot, a);

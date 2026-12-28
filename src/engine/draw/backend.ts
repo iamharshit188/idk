@@ -47,14 +47,14 @@ export interface Backend {
    */
   sprite(key: string, box: Rect, m: readonly number[], res: number, draw: SpriteDraw): void;
 }
-interface Raster { c: HTMLCanvasElement; px: number; used: number; bytes: number }
+interface Raster { c: HTMLCanvasElement; px: number; used: number; bytes: number; /** stills: the device radius painted */ size?: number }
 /** rasters shared by every canvas backend, by key and size step; the least recently used go first when the total passes the cap */
 class SpriteStore {
   map = new Map<string, Map<number, Raster>>(); bytes = 0; cap = 48e6; tick = 0;
   get(key: string, step: number) { return this.map.get(key)?.get(step); }
   /** another size of the same picture, preferably a larger one, at most one octave away */
   near(key: string, step: number): Raster | undefined { const m = this.map.get(key); if (!m) return; for (const d of [1, 2, 3, -1, -2, -3]) { const r = m.get(step + d); if (r) return r; } return; }
-  put(key: string, step: number, r: Raster) { let m = this.map.get(key); if (!m) this.map.set(key, (m = new Map())); m.set(step, r); this.bytes += r.bytes; if (this.bytes > this.cap) this.trim(); }
+  put(key: string, step: number, r: Raster) { let m = this.map.get(key); if (!m) this.map.set(key, (m = new Map())); const old = m.get(step); if (old) { this.bytes -= old.bytes; old.c.width = old.c.height = 0; } m.set(step, r); this.bytes += r.bytes; if (this.bytes > this.cap) this.trim(); }
   private trim() {
     const all: [string, number, Raster][] = []; for (const [k, m] of this.map) for (const [s, r] of m) all.push([k, s, r]); all.sort((a, b) => a[2].used - b[2].used);
     for (const [k, s, r] of all) { if (this.bytes < this.cap * 0.7 || r.used >= this.tick - 1) break; r.c.width = r.c.height = 0; this.bytes -= r.bytes; const m = this.map.get(k)!; m.delete(s); if (!m.size) this.map.delete(k); }
@@ -129,7 +129,32 @@ export class CanvasBackend implements Backend {
   /** ms a frame may spend redrawing sprites that already exist at another size (a live view sets it; Infinity = always exact, for exports) */
   budget = Infinity; private spent = 0;
   /** call at the start of each live frame */
-  beginFrame() { this.spent = 0; CanvasBackend.sprites.tick++; }
+  beginFrame() { this.spent = 0; this.stillSpent = 0; CanvasBackend.sprites.tick++; CanvasBackend.stills.tick++; }
+  /** finished flowers, painted once: a flower of the flat finish is dozens of paths and nothing about it changes once it is open */
+  static stills = new SpriteStore();
+  /** ms a frame may spend painting stills; 0 (the default, and every export) draws the paths each time */
+  stillBudget = 0; private stillSpent = 0;
+  /**
+   * A picture of radius R around (x, y) that depends only on `key` (and on R for its line widths and detail), turned by `turn`. `ext` is how far it reaches, in radii.
+   * It is kept at the device size it is shown at (within 3%); while the budget is used up it is stretched from a nearby size, or drawn as paths.
+   */
+  still(key: string, x: number, y: number, R: number, ext: number, turn: number, draw: (B: Backend, x: number, y: number, R: number) => void) {
+    const g = this.g, S = CanvasBackend.stills, t = g.getTransform(), k = Math.hypot(t.a, t.b), n = Math.ceil(2 * ext * R * k) + 2;
+    let r = n <= 640 && R > 0 ? S.get(key, 0) : undefined;
+    const off = r ? (R * k) / r.size! : 0;
+    if (n <= 640 && R > 0 && (!r || off < 0.97 || off > 1.03)) {
+      // repainting one that can be stretched meanwhile gets the smaller share: during typing every size changes a little with each key
+      if (this.stillSpent < (r && off > 0.7 && off < 1.4 ? this.stillBudget * 0.4 : this.stillBudget)) {
+        const t0 = performance.now(), c = document.createElement('canvas'); c.width = c.height = n; const cx = c.getContext('2d');
+        if (cx) { cx.setTransform(k, 0, 0, k, n / 2, n / 2); draw(new CanvasBackend(cx, this.fonts, this.paths), 0, 0, R); S.put(key, 0, (r = { c, px: k, used: S.tick, bytes: n * n * 4, size: R * k })); }
+        this.stillSpent += performance.now() - t0;
+      } else if (off < 0.7 || off > 1.4) r = undefined;
+    }
+    g.save(); g.translate(x, y); if (turn) g.rotate(turn);
+    if (r) { r.used = S.tick; const w = (r.c.width / r.px) * ((R * k) / r.size!); this.mark(-w / 2, -w / 2, w / 2, w / 2); g.drawImage(r.c, -w / 2, -w / 2, w, w); }
+    else draw(this, 0, 0, R);
+    g.restore();
+  }
   sprite(key: string, box: Rect, m: readonly number[], res: number, draw: SpriteDraw) {
     const g = this.g, S = CanvasBackend.sprites, t = g.getTransform(), want = Math.max(0.02, res * Math.sqrt(Math.abs(t.a * t.d - t.b * t.c))), step = Math.ceil(3 * Math.log2(want) - 0.02), px = Math.pow(2, step / 3);
     g.save(); g.transform(m[0], m[1], m[2], m[3], m[4], m[5]);

@@ -1,6 +1,5 @@
 /* Black frame, hairline pills, mono lettering (after Type Garden). Interface colours never follow the artwork palette. */
-@font-face{font-family:"TG Mono";src:url(/fonts/mono.woff) format("woff");font-display:swap}
-@font-face{font-family:"TG Serif";src:url(/fonts/serif.woff) format("woff");font-display:swap}
+/* "TG Mono" and "TG Serif" are declared in layout.tsx, so the interface and the canvas fetch each font file under one URL */
 :root{
   --loam:#000000;--sheath:#0B0B0B;--node:#161616;--node-2:#232323;--vein:#2C2C2C;--lichen:#F5F5F5;--sage:#9C9C9C;--pollen:#FFFFFF;--signal:#FF1A00;
   /* aliases read by canvas code (waveform, word editor) */
