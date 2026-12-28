@@ -327,7 +327,7 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
   const tabLabel = (id: KTab, label: string) => (id === 'style' && wide ? 'Text' : label);
   return (
     <section className="kinetic" data-layout={wide ? 'wide' : 'narrow'} data-testid="kinetic" hidden={!active} style={active ? undefined : { display: 'none' }}>
-      {wide && <aside className="kcol" data-notype aria-label="Templates">{picker}</aside>}
+      {wide && <aside className="kcol" data-notype aria-label="Templates" inert={recording}>{picker}</aside>}
       <div className="kmain">
         <div className="pstage" ref={stageEl}>
           <div className="kwrap" style={disp ? { width: disp[0], height: disp[1] } : { aspectRatio: `${aw} / ${ah}` }}>
@@ -344,7 +344,7 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
             <button type="button" className="btn quiet" onClick={shuffle} disabled={edit} title={edit ? 'Finish editing words first' : 'Pick a random template and colours'} aria-label="Shuffle" data-testid="k-shuffle"><Ic.Shuffle /><span className="bl">Shuffle</span></button>
             <button type="button" className={'btn' + (edit ? ' on' : '')} onClick={toggleEdit} data-testid="k-edit-toggle"><Ic.Pen />{edit ? 'Done editing' : 'Edit words'}</button>
           </>}</div>
-        {words.length > 0 && <WordTimeline words={words.slice(0, K_MAX_WORDS)} probe={tlProbe} loop={tlSpan} edits={k.edits} sel={edit ? sel : null} editing={edit} onPick={timelinePick} onScrub={f => goBeat(Math.round(((f * tlSpan) / spbE) * 1000) / 1000)} headRef={headEl} />}
+        {words.length > 0 && <WordTimeline words={words.slice(0, K_MAX_WORDS)} probe={tlProbe} loop={tlSpan} edits={k.edits} sel={edit ? sel : null} editing={edit} busy={recording} onPick={timelinePick} onScrub={f => goBeat(Math.round(((f * tlSpan) / spbE) * 1000) / 1000)} headRef={headEl} />}
       </div>
       <div className="pside kside" data-notype>
         <div className="ktabs" role="tablist" aria-label="Controls" onKeyDown={kTabKey}>{KTABS.map(([id, label]) => <button key={id} role="tab" id={`ktab-${id}`} aria-selected={tab === id} aria-controls={`kpanel-${id}`} tabIndex={tab === id ? 0 : -1} className={'ktab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)} data-testid={`ktab-${id}`}>{tabLabel(id, label)}{id === 'words' && edit ? <><i className="kdot" aria-hidden="true" /><span className="sr"> (editing)</span></> : null}</button>)}</div>
@@ -439,7 +439,7 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
 });
 
 /** Where each word lands in the loop. Click a word to edit it; while editing, click the track to move the frozen moment. */
-function WordTimeline({ words, probe, loop, edits, sel, editing, onPick, onScrub, headRef }: { words: string[]; probe: Probe | null; loop: number; edits: Record<string, WordEdit>; sel: number | null; editing: boolean; onPick: (i: number) => void; onScrub: (f: number) => void; headRef: React.RefObject<HTMLDivElement | null> }) {
+function WordTimeline({ words, probe, loop, edits, sel, editing, busy, onPick, onScrub, headRef }: { words: string[]; probe: Probe | null; loop: number; edits: Record<string, WordEdit>; sel: number | null; editing: boolean; busy: boolean; onPick: (i: number) => void; onScrub: (f: number) => void; headRef: React.RefObject<HTMLDivElement | null> }) {
   const track = useRef<HTMLDivElement>(null), [w, setW] = useState(0);
   /** chips are taller under a finger (44px, see globals.css), so their rows are further apart */
   const [chipH] = useState(() => (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 44 : 28));
@@ -454,7 +454,7 @@ function WordTimeline({ words, probe, loop, edits, sel, editing, onPick, onScrub
     return { list: out, rows: Math.max(1, ends.length) };
   }, [words, probe, loop, w]);
   return (
-    <div className="ktl" role="group" aria-label="Word timeline" data-testid="k-timeline">
+    <div className="ktl" role="group" aria-label="Word timeline" data-testid="k-timeline" inert={busy}>
       <div className={'ktl-track' + (editing ? ' scrub' : '')} ref={track} style={{ height: rows * (chipH + 6) - 6 }} onPointerDown={editing ? e => { if (e.target !== e.currentTarget) return; const r = e.currentTarget.getBoundingClientRect(); onScrub(Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1)))); } : undefined}>
         {w > 0 && probe && list.map(x => <button key={x.i} type="button" className={'ktl-w' + (sel === x.i ? ' on' : '') + (edits[x.i]?.h ? ' hid' : '') + (x.off ? ' off' : '')} style={{ left: x.px, top: x.r * (chipH + 6) }} onClick={() => onPick(x.i)} aria-pressed={sel === x.i} aria-label={`Edit the word ${x.wd}`} title={x.off ? 'Not on screen in this loop' : undefined} data-testid={`k-tl-${x.i}`}>{x.wd}</button>)}
         <div className="ktl-head" ref={headRef} aria-hidden="true" />

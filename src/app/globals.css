@@ -481,6 +481,8 @@ kbd{font:500 12.5px/1 var(--ui);display:inline-block;padding:4px 7px;border-radi
   .toggle input{appearance:auto;border:1px solid CanvasText}
 }
 .ktl-track.scrub{cursor:col-resize}
+/* a video is being made: templates and timeline wait, like the settings panel */
+.kcol[inert],.ktl[inert]{opacity:.45}
 
 b,strong{font-weight:500}
 
