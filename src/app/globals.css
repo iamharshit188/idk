@@ -349,6 +349,8 @@ kbd{font:500 12.5px/1 var(--ui);display:inline-block;padding:4px 7px;border-radi
 .kwrap canvas{display:block;border-radius:var(--r-ctl);outline:1px solid rgba(0,0,0,.35)}
 .kedit{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none;border-radius:var(--r-ctl)}
 .kedit:focus-visible{outline:2px solid var(--pollen);outline-offset:2px}
+.kgrab{fill:transparent;stroke:transparent;stroke-width:14;vector-effect:non-scaling-stroke;pointer-events:all;cursor:grab}
+@media (pointer:coarse){.kgrab{stroke-width:34}}
 .kbox{fill:transparent;stroke:rgba(255,255,255,.7);stroke-width:1.5;stroke-dasharray:5 4;vector-effect:non-scaling-stroke;cursor:move;paint-order:stroke}
 .kbox:hover{stroke:#fff;fill:rgba(255,255,255,.1)}
 .kbox.on{stroke:var(--pollen);stroke-dasharray:none;stroke-width:2.5;fill:color-mix(in srgb,var(--pollen) 12%,transparent)}

@@ -47,6 +47,9 @@ export function WordOverlay({ hits, sel, edits, onSelect, onPatch }: { hits: Hit
       {order.map(i => { const hit = best.get(i)!, on = i === sel, pts = `${hit.p[0]},${hit.p[1]} ${hit.p[2]},${hit.p[3]} ${hit.p[4]},${hit.p[5]} ${hit.p[6]},${hit.p[7]}`; return <polygon key={i} points={pts} className={'kbox' + (on ? ' on' : '')} onPointerDown={ev => begin(ev, i, 'move')} data-testid={`k-hit-${i}`} />; })}
       {selHit && rot && <g className="khandles">
         <line x1={(selHit.p[0] + selHit.p[2]) / 2} y1={(selHit.p[1] + selHit.p[3]) / 2} x2={rot[0]} y2={rot[1]} />
+        {/* unseen, finger-sized targets under the handles: on a phone the drawn dots are a few pixels across */}
+        <circle cx={rot[0]} cy={rot[1]} r={unit * 0.7} className="kgrab" onPointerDown={ev => begin(ev, sel!, 'rot')} />
+        <circle cx={sc![0]} cy={sc![1]} r={unit * 0.7} className="kgrab" onPointerDown={ev => begin(ev, sel!, 'scale')} />
         <circle cx={rot[0]} cy={rot[1]} r={unit * 0.7} className="krot" onPointerDown={ev => begin(ev, sel!, 'rot')} data-testid="k-handle-rot"><title>Turn</title></circle>
         <rect x={sc![0] - unit * 0.7} y={sc![1] - unit * 0.7} width={unit * 1.4} height={unit * 1.4} className="kscale" onPointerDown={ev => begin(ev, sel!, 'scale')} data-testid="k-handle-scale"><title>Resize</title></rect>
       </g>}
