@@ -1,10 +1,19 @@
 import { DEFAULTS, sanitize, type Settings } from '@/engine/config/settings';
 import { clipText } from '@/engine/config/codec';
+import { themeById, themePatch } from '@/engine/config/themes';
 const K = { settings: 'tgn.settings', text: 'tgn.text', gallery: 'tgn.gallery' };
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 /** false when the browser refused the write (storage full or blocked) */
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
-export function loadSettings(): Settings { const r = get(K.settings); if (!r) return DEFAULTS; try { return sanitize(JSON.parse(r)); } catch { return DEFAULTS; } }
+/**
+ * A first visit opens in a lifelike theme. DEFAULTS stays as it is, because share links and old saves fill their gaps from it;
+ * anyone with words or a gallery already saved keeps the look they made them in. The choice is saved, so a reload keeps it.
+ */
+function firstVisit(): Settings {
+  const t = themeById('conservatory'); if (!t || get(K.text) || get(K.gallery)) return DEFAULTS;
+  const s = sanitize({ ...DEFAULTS, ...themePatch(t) }); saveSettings(s); return s;
+}
+export function loadSettings(): Settings { const r = get(K.settings); if (!r) return firstVisit(); try { return sanitize(JSON.parse(r)); } catch { return DEFAULTS; } }
 export const saveSettings = (s: Settings) => set(K.settings, JSON.stringify(s));
 export const loadText = () => clipText((get(K.text) || '').replace(/[\u0000-\u001f\u007f]/g, ''));
 export const saveText = (t: string) => set(K.text, t);
