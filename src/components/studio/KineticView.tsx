@@ -203,6 +203,8 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
   useEffect(() => { editT.current = moment * spbE; }, [moment, spbE]);
   /** the probe of the current text and template; null while it is being worked out (an older one would put words at the wrong moments) */
   const pk = probeKey(k), probe: Probe | null = probeSt.key === pk ? probeSt.p : null;
+  /** the timeline keeps the last positions while a new probe is worked out, so its chips do not vanish and come back on every edit */
+  const tlProbe = probe ?? (probeSt.key ? probeSt.p : null);
   useEffect(() => {
     // spread over idle slices: a long loop on a slow device would otherwise block a frame for 100 ms or more
     if (!ready || !active) return; let cancel = () => {}; const id = window.setTimeout(() => { const key = probeKey(kRef.current); let job: ReturnType<typeof probeJob> | null = null; try { job = probeJob(clientFonts, kRef.current, 3); } catch { setProbe({ key, p: [] }); return; } cancel = runIdle(b => { try { return job!.run(b); } catch { job = null; return true; } }, () => setProbe({ key, p: job ? job.result() : [] })); }, edit ? 120 : 450); return () => { clearTimeout(id); cancel(); };
@@ -306,7 +308,7 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
   const lost = ready ? skipped(clientFonts, font, recase(k.text, caseOf(k, tpl))) : 0;
   const loopLen = (k.bars * 4 * 60) / k.bpm / Math.max(0.01, k.pace);
   /** the timeline shows one pass of the phrase: from the start to a beat after the last word lands (templates repeat it through the loop) */
-  const tlSpan = useMemo(() => { const ons = (probe ?? []).flatMap(x => (x ? [x.on] : [])); if (!ons.length) return loopLen; const last = Math.max(...ons); return last < spbE * 0.5 ? loopLen : Math.min(loopLen, last + spbE); }, [probe, loopLen, spbE]);
+  const tlSpan = useMemo(() => { const ons = (tlProbe ?? []).flatMap(x => (x ? [x.on] : [])); if (!ons.length) return loopLen; const last = Math.max(...ons); return last < spbE * 0.5 ? loopLen : Math.min(loopLen, last + spbE); }, [tlProbe, loopLen, spbE]);
   spanRef.current = tlSpan;
   const pickTpl = (t: KTemplate) => { retempo(t.bpm); set({ template: t.id, bpm: t.bpm }); };
   const timelinePick = (i: number) => { if (!edit) { const b = beat.current; if (playRef.current && b) { b.stop(); setPlaying(false); playRef.current = false; idle0.current = performance.now(); } setTab('words'); setEdit(true); } pickWord(i); };
@@ -336,12 +338,12 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
         <div className="ktransport" data-notype>{recording
           ? <><div className="kprog" role="progressbar" aria-label={live ? 'Recording' : 'Rendering video'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={prog} data-testid="k-progress"><i style={{ transform: `scaleX(${prog / 100})` }} /><span>{live ? 'Recording' : 'Rendering'} {prog}%</span></div><Btn onClick={() => { cancelRec.current = true; }} testid="k-cancel">Cancel</Btn></>
           : <>
-            <button type="button" className={'btn kplay' + (playing ? ' on' : '')} onClick={play} data-testid="k-play">{playing ? <Ic.Stop /> : <Ic.Play />}{playing ? 'Stop beat' : 'Play with beat'}</button>
+            <button type="button" className={'btn kplay' + (playing ? ' on' : '')} onClick={play} data-testid="k-play">{playing ? <Ic.Stop /> : <Ic.Play />}<span>{playing ? 'Stop' : 'Play'}<span className="kmore">{playing ? ' beat' : ' with beat'}</span></span></button>
             <span className="ktime" aria-hidden="true"><span ref={timeEl} data-testid="k-time">0:00 / {mmss(loopLen)}</span><b>{k.bpm} bpm</b></span>
             <button type="button" className="btn quiet" onClick={shuffle} disabled={edit} title={edit ? 'Finish editing words first' : 'Pick a random template and colours'} aria-label="Shuffle" data-testid="k-shuffle"><Ic.Shuffle /><span className="bl">Shuffle</span></button>
             <button type="button" className={'btn' + (edit ? ' on' : '')} onClick={toggleEdit} data-testid="k-edit-toggle"><Ic.Pen />{edit ? 'Done editing' : 'Edit words'}</button>
           </>}</div>
-        {words.length > 0 && <WordTimeline words={words.slice(0, K_MAX_WORDS)} probe={probe} loop={tlSpan} edits={k.edits} sel={edit ? sel : null} editing={edit} onPick={timelinePick} onScrub={f => goBeat(Math.round(((f * tlSpan) / spbE) * 1000) / 1000)} headRef={headEl} />}
+        {words.length > 0 && <WordTimeline words={words.slice(0, K_MAX_WORDS)} probe={tlProbe} loop={tlSpan} edits={k.edits} sel={edit ? sel : null} editing={edit} onPick={timelinePick} onScrub={f => goBeat(Math.round(((f * tlSpan) / spbE) * 1000) / 1000)} headRef={headEl} />}
       </div>
       <div className="pside kside" data-notype>
         <div className="ktabs" role="tablist" aria-label="Controls" onKeyDown={kTabKey}>{KTABS.map(([id, label]) => <button key={id} role="tab" id={`ktab-${id}`} aria-selected={tab === id} aria-controls={`kpanel-${id}`} tabIndex={tab === id ? 0 : -1} className={'ktab' + (tab === id ? ' on' : '')} onClick={() => setTab(id)} data-testid={`ktab-${id}`}>{tabLabel(id, label)}{id === 'words' && edit ? <><i className="kdot" aria-hidden="true" /><span className="sr"> (editing)</span></> : null}</button>)}</div>
@@ -438,6 +440,8 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
 /** Where each word lands in the loop. Click a word to edit it; while editing, click the track to move the frozen moment. */
 function WordTimeline({ words, probe, loop, edits, sel, editing, onPick, onScrub, headRef }: { words: string[]; probe: Probe | null; loop: number; edits: Record<string, WordEdit>; sel: number | null; editing: boolean; onPick: (i: number) => void; onScrub: (f: number) => void; headRef: React.RefObject<HTMLDivElement | null> }) {
   const track = useRef<HTMLDivElement>(null), [w, setW] = useState(0);
+  /** chips are taller under a finger (44px, see globals.css), so their rows are further apart */
+  const [chipH] = useState(() => (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 44 : 28));
   useEffect(() => { const el = track.current; if (!el || typeof ResizeObserver === 'undefined') return; const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, []);
   const { list, rows } = useMemo(() => {
     const ends: number[] = [], out: { i: number; wd: string; px: number; r: number; off: boolean }[] = [];
@@ -450,8 +454,8 @@ function WordTimeline({ words, probe, loop, edits, sel, editing, onPick, onScrub
   }, [words, probe, loop, w]);
   return (
     <div className="ktl" role="group" aria-label="Word timeline" data-testid="k-timeline">
-      <div className={'ktl-track' + (editing ? ' scrub' : '')} ref={track} style={{ height: rows * 34 - 6 }} onPointerDown={editing ? e => { if (e.target !== e.currentTarget) return; const r = e.currentTarget.getBoundingClientRect(); onScrub(Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1)))); } : undefined}>
-        {w > 0 && probe && list.map(x => <button key={x.i} type="button" className={'ktl-w' + (sel === x.i ? ' on' : '') + (edits[x.i]?.h ? ' hid' : '') + (x.off ? ' off' : '')} style={{ left: x.px, top: x.r * 34 }} onClick={() => onPick(x.i)} aria-pressed={sel === x.i} aria-label={`Edit the word ${x.wd}`} title={x.off ? 'Not on screen in this loop' : undefined} data-testid={`k-tl-${x.i}`}>{x.wd}</button>)}
+      <div className={'ktl-track' + (editing ? ' scrub' : '')} ref={track} style={{ height: rows * (chipH + 6) - 6 }} onPointerDown={editing ? e => { if (e.target !== e.currentTarget) return; const r = e.currentTarget.getBoundingClientRect(); onScrub(Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1)))); } : undefined}>
+        {w > 0 && probe && list.map(x => <button key={x.i} type="button" className={'ktl-w' + (sel === x.i ? ' on' : '') + (edits[x.i]?.h ? ' hid' : '') + (x.off ? ' off' : '')} style={{ left: x.px, top: x.r * (chipH + 6) }} onClick={() => onPick(x.i)} aria-pressed={sel === x.i} aria-label={`Edit the word ${x.wd}`} title={x.off ? 'Not on screen in this loop' : undefined} data-testid={`k-tl-${x.i}`}>{x.wd}</button>)}
         <div className="ktl-head" ref={headRef} aria-hidden="true" />
       </div>
     </div>
