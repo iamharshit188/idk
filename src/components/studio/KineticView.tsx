@@ -404,7 +404,7 @@ export const KineticView = memo(function KineticView({ toast, active = true }: {
         </div>
         <div role="tabpanel" id="kpanel-words" aria-labelledby="ktab-words" hidden={tab !== 'words'} data-ktab="words">
           {!edit && <div className="kempty"><b>Move, resize and turn single words</b><span>The picture freezes so you can drag any word on it. Edits ride on top of the template and follow the music.</span><Btn onClick={toggleEdit} testid="k-edit-start">Start editing words</Btn></div>}
-          {edited > 0 && <div className="row" style={{ marginTop: edit ? 0 : 12 }}><Btn onClick={() => { set({ edits: {} }); }} testid="k-edit-reset-all" kind="quiet">Reset all {edited} edited words</Btn></div>}
+          {edited > 0 && <div className="row" style={{ marginTop: edit ? 0 : 12 }}><Btn onClick={() => { set({ edits: {} }); }} testid="k-edit-reset-all" kind="quiet">{edited === 1 ? 'Reset the edited word' : `Reset all ${edited} edited words`}</Btn></div>}
           {edit && <>
             <div className="field"><div className="lbl">Words<b>{words.length}</b></div>
               <div className="kwords" role="radiogroup" aria-label="Words" onKeyDown={onRadioKeys}>{words.slice(0, K_MAX_WORDS).map((w, i) => (

@@ -67,6 +67,22 @@ function behave(f: KF, b: WordEdit['b'], size: number, cy: number, o: WordOpts):
     default: return { size, cy, o };
   }
 }
+/**
+ * The transform that carries decoration drawn around a word (rings, highlighter, brackets, underline, masks) to wherever
+ * the layout sliders and that word's edit put it. Null when the word is hidden, identity when nothing moved it.
+ */
+export function follow(f: KF, word: string, cx: number, cy: number, size: number): M | null {
+  let x = cx, y = cy, k = 1, rot = 0; const L = f.lay;
+  if (L && size >= f.S * 0.06) { const dx = (cx - f.W / 2) * L.s, dy = (cy - f.H / 2) * L.s, c = Math.cos(L.r), s = Math.sin(L.r); x = f.W / 2 + dx * c - dy * s + L.x; y = f.H / 2 + dx * s + dy * c + L.y; k = L.s; rot = L.r; }
+  const e = f.ed?.[f.pk?.get(word) ?? f.words.indexOf(word)];
+  if (e) { if (e.h) return null; x += e.dx * f.W; y += e.dy * f.H; k *= e.s; rot += (e.r * Math.PI) / 180; }
+  return mul(mul(mul(mT(x, y), mR(rot)), mS(k)), mT(-cx, -cy));
+}
+/** draws decoration that belongs to a word, moved with it (see follow) */
+export function withWord(f: KF, word: string, cx: number, cy: number, size: number, draw: (b: KF['B']) => void): void {
+  if (!f.lay && !f.ed) { draw(f.B); return; }
+  const m = follow(f, word, cx, cy, size); if (m) f.B.group({ m }, draw);
+}
 /** one word as outlines under any affine transform; cx is the centre (or the left edge with align 'l'), cy the vertical middle of the capitals */
 export function drawWord(f: KF, word: string, cx: number, cy: number, size: number, o: WordOpts = {}): void {
   const L = f.lay;
