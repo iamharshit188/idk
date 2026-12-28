@@ -1,7 +1,7 @@
 import type { Pt } from '@/engine/core/geom';
 import { mixHex } from '@/engine/core/color';
 import { TAU } from '@/engine/core/rng';
-import { drawWord, fit, pick, wordEm, type KTemplate } from '@/engine/kinetic/kit';
+import { drawWord, fit, pick, withWord, wordEm, type KTemplate } from '@/engine/kinetic/kit';
 import { clamp01, decodeF, ease, kick, lerp, noise, rnd, scrambleSet, tw, wiggle } from '@/engine/kinetic/anim';
 import { arc, box, brackets, flash, fringe, ground, hexStr, slices, tag, withFont } from '@/engine/kinetic/fx';
 
@@ -31,7 +31,7 @@ const ctos: KTemplate = {
     const hw = em / 2 + S * 0.05, hh = size * 0.5 + S * 0.035, bp = ease.back(tw(lb, 0, 0.8)), bs = lerp(2.6, 1, bp), col = locked ? pal.b : pal.a, out = tw(lb, 3.55, 0.45);
     const heroDraw = (b: typeof B, c: string | null) => { const g = { ...f, B: b }; if (out > 0) slices(g, 10, 0.07 * out, cue, bb => drawWord({ ...g, B: bb }, shown, cx, cy, size, { fill: c ?? mixHex(pal.a, pal.fg, pdec), alpha: 1 - out * 0.6 }), 0.4); else drawWord(g, shown, cx, cy, size, { fill: c ?? mixHex(pal.a, pal.fg, pdec) }); };
     fringe(f, S * (0.004 + 0.02 * (1 - pdec) + 0.01 * kick(frac, 8)), 0, [pal.b, pal.a], heroDraw, 0.55);
-    B.alpha(0.5 + 0.5 * bp); brackets(B, cx, cy, hw * bs, hh * bs, S * 0.05, col, S * (locked ? 0.007 : 0.004)); B.alpha(1);
+    withWord(f, shown, cx, cy, size, B => { B.alpha(0.5 + 0.5 * bp); brackets(B, cx, cy, hw * bs, hh * bs, S * 0.05, col, S * (locked ? 0.007 : 0.004)); B.alpha(1); });
     const rot = beat * 0.6; for (let k = 0; k < 4; k++) { B.alpha(0.4); arc(B, cx, cy, hh * 2.1, rot + (k * TAU) / 4, rot + (k * TAU) / 4 + 0.7, pal.a, S * 0.003); } B.alpha(1);
     if (locked) { const lp = tw(lb, 1.5, 0.3); tag(f, typed('PROFILE LOCKED', lp * 1.5), cx, cy + hh + S * 0.055, S * 0.026, pal.b, 1, 'c'); }
     // readouts
@@ -76,7 +76,7 @@ const rain: KTemplate = {
       }
     } B.alpha(1);
     const pdec = ease.io(tw(lb, 0.2, 1.8)), shown = decodeF(f, w, pdec, f.t, cue), fade = 1 - tw(lb, 3.6, 0.4), pw = em + cell * 2, ph = size * 1.3;
-    B.alpha(0.8 * clamp01(pdec * 3) * fade); B.rect(W / 2 - pw / 2, cy - ph / 2, pw, ph, pal.bg); B.alpha(clamp01(pdec * 3) * fade); brackets(B, W / 2, cy, pw / 2, ph / 2, S * 0.04, pal.a, S * 0.004); B.alpha(1);
+    withWord(f, shown, W / 2, cy, size, B => { B.alpha(0.8 * clamp01(pdec * 3) * fade); B.rect(W / 2 - pw / 2, cy - ph / 2, pw, ph, pal.bg); B.alpha(clamp01(pdec * 3) * fade); brackets(B, W / 2, cy, pw / 2, ph / 2, S * 0.04, pal.a, S * 0.004); B.alpha(1); });
     const hero = mixHex(pal.a, pal.fg, pdec);
     if (!f.sub && f.q > 0.5) B.group({ blur: S * 0.012, alpha: 0.8 * fade }, b => drawWord({ ...f, B: b }, shown, W / 2, cy, size, { fill: pal.a })); B.alpha(fade); drawWord(f, shown, W / 2, cy, size, { fill: hero }); B.alpha(1);
     tag(f, `DECRYPT // ${pad2(Math.floor(pdec * 100))}%`, W * 0.06, H * 0.045, S * 0.026, pal.a, 0.9); for (let i = 0; i < 3; i++) tag(f, hexStr(cue * 3 + i, 22, f.t, 0.09), W * 0.06, H * 0.9 + i * S * 0.035, S * 0.022, pal.a, 0.4 + 0.2 * i);

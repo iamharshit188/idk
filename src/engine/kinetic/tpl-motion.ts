@@ -1,7 +1,7 @@
 import type { Pt } from '@/engine/core/geom';
 import { mixHex } from '@/engine/core/color';
 import { TAU } from '@/engine/core/rng';
-import { drawWord, fit, inkOn, pick, wordEm, type KF, type KTemplate } from '@/engine/kinetic/kit';
+import { drawWord, fit, follow, inkOn, pick, withWord, wordEm, type KF, type KTemplate } from '@/engine/kinetic/kit';
 import { clamp01, ease, kick, lerp, noise, rnd, spring, stag, tw, wiggle } from '@/engine/kinetic/anim';
 import { arc, flash, ground, tag, withFont } from '@/engine/kinetic/fx';
 
@@ -50,7 +50,7 @@ const lines: KTemplate = {
       // accented capitals stand taller than the row allows for: set them smaller and a little lower
       const tall = /[\u0300-\u036f]/.test(w.normalize('NFD')), size = fit(wordEm(f, w), W * 0.84, rowH * (tall ? 0.6 : 0.8)), dy0 = tall ? rowH * 0.11 : 0;
       const barOn = i % 3 === 1, ink = barOn ? inkOn(f, pal.b) : i % 2 ? pal.a : pal.fg;
-      if (barOn) { const x0 = W * ease.io(pout), x1 = W * ease.io(tw(lb, i * 0.42, 0.75)); if (x1 > x0) B.rect(x0, y0 + rowH * 0.06, x1 - x0, rowH * 0.88, pal.b); }
+      if (barOn) { const x0 = W * ease.io(pout), x1 = W * ease.io(tw(lb, i * 0.42, 0.75)); if (x1 > x0) withWord(f, w, W * 0.08, y0 + rowH * 0.5 + dy0, size, B => B.rect(x0, y0 + rowH * 0.06, x1 - x0, rowH * 0.88, pal.b)); }
       const rl = ease.io(pin) * W * 0.84 * (1 - ease.io(pout)); B.line([W * 0.08 + W * 0.84 * ease.io(pout), y0], [W * 0.08 + W * 0.84 * ease.io(pout) + rl, y0], pal.line, S * 0.003);
       // the mask is only needed while letters slide: at rest it would shave accents, and it must never cut a word that was moved or resized
       const row = (b: typeof B) => drawWord({ ...f, B: b }, w, W * 0.08, y0 + rowH * 0.5 + dy0, size, { align: 'l', fill: ink, per: (ci, cn) => ({ dy: (1 - ease.cine(stag(ci, cn, pin, 0.6))) * rowH * 1.1 - ease.in(stag(ci, cn, pout, 0.5)) * rowH * 1.1 }) });
@@ -167,12 +167,19 @@ const karaoke: KTemplate = {
     const enter = k === 0 ? tw(frac, 0, 0.7) : 1;
     lw.forEach((wd, j) => {
       const cx = xs[j] + widths[j] / 2, prog = j < k ? 1 : j === k ? ease.io(tw(frac, 0, 0.85)) : 0, rise = (1 - ease.out(stag(j, lw.length, enter, 0.5))) * S * 0.1, pop = j === k ? 1 + 0.12 * kick(frac, 6) : 1, yy = y + rise - (j === k ? S * 0.012 * kick(frac, 6) : 0);
-      drawWord(f, wd, cx, yy, size * pop, { fill: pal.fg, alpha: 0.35 * (k === 0 ? enter : 1) }); if (prog > 0.001) B.group({ clip: [xs[j] - size * 0.2, yy - size, widths[j] * prog + size * 0.2 * (prog >= 1 ? 2 : 0), size * 2] }, b => drawWord({ ...f, B: b }, wd, cx, yy, size * pop, { fill: j % 2 ? pal.b : pal.a }));
+      drawWord(f, wd, cx, yy, size * pop, { fill: pal.fg, alpha: 0.62 * (k === 0 ? enter : 1) }); if (prog > 0.001) {
+        // the fill is wiped in through a mask, which has to sit where the word is (dragged, resized or turned)
+        const m = follow(f, wd, cx, yy, size * pop); if (!m) return;
+        const x0 = xs[j] - size * 0.2, x1 = x0 + widths[j] * prog + size * 0.2 * (prog >= 1 ? 2 : 0), at = (px: number, py: number): Pt => [m[0] * px + m[2] * py + m[4], m[1] * px + m[3] * py + m[5]];
+        B.clip([at(x0, yy - size), at(x1, yy - size), at(x1, yy + size), at(x0, yy + size)], b => drawWord({ ...f, B: b }, wd, cx, yy, size * pop, { fill: j % 2 ? pal.b : pal.a }));
+      }
     });
     const cxk = xs[k] + widths[k] / 2, cxn = k + 1 < lw.length ? xs[k + 1] + widths[k + 1] / 2 : cxk + size * 0.9;
-    for (let t = 4; t >= 0; t--) { const fr = Math.max(0, frac - t * 0.045), bx = lerp(cxk, cxn, ease.io(fr)), by = y - size * 0.95 - Math.sin(Math.PI * fr) * S * 0.12; B.alpha(0.2 + 0.8 * (1 - t / 5)); B.circle(bx, by, S * 0.02 * (1 - t * 0.12), t ? pal.a : pal.b); } B.alpha(1);
-    const bx = lerp(cxk, cxn, ease.io(frac)), by = y - size * 0.95 - Math.sin(Math.PI * frac) * S * 0.12; B.alpha(0.9); B.circle(bx - S * 0.006, by - S * 0.006, S * 0.007, '#FFFFFF'); B.alpha(1);
-    if (nextLine.length) drawWord(f, nextLine.join(' '), W / 2, y + size * 1.5, size * 0.55, { fill: pal.fg, alpha: 0.22 });
+    const moved = (j: number, px: number): Pt => { const m = follow(f, lw[j], xs[j] + widths[j] / 2, y, size), py = y - size * 0.95; return m ? [m[0] * px + m[2] * py + m[4] - px, m[1] * px + m[3] * py + m[5] - py] : [0, 0]; };
+    const d0 = moved(k, cxk), d1 = k + 1 < lw.length ? moved(k + 1, cxn) : d0;
+    for (let t = 4; t >= 0; t--) { const fr = Math.max(0, frac - t * 0.045), u = ease.io(fr), bx = lerp(cxk, cxn, u) + lerp(d0[0], d1[0], u), by = y - size * 0.95 - Math.sin(Math.PI * fr) * S * 0.12 + lerp(d0[1], d1[1], u); B.alpha(0.2 + 0.8 * (1 - t / 5)); B.circle(bx, by, S * 0.02 * (1 - t * 0.12), t ? pal.a : pal.b); } B.alpha(1);
+    const u = ease.io(frac), bx = lerp(cxk, cxn, u) + lerp(d0[0], d1[0], u), by = y - size * 0.95 - Math.sin(Math.PI * frac) * S * 0.12 + lerp(d0[1], d1[1], u); B.alpha(0.9); B.circle(bx - S * 0.006, by - S * 0.006, S * 0.007, '#FFFFFF'); B.alpha(1);
+    if (nextLine.length) drawWord(f, nextLine.join(' '), W / 2, y + size * 1.5, size * 0.55, { fill: pal.fg, alpha: 0.5 });
   }
 };
 

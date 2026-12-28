@@ -1,7 +1,7 @@
 import type { Pt } from '@/engine/core/geom';
 import { mixHex } from '@/engine/core/color';
 import { TAU } from '@/engine/core/rng';
-import { drawWord, fit, inkOn, pick, wordEm, type KF, type KTemplate } from '@/engine/kinetic/kit';
+import { drawWord, fit, inkOn, pick, withWord, wordEm, type KF, type KTemplate } from '@/engine/kinetic/kit';
 import { clamp01, ease, kick, noise, rnd, spring, stag, tw } from '@/engine/kinetic/anim';
 import { arc, fringe, ground, slices, tag, withFont } from '@/engine/kinetic/fx';
 
@@ -99,13 +99,16 @@ const marker: KTemplate = {
     ground(f, pal.bg); for (let i = 1; i < 14; i++) { B.alpha(0.5); B.rect(0, (H / 14) * i, W, 1, pal.line); } B.alpha(1); B.rect(W * 0.09, 0, 2, H, pal.b);
     const jit = (i: number, a: number) => (rnd(boil, i) - 0.5) * a;
     // highlighter swipe grows left to right under the word
-    const sw = ease.out(tw(lb, 0.05, 0.55)); B.alpha(0.55); B.fill(([[cx - tw0 / 2 - size * 0.1, cy + size * 0.02], [cx - tw0 / 2 - size * 0.1 + (tw0 + size * 0.2) * sw, cy + jit(1, size * 0.04)], [cx - tw0 / 2 - size * 0.1 + (tw0 + size * 0.2) * sw, cy + size * 0.42 + jit(2, size * 0.04)], [cx - tw0 / 2 - size * 0.1, cy + size * 0.4]] as Pt[]), pal.b); B.alpha(1);
+    const sw = ease.out(tw(lb, 0.05, 0.55)); withWord(f, w, cx, cy, size, B => { B.alpha(0.55); B.fill(([[cx - tw0 / 2 - size * 0.1, cy + size * 0.02], [cx - tw0 / 2 - size * 0.1 + (tw0 + size * 0.2) * sw, cy + jit(1, size * 0.04)], [cx - tw0 / 2 - size * 0.1 + (tw0 + size * 0.2) * sw, cy + size * 0.42 + jit(2, size * 0.04)], [cx - tw0 / 2 - size * 0.1, cy + size * 0.4]] as Pt[]), pal.b); B.alpha(1); });
     drawWord(f, w, cx, cy, size, { fill: pal.fg, per: (i, n) => ({ dy: jit(i, size * 0.025), rot: jit(i + 9, 0.05), alpha: stag(i, n, tw(lb, 0, 0.5), 0.8) > 0.1 ? 1 : 0 }) });
+    // the scribbles go wherever the word was dragged
+    withWord(f, w, cx, cy, size, B => {
     // a scribbled ring around the word, drawn over 0.9 beats, redrawn with a different wobble each boil step
     const ring = tw(lb, 0.6, 1.1), pts: Pt[] = [], rx = tw0 / 2 + size * 0.45, ry = size * 0.72;
     for (let i = 0; i <= Math.ceil(70 * ring); i++) { const a = -2.2 + (i / 70) * (TAU + 0.5), rad = 1 + 0.04 * Math.sin(i * 0.5) + jit(i + 30, 0.025) + i * 0.0012; pts.push([cx + Math.cos(a) * rx * rad, cy + size * 0.18 + Math.sin(a) * ry * rad]); }
     if (pts.length > 1) B.stroke(pts, pal.a, S * 0.011);
     const ul = ease.out(tw(lb, 1.2, 0.5)); if (ul > 0.01) { const up: Pt[] = []; for (let i = 0; i <= 24; i++) { const u = i / 24 * ul; up.push([cx - tw0 / 2 + tw0 * u, cy + size * 0.62 + Math.sin(u * 14 + boil) * size * 0.025]); } B.stroke(up, pal.a, S * 0.008); }
+    });
     tag(f, `note ${pad2(bi + 1)}`, W * 0.13, H * 0.06, S * 0.03, pal.fg, 0.5);
   }
 };
@@ -142,7 +145,7 @@ const aurora: KTemplate = {
     }
     const pin = tw(lb, 0, 1.4), pout = tw(lb, 3.1, 0.9);
     drawWord(f, w, W / 2, cy, size, { fill: pal.fg, per: (i, n) => { const a = ease.cine(stag(i, n, pin, 0.7)), o = 1 - ease.in(stag(i, n, pout, 0.6)); return { dy: (1 - a) * size * 0.45 - (1 - o) * size * 0.2, alpha: a * o, sc: 0.92 + 0.08 * a }; } });
-    B.alpha(0.35 * pin * (1 - pout)); B.rect(W / 2 - W * 0.12 * pin, cy + size * 0.62, W * 0.24 * pin, S * 0.0035, pal.fg); B.alpha(1);
+    withWord(f, w, W / 2, cy, size, B => { B.alpha(0.35 * pin * (1 - pout)); B.rect(W / 2 - W * 0.12 * pin, cy + size * 0.62, W * 0.24 * pin, S * 0.0035, pal.fg); B.alpha(1); });
   }
 };
 
