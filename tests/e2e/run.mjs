@@ -577,7 +577,7 @@ try {
     await q.click('[data-testid=k-word-1]'); await q.locator('[data-testid=k-overlay]').focus(); await q.keyboard.press('Backspace'); await q.waitForTimeout(150); eq(!!(await kst(q)).edits['1']?.h, true, 'hidden'); await c2.close();
   });
   await check('kinetic: the word timeline lists each word and clicking one selects it for editing', async () => {
-    const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } }), q = await kOpen(c2); await q.fill('[data-testid=k-text]', 'every word lands'); await q.click('[data-testid=k-tpl-slam]'); await q.waitForSelector('[data-testid=k-tl-2]', { timeout: 8000 });
+    const c2 = await browser.newContext({ viewport: { width: 1440, height: 900 } }), q = await kOpen(c2); await q.fill('[data-testid=k-text]', 'every word lands'); await q.click('[data-testid=k-tpl-slam]'); await q.waitForSelector('[data-testid=k-tl-2]', { timeout: 8000 }); await q.waitForSelector('[data-testid=k-timeline]:not([data-stale])', { timeout: 8000 });
     const xs = await q.$$eval('[data-testid=k-timeline] .ktl-w', els => els.map(e => e.getBoundingClientRect().left)); ok(new Set(xs.map(Math.round)).size >= 2, 'words spread along the loop ' + xs);
     await q.click('[data-testid=k-tl-1]'); await q.waitForFunction(() => document.querySelector('[data-testid=ktab-words]').getAttribute('aria-selected') === 'true'); eq(await q.getAttribute('[data-testid=k-tl-1]', 'aria-pressed'), 'true'); await c2.close();
   });
