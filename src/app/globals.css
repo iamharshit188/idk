@@ -119,6 +119,7 @@ input,textarea,select{font:inherit;color:inherit}
 .btn:hover:not(:disabled){background:var(--node-2)}
 .btn:disabled{opacity:.45}
 .btn.on{background:var(--lichen);color:var(--loam);border-color:var(--lichen)}
+.btn.on:hover:not(:disabled){background:#D9D9D9;color:var(--loam)}
 .btn.primary{background:var(--pollen);border-color:var(--pollen);color:var(--loam);font-weight:500}
 .btn.primary:hover:not(:disabled){background:#D9D9D9}
 .btn.quiet{background:none;border-color:transparent;color:var(--sage)}
